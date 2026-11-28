@@ -10,58 +10,59 @@ import '../../domain/services/exam_bank_picker.dart';
 /// Mutable controller for composing, customizing, and exporting official
 /// First Intermediate Arabic Word (`.docx`) exam papers.
 class ExamComposerController extends ChangeNotifier {
-  /// Starts from [initialPaper] when reopening a saved paper, otherwise from
-  /// the default template personalised for [teacherProfile].
+  /// Starts from [initialPaper] when reopening a saved paper, otherwise smart-
+  /// generates a fresh balanced exam paper for [activePart] personalised with
+  /// [teacherProfile].
   ExamComposerController({
     required this.examBank,
     required TeacherProfile teacherProfile,
     required CurriculumPart activePart,
     ArabicExamPaper? initialPaper,
-  }) {
+    Random? random,
+  }) : _rng = random ?? Random() {
     _paper = initialPaper ?? _initialPaper(teacherProfile, activePart);
+    _hasPaper = true;
   }
 
   final ExamBank examBank;
+  final Random _rng;
   late ArabicExamPaper _paper;
-  final Random _rng = Random();
+  bool _hasPaper = false;
+
+  final Set<String> _recentCompositionIds = <String>{};
+  final Set<String> _recentGrammarIds = <String>{};
+  final Set<String> _recentOrthographyIds = <String>{};
 
   ArabicExamPaper get paper => _paper;
+
+  static String _examTitleForScope(String scope) => scope == 'part1'
+      ? 'أسئلة امتحان نصف السنة'
+      : scope == 'part2'
+          ? 'أسئلة امتحان الفصل الثاني'
+          : 'أسئلة امتحان نهاية السنة';
+
+  static String _roundForScope(String scope) => scope == 'part1'
+      ? 'نصف السنة'
+      : scope == 'part2'
+          ? 'الفصل الثاني'
+          : 'الدور الأول';
 
   ArabicExamPaper _initialPaper(
     TeacherProfile profile,
     CurriculumPart activePart,
   ) {
-    if (examBank.officialTemplates.isNotEmpty) {
-      // Load the 2025 First-Round official template by default, personalized
-      // with the teacher's saved school, directorate, and name.
-      final preferred = examBank.officialTemplates.firstWhere(
-        (t) => t.id == 'tpl-final-r1',
-        orElse: () => examBank.officialTemplates.first,
-      );
-      final base = preferred.toExamPaper(
-        schoolName: profile.schoolName,
-        directorate: profile.directorate,
-        teacherName: profile.teacherName,
-      );
-      if (activePart == CurriculumPart.part1) {
-        return _buildSmartGeneratedPaper(
-          scope: 'part1',
-          baseHeader: base.header.copyWith(
-            examTitleLine: 'أسئلة امتحان نصف السنة',
-            roundLine: 'نصف السنة',
-          ),
-          typography: base.typography,
-        );
-      }
-      return base;
-    }
+    final scope = activePart == CurriculumPart.part1 ? 'part1' : 'part2';
     return _buildSmartGeneratedPaper(
-      scope: 'both',
+      scope: scope,
       baseHeader: ExamHeader(
-        directorateLine: profile.directorate,
-        schoolName: profile.schoolName.isEmpty
+        directorateLine: profile.directorate.trim().isEmpty
+            ? 'المديرية العامة للتربية'
+            : profile.directorate,
+        schoolName: profile.schoolName.trim().isEmpty
             ? 'متوسطة ........ للبنين'
             : profile.schoolName,
+        examTitleLine: _examTitleForScope(scope),
+        roundLine: _roundForScope(scope),
         teacherName: profile.teacherName,
       ),
       typography: const ExamTypography(),
@@ -103,28 +104,202 @@ class ExamComposerController extends ChangeNotifier {
   }
 
   /// Auto-generates a balanced 80-mark (`30 + 35 + 15`) official paper from
-  /// `exam_bank.json` for `'part1'` (نصف السنة), `'part2'`, or `'both'` (نهاية السنة).
+  /// `exam_bank.json` for `'part1'` (نصف السنة), `'part2'` (الفصل الثاني), or
+  /// `'both'` (نهاية السنة شامل).
   void generateBalancedExam({required String scope}) {
-    final examTitle = scope == 'part1'
-        ? 'أسئلة امتحان نصف السنة'
-        : scope == 'part2'
-            ? 'أسئلة امتحان الفصل الثاني'
-            : 'أسئلة امتحان نهاية السنة';
-    final round = scope == 'part1'
-        ? 'نصف السنة'
-        : scope == 'part2'
-            ? 'الفصل الثاني'
-            : 'الدور الأول';
-
     _paper = _buildSmartGeneratedPaper(
       scope: scope,
       baseHeader: _paper.header.copyWith(
-        examTitleLine: examTitle,
-        roundLine: round,
+        examTitleLine: _examTitleForScope(scope),
+        roundLine: _roundForScope(scope),
       ),
       typography: _paper.typography,
     );
     notifyListeners();
+  }
+
+  static Set<String> _collectSectionTexts(ExamQuestionSection section) {
+    final texts = <String>{};
+    for (final q in section.questions) {
+      for (final b in q.branches) {
+        if (b.items.isEmpty) {
+          texts.add(b.prompt.trim());
+        } else {
+          for (final item in b.items) {
+            texts.add(item.trim());
+          }
+        }
+      }
+    }
+    return texts;
+  }
+
+  static String _orthoSignature(String prompt, List<String> items) =>
+      '${prompt.trim()}||${items.map((e) => e.trim()).join('|')}';
+
+  static Set<String> _collectOrthographySignatures(ExamQuestionSection section) {
+    final signatures = <String>{};
+    for (final q in section.questions) {
+      for (final b in q.branches) {
+        signatures.add(_orthoSignature(b.prompt, b.items));
+      }
+    }
+    return signatures;
+  }
+
+  List<T> _orderByUnitDiversity<T>(
+    List<T> items,
+    String Function(T) unitOf,
+  ) {
+    if (items.length <= 1) {
+      return List<T>.of(items);
+    }
+    final shuffled = List<T>.of(items)..shuffle(_rng);
+    final buckets = <String, List<T>>{};
+    var generalIdx = 0;
+    for (final item in shuffled) {
+      final unit = unitOf(item);
+      final key = unit.isEmpty ? '__general_${generalIdx++}' : unit;
+      (buckets[key] ??= <T>[]).add(item);
+    }
+    final keys = buckets.keys.toList(growable: false)..shuffle(_rng);
+    final ordered = <T>[];
+    var progressed = true;
+    while (progressed) {
+      progressed = false;
+      for (final key in keys) {
+        final bucket = buckets[key]!;
+        if (bucket.isNotEmpty) {
+          ordered.add(bucket.removeAt(0));
+          progressed = true;
+        }
+      }
+    }
+    return ordered;
+  }
+
+  List<T> _pickFromSinglePool<T>({
+    required List<T> pool,
+    required int count,
+    required String Function(T) idOf,
+    required String Function(T) unitOf,
+    required bool Function(T) isCurrentPaperItem,
+    required bool Function(T) isUsedInThisPaper,
+    required Set<String> recentIds,
+  }) {
+    if (count <= 0 || pool.isEmpty) {
+      return <T>[];
+    }
+    final available =
+        pool.where((item) => !isUsedInThisPaper(item)).toList(growable: false);
+    if (available.isEmpty) {
+      return <T>[];
+    }
+
+    final fresh = available
+        .where(
+          (item) => !isCurrentPaperItem(item) && !recentIds.contains(idOf(item)),
+        )
+        .toList(growable: false);
+    final seenNotCurrent = available
+        .where(
+          (item) => !isCurrentPaperItem(item) && recentIds.contains(idOf(item)),
+        )
+        .toList(growable: false);
+    final currentOnly =
+        available.where(isCurrentPaperItem).toList(growable: false);
+
+    if (fresh.length < count && seenNotCurrent.isNotEmpty) {
+      for (final item in pool) {
+        recentIds.remove(idOf(item));
+      }
+    }
+
+    final orderedCandidates = <T>[
+      ..._orderByUnitDiversity(fresh, unitOf),
+      ..._orderByUnitDiversity(seenNotCurrent, unitOf),
+      ..._orderByUnitDiversity(currentOnly, unitOf),
+    ];
+
+    final picked = orderedCandidates.take(count).toList(growable: false);
+    for (final item in picked) {
+      recentIds.add(idOf(item));
+    }
+    return picked;
+  }
+
+  List<T> _pickSmartItems<T>({
+    required List<T> pool,
+    required int count,
+    required String scope,
+    required String Function(T) idOf,
+    required String Function(T) partOf,
+    required String Function(T) unitOf,
+    required bool Function(T) isCurrentPaperItem,
+    required bool Function(T) isUsedInThisPaper,
+    required Set<String> recentIds,
+  }) {
+    if (count <= 0 || pool.isEmpty) {
+      return <T>[];
+    }
+    if (scope == 'both' && count >= 2) {
+      final p1 =
+          pool.where((item) => partOf(item) == 'part1').toList(growable: false);
+      final p2 =
+          pool.where((item) => partOf(item) == 'part2').toList(growable: false);
+      if (p1.isNotEmpty && p2.isNotEmpty) {
+        final extraToP1 = count.isOdd && _rng.nextBool();
+        final targetP1 = (count ~/ 2) + (extraToP1 ? 1 : 0);
+        final targetP2 = count - targetP1;
+
+        final pickedP1 = _pickFromSinglePool<T>(
+          pool: p1,
+          count: targetP1,
+          idOf: idOf,
+          unitOf: unitOf,
+          isCurrentPaperItem: isCurrentPaperItem,
+          isUsedInThisPaper: isUsedInThisPaper,
+          recentIds: recentIds,
+        );
+        final chosenIds = pickedP1.map(idOf).toSet();
+        final pickedP2 = _pickFromSinglePool<T>(
+          pool: p2,
+          count: targetP2,
+          idOf: idOf,
+          unitOf: unitOf,
+          isCurrentPaperItem: isCurrentPaperItem,
+          isUsedInThisPaper: (item) =>
+              isUsedInThisPaper(item) || chosenIds.contains(idOf(item)),
+          recentIds: recentIds,
+        );
+        final combined = <T>[...pickedP1, ...pickedP2];
+        if (combined.length < count) {
+          final usedIds = combined.map(idOf).toSet();
+          final topUp = _pickFromSinglePool<T>(
+            pool: pool,
+            count: count - combined.length,
+            idOf: idOf,
+            unitOf: unitOf,
+            isCurrentPaperItem: isCurrentPaperItem,
+            isUsedInThisPaper: (item) =>
+                isUsedInThisPaper(item) || usedIds.contains(idOf(item)),
+            recentIds: recentIds,
+          );
+          combined.addAll(topUp);
+        }
+        combined.shuffle(_rng);
+        return combined;
+      }
+    }
+    return _pickFromSinglePool<T>(
+      pool: pool,
+      count: count,
+      idOf: idOf,
+      unitOf: unitOf,
+      isCurrentPaperItem: isCurrentPaperItem,
+      isUsedInThisPaper: isUsedInThisPaper,
+      recentIds: recentIds,
+    );
   }
 
   ArabicExamPaper _buildSmartGeneratedPaper({
@@ -134,45 +309,82 @@ class ExamComposerController extends ChangeNotifier {
   }) {
     bool matchPart(String p) => scope == 'both' || p == scope;
 
-    List<T> pickRandom<T>(List<T> source, int count) {
-      final copy = List<T>.from(source)..shuffle(_rng);
-      return copy.take(count).toList(growable: false);
-    }
+    final previousPaper = _hasPaper ? _paper : null;
+    final prevCompTexts = previousPaper == null
+        ? const <String>{}
+        : previousPaper.composition.topics.map((t) => t.trim()).toSet();
+    final prevGrammarTexts = previousPaper == null
+        ? const <String>{}
+        : _collectSectionTexts(previousPaper.grammar);
+    final prevOrthoSignatures = previousPaper == null
+        ? const <String>{}
+        : _collectOrthographySignatures(previousPaper.orthography);
 
     // 1. Composition (2 prompts, 30 marks)
     final compPool = examBank.compositionTopics
         .where((c) => matchPart(c.part))
         .toList(growable: false);
-    final chosenComp = pickRandom(
-      compPool.isNotEmpty ? compPool : examBank.compositionTopics,
-      2,
-    ).map((c) => c.text).toList(growable: false);
+    final effectiveComp =
+        compPool.isNotEmpty ? compPool : examBank.compositionTopics;
+    final usedCompTexts = <String>{};
+    final chosenComp = _pickSmartItems<CompositionBankItem>(
+      pool: effectiveComp,
+      count: 2,
+      scope: scope,
+      idOf: (c) => c.id,
+      partOf: (c) => c.part,
+      unitOf: (c) => c.unitId,
+      isCurrentPaperItem: (c) => prevCompTexts.contains(c.text.trim()),
+      isUsedInThisPaper: (c) => usedCompTexts.contains(c.text.trim()),
+      recentIds: _recentCompositionIds,
+    ).map((c) {
+      usedCompTexts.add(c.text.trim());
+      return c.text;
+    }).toList(growable: false);
 
-    // 2. Grammar (3 questions = 15 + 10 + 10 = 35 marks)
+    // 2. Grammar pool (3 questions = 35 marks)
     final gPool = examBank.grammarItems
         .where((g) => matchPart(g.part))
         .toList(growable: false);
     final effectiveG = gPool.isNotEmpty ? gPool : examBank.grammarItems;
+    final usedGrammarTexts = <String>{};
 
     List<String> byStyle(String style, int count) {
       final matching =
           effectiveG.where((g) => g.style == style).toList(growable: false);
       final src = matching.length >= count ? matching : effectiveG;
-      return pickRandom(src, count).map((g) => g.text).toList(growable: false);
+      final picked = _pickSmartItems<GrammarBankItem>(
+        pool: src,
+        count: count,
+        scope: scope,
+        idOf: (g) => g.id,
+        partOf: (g) => g.part,
+        unitOf: (g) => g.unitId,
+        isCurrentPaperItem: (g) => prevGrammarTexts.contains(g.text.trim()),
+        isUsedInThisPaper: (g) => usedGrammarTexts.contains(g.text.trim()),
+        recentIds: _recentGrammarIds,
+      );
+      for (final item in picked) {
+        usedGrammarTexts.add(item.text.trim());
+      }
+      return picked.map((g) => g.text).toList(growable: false);
     }
 
-    // 3. Orthography pool for smart generation
+    // 3. Orthography pool (15 marks)
     final oPool = examBank.orthographyItems
         .where((o) => matchPart(o.part))
         .toList(growable: false);
     final effectiveO = oPool.isNotEmpty ? oPool : examBank.orthographyItems;
+    final usedOrthoSignatures = <String>{};
+    final chosenOrthoParts = <String>{};
 
-    // Use the source papers as structural blueprints, rather than inventing a
-    // second order/mark distribution that diverges from the Word references.
-    final blueprints = examBank.officialTemplates.where((t) =>
-        t.part == (scope == 'part1' ? 'part1' : 'part2')).toList(growable: false);
+    // Use the source papers as structural blueprints so section order, branch
+    // count, layouts, and degree distribution match official exam structure.
+    final blueprints = examBank.officialTemplates
+        .where((t) => t.part == (scope == 'part1' ? 'part1' : 'part2'))
+        .toList(growable: false);
     if (blueprints.isNotEmpty) {
-      final blueprint = pickRandom(blueprints, 1).single;
+      final blueprint = blueprints[_rng.nextInt(blueprints.length)];
       ExamQuestionSection generateSection(bool grammar) {
         final base = grammar ? blueprint.grammar : blueprint.orthography;
         return base.withQuestions(<ExamQuestionBlock>[
@@ -181,22 +393,30 @@ class ExamComposerController extends ChangeNotifier {
               for (var bi = 0; bi < base.questions[qi].branches.length; bi++)
                 grammar
                     ? _generateBlueprintBranch(
-                        base.questions[qi].branches[bi],
-                        blueprints.map((t) => t.grammar),
-                        qi,
-                        bi,
-                        effectiveG,
+                        base: base.questions[qi].branches[bi],
+                        sources: blueprints.map((t) => t.grammar),
+                        questionIndex: qi,
+                        branchIndex: bi,
+                        bank: effectiveG,
+                        scope: scope,
+                        prevGrammarTexts: prevGrammarTexts,
+                        usedGrammarTexts: usedGrammarTexts,
                       )
                     : _generateOrthographyBlueprintBranch(
-                        base.questions[qi].branches[bi],
-                        blueprints.map((t) => t.orthography),
-                        qi,
-                        bi,
-                        effectiveO,
+                        base: base.questions[qi].branches[bi],
+                        sources: blueprints.map((t) => t.orthography),
+                        questionIndex: qi,
+                        branchIndex: bi,
+                        bank: effectiveO,
+                        scope: scope,
+                        prevOrthoSignatures: prevOrthoSignatures,
+                        usedOrthoSignatures: usedOrthoSignatures,
+                        chosenOrthoParts: chosenOrthoParts,
                       ),
             ]),
         ]);
       }
+
       return ArabicExamPaper(
         header: baseHeader,
         composition: blueprint.composition.copyWith(topics: chosenComp),
@@ -251,10 +471,14 @@ class ExamComposerController extends ChangeNotifier {
               branch: '',
               prompt: 'أجب عما يأتي لخمس فقط :',
               degree: 10,
-              items: <String>[
-                ...byStyle('extract', 3),
-                ...byStyle('ishara', 3),
-              ],
+              items: scope == 'part1'
+                  ? byStyle('ishara', 6)
+                  : scope == 'part2'
+                      ? byStyle('extract', 6)
+                      : <String>[
+                          ...byStyle('extract', 3),
+                          ...byStyle('ishara', 3),
+                        ],
             ),
           ],
         ),
@@ -262,14 +486,24 @@ class ExamComposerController extends ChangeNotifier {
     );
 
     // Orthography fallback (1 question, 3 branches = 5 + 5 + 5 = 15 marks)
-    final chosenOrtho = pickRandom(
-      effectiveO.length >= 3 ? effectiveO : examBank.orthographyItems,
-      3,
+    final chosenOrtho = _pickSmartItems<OrthographyBankItem>(
+      pool: effectiveO.length >= 3 ? effectiveO : examBank.orthographyItems,
+      count: 3,
+      scope: scope,
+      idOf: (o) => o.id,
+      partOf: (o) => o.part,
+      unitOf: (o) => o.unitId,
+      isCurrentPaperItem: (o) =>
+          prevOrthoSignatures.contains(_orthoSignature(o.prompt, o.items)),
+      isUsedInThisPaper: (o) =>
+          usedOrthoSignatures.contains(_orthoSignature(o.prompt, o.items)),
+      recentIds: _recentOrthographyIds,
     );
     const branchLetters = <String>['أ', 'ب', 'ج'];
     final orthoBranches = <ExamBranch>[];
     for (var i = 0; i < chosenOrtho.length; i++) {
       final item = chosenOrtho[i];
+      usedOrthoSignatures.add(_orthoSignature(item.prompt, item.items));
       orthoBranches.add(
         ExamBranch(
           branch: branchLetters[i],
@@ -299,13 +533,16 @@ class ExamComposerController extends ChangeNotifier {
     );
   }
 
-  ExamBranch _generateBlueprintBranch(
-    ExamBranch base,
-    Iterable<ExamQuestionSection> sources,
-    int questionIndex,
-    int branchIndex,
-    List<GrammarBankItem> bank,
-  ) {
+  ExamBranch _generateBlueprintBranch({
+    required ExamBranch base,
+    required Iterable<ExamQuestionSection> sources,
+    required int questionIndex,
+    required int branchIndex,
+    required List<GrammarBankItem> bank,
+    required String scope,
+    required Set<String> prevGrammarTexts,
+    required Set<String> usedGrammarTexts,
+  }) {
     final candidates = <ExamBranch>[];
     for (final section in sources) {
       if (questionIndex >= section.questions.length) continue;
@@ -321,33 +558,79 @@ class ExamComposerController extends ChangeNotifier {
     final selected = candidates.isEmpty
         ? base
         : candidates[_rng.nextInt(candidates.length)];
-    final prompt = selected.prompt;
-    final style = ExamBankPicker.inferGrammarStyle(prompt);
+    final style = ExamBankPicker.inferGrammarStyle(selected.prompt);
     if (style == null && selected.itemLayout == ExamItemLayout.prose) {
       return selected;
     }
     final effectiveStyle = style ?? 'apply';
-    // Fill each slot only from matching question styles so structure and
-    // wording stay 100% faithful to the official examination templates.
-    final matching = bank.where((item) => item.style == effectiveStyle).toList()
-      ..shuffle(_rng);
-    return selected.items.isNotEmpty && matching.length >= selected.items.length
-        ? selected.copyWith(
-            items: matching
-                .take(selected.items.length)
-                .map((e) => e.text)
-                .toList(growable: false),
-          )
-        : selected;
+    final matching = bank
+        .where((item) => item.style == effectiveStyle)
+        .toList(growable: false);
+
+    // Prose branch whose question text lives directly in `prompt` (e.g.
+    // `الأفعال الخمسة`: `items` is empty, `prompt` holds the full question).
+    if (selected.items.isEmpty) {
+      if (matching.isEmpty) {
+        return selected;
+      }
+      final picked = _pickSmartItems<GrammarBankItem>(
+        pool: matching,
+        count: 1,
+        scope: scope,
+        idOf: (g) => g.id,
+        partOf: (g) => g.part,
+        unitOf: (g) => g.unitId,
+        isCurrentPaperItem: (g) => prevGrammarTexts.contains(g.text.trim()),
+        isUsedInThisPaper: (g) => usedGrammarTexts.contains(g.text.trim()),
+        recentIds: _recentGrammarIds,
+      );
+      if (picked.isEmpty) {
+        return selected;
+      }
+      final chosen = picked.single;
+      usedGrammarTexts.add(chosen.text.trim());
+      return selected.copyWith(
+        prompt: chosen.text,
+        items: const <String>[],
+      );
+    }
+
+    if (matching.length < selected.items.length) {
+      return selected;
+    }
+    final picked = _pickSmartItems<GrammarBankItem>(
+      pool: matching,
+      count: selected.items.length,
+      scope: scope,
+      idOf: (g) => g.id,
+      partOf: (g) => g.part,
+      unitOf: (g) => g.unitId,
+      isCurrentPaperItem: (g) => prevGrammarTexts.contains(g.text.trim()),
+      isUsedInThisPaper: (g) => usedGrammarTexts.contains(g.text.trim()),
+      recentIds: _recentGrammarIds,
+    );
+    if (picked.length < selected.items.length) {
+      return selected;
+    }
+    for (final item in picked) {
+      usedGrammarTexts.add(item.text.trim());
+    }
+    return selected.copyWith(
+      items: picked.map((e) => e.text).toList(growable: false),
+    );
   }
 
-  ExamBranch _generateOrthographyBlueprintBranch(
-    ExamBranch base,
-    Iterable<ExamQuestionSection> sources,
-    int questionIndex,
-    int branchIndex,
-    List<OrthographyBankItem> bank,
-  ) {
+  ExamBranch _generateOrthographyBlueprintBranch({
+    required ExamBranch base,
+    required Iterable<ExamQuestionSection> sources,
+    required int questionIndex,
+    required int branchIndex,
+    required List<OrthographyBankItem> bank,
+    required String scope,
+    required Set<String> prevOrthoSignatures,
+    required Set<String> usedOrthoSignatures,
+    required Set<String> chosenOrthoParts,
+  }) {
     final candidates = <ExamBranch>[];
     for (final section in sources) {
       if (questionIndex >= section.questions.length) continue;
@@ -361,26 +644,59 @@ class ExamComposerController extends ChangeNotifier {
     final selected = candidates.isEmpty
         ? base
         : candidates[_rng.nextInt(candidates.length)];
-    final style = OrthographyBankItem.styleFromText(selected.prompt);
-    final matching = bank
-        .where(
-          (item) =>
-              item.style == style &&
-              item.itemLayout == selected.itemLayout &&
-              (selected.items.isEmpty
-                  ? item.items.isEmpty
-                  : item.items.length == selected.items.length),
-        )
-        .toList()
-      ..shuffle(_rng);
-    if (matching.isEmpty || _rng.nextBool()) {
+
+    bool matchesShape(OrthographyBankItem item, {required bool checkDegree}) =>
+        item.itemLayout == selected.itemLayout &&
+        item.items.length == selected.items.length &&
+        (!checkDegree || item.defaultDegree == selected.degree);
+
+    var matching = bank
+        .where((item) => matchesShape(item, checkDegree: true))
+        .toList(growable: false);
+    if (matching.isEmpty) {
+      matching = bank
+          .where((item) => matchesShape(item, checkDegree: false))
+          .toList(growable: false);
+    }
+    if (matching.isEmpty) {
       return selected;
     }
-    final picked = matching.first;
+
+    // In comprehensive (`both`) mode, ensure both Part 1 and Part 2
+    // orthography lessons are represented across the 3 branches.
+    var candidatePool = matching;
+    if (scope == 'both' && chosenOrthoParts.length == 1) {
+      final missingPart =
+          chosenOrthoParts.contains('part1') ? 'part2' : 'part1';
+      final oppositePool = matching
+          .where((item) => item.part == missingPart)
+          .toList(growable: false);
+      if (oppositePool.isNotEmpty) {
+        candidatePool = oppositePool;
+      }
+    }
+
+    final picked = _pickFromSinglePool<OrthographyBankItem>(
+      pool: candidatePool,
+      count: 1,
+      idOf: (o) => o.id,
+      unitOf: (o) => o.unitId,
+      isCurrentPaperItem: (o) =>
+          prevOrthoSignatures.contains(_orthoSignature(o.prompt, o.items)),
+      isUsedInThisPaper: (o) =>
+          usedOrthoSignatures.contains(_orthoSignature(o.prompt, o.items)),
+      recentIds: _recentOrthographyIds,
+    );
+    if (picked.isEmpty) {
+      return selected;
+    }
+    final chosen = picked.single;
+    usedOrthoSignatures.add(_orthoSignature(chosen.prompt, chosen.items));
+    chosenOrthoParts.add(chosen.part);
     return selected.copyWith(
-      prompt: picked.prompt,
-      items: List<String>.from(picked.items),
-      itemLayout: picked.itemLayout,
+      prompt: chosen.prompt,
+      items: List<String>.from(chosen.items),
+      itemLayout: chosen.itemLayout,
     );
   }
 

@@ -198,13 +198,47 @@ def main() -> int:
     expect((ROOT / "windows/runner/resources/app_icon.ico").exists(), "missing app_icon.ico")
 
     # 6. Verify Exam Bank & all 4 official Word exam templates
-    expect(len(exam_bank["compositionTopics"]) >= 12, "expected >= 12 composition topics")
-    expect(len(exam_bank["grammarItems"]) >= 55, "expected >= 55 grammar bank items")
-    expect(len(exam_bank["orthographyItems"]) >= 10, "expected >= 10 orthography bank items")
+    expect(len(exam_bank["compositionTopics"]) >= 20, "expected >= 20 composition topics")
+    expect(len(exam_bank["grammarItems"]) >= 150, "expected >= 150 grammar bank items")
+    expect(len(exam_bank["orthographyItems"]) >= 30, "expected >= 30 orthography bank items")
     expect(len(exam_bank["officialTemplates"]) == 4, "expected all 4 official Word exam templates")
 
+    comp_ids = [ci["id"] for ci in exam_bank["compositionTopics"]]
+    expect(len(set(comp_ids)) == len(comp_ids), "duplicate compositionTopics ids")
+    for ci in exam_bank["compositionTopics"]:
+        expect(ci["part"] in ("part1", "part2"), f"[{ci['id']}] invalid part {ci['part']}")
+        check_clean_arabic(ci["title"] + " " + ci["text"], ci["id"])
+        uid = ci.get("unitId", "")
+        if uid:
+            expect(uid in unit_map, f"[{ci['id']}] unknown unitId {uid}")
+            expect(uid.startswith(f"p{ci['part'][-1]}-"), f"[{ci['id']}] cross-part unitId {uid}")
+
+    gr_ids = [gi["id"] for gi in exam_bank["grammarItems"]]
+    expect(len(set(gr_ids)) == len(gr_ids), "duplicate grammarItems ids")
     for gi in exam_bank["grammarItems"]:
+        expect(gi["part"] in ("part1", "part2"), f"[{gi['id']}] invalid part {gi['part']}")
         expect(gi["text"].count("_") % 2 == 0, f"[{gi['id']}] unbalanced '_' underline marker")
+        check_clean_arabic(gi["text"], gi["id"])
+        uid = gi.get("unitId", "")
+        if uid:
+            expect(uid in unit_map, f"[{gi['id']}] unknown unitId {uid}")
+            expect(uid.startswith(f"p{gi['part'][-1]}-"), f"[{gi['id']}] cross-part unitId {uid}")
+
+    or_ids = [oi["id"] for oi in exam_bank["orthographyItems"]]
+    expect(len(set(or_ids)) == len(or_ids), "duplicate orthographyItems ids")
+    for oi in exam_bank["orthographyItems"]:
+        expect(oi["part"] in ("part1", "part2"), f"[{oi['id']}] invalid part {oi['part']}")
+        expect(oi.get("unitId") == "orthography-expression", f"[{oi['id']}] missing orthography-expression unitId")
+        expect(oi["prompt"].count("_") % 2 == 0, f"[{oi['id']}] unbalanced '_' in prompt")
+        check_clean_arabic(oi["title"] + " " + oi["prompt"], oi["id"])
+        for it in oi.get("items", []):
+            expect(it.count("_") % 2 == 0, f"[{oi['id']}] unbalanced '_' in item")
+            check_clean_arabic(it, f"{oi['id']}/item")
+        if oi["part"] == "part2":
+            expect(
+                oi["style"] not in ("sun_moon", "tanween_reason"),
+                f"[{oi['id']}] Part 1 orthography style {oi['style']} leaked into part2",
+            )
 
     for tpl in exam_bank["officialTemplates"]:
         tid = tpl["id"]
