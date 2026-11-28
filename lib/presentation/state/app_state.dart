@@ -10,6 +10,7 @@ import '../../domain/models/progress.dart';
 import '../../domain/models/study_plan.dart';
 import '../../domain/services/search_engine.dart';
 import '../../domain/services/study_plan_service.dart';
+import 'exam_composer_state.dart';
 import 'saved_exam_library.dart';
 
 class AppState extends ChangeNotifier {
@@ -20,18 +21,47 @@ class AppState extends ChangeNotifier {
     StudyProgress? initialProgress,
     SavedExamLibrary? savedExams,
     StudyPlanRepository? planRepository,
+    ExamGenerationHistory? examGenerationHistory,
   })  : _store = store,
         _progress = initialProgress ?? store.read(),
         _planRepository =
             planRepository ?? MemoryStudyPlanRepository(),
         searchEngine = CurriculumSearchEngine(library),
-        savedExams = savedExams ?? SavedExamLibrary(MemorySavedExamStore());
+        savedExams = _resolveSavedExams(savedExams),
+        examGenerationHistory = _initGenerationHistory(
+          examBank: examBank,
+          savedExams: savedExams,
+          provided: examGenerationHistory,
+        );
+
+  static SavedExamLibrary _resolveSavedExams(SavedExamLibrary? provided) =>
+      provided ?? SavedExamLibrary(MemorySavedExamStore());
+
+  static ExamGenerationHistory _initGenerationHistory({
+    required ExamBank examBank,
+    required SavedExamLibrary? savedExams,
+    required ExamGenerationHistory? provided,
+  }) {
+    final target = provided ?? ExamGenerationHistory.forBank(examBank);
+    if (savedExams != null && savedExams.papers.isNotEmpty) {
+      target.seedFromPapers(
+        savedExams.papers.reversed.map((entry) => entry.paper),
+        examBank,
+      );
+    }
+    return target;
+  }
 
   final StudyLibrary library;
   final ExamBank examBank;
 
   /// Exam papers created by the teacher, autosaved by the composer.
   final SavedExamLibrary savedExams;
+
+  /// Cross-session / cross-screen anti-similarity memory for smart exam
+  /// generation, seeded from [savedExams] so newly opened composer screens
+  /// never clone previously generated or saved models.
+  final ExamGenerationHistory examGenerationHistory;
   final CurriculumSearchEngine searchEngine;
   final ProgressStore _store;
   final StudyPlanRepository _planRepository;

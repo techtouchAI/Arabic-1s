@@ -7,6 +7,8 @@ import 'package:bayan/domain/models/exam_paper.dart';
 import 'package:bayan/domain/models/library.dart';
 import 'package:bayan/domain/models/progress.dart';
 import 'package:bayan/presentation/state/app_state.dart';
+import 'package:bayan/presentation/state/exam_composer_state.dart';
+import 'package:bayan/presentation/state/saved_exam_library.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -68,6 +70,8 @@ AppState createTestAppState({
   String teacherName = 'حيدر محمد الكعبي',
   String schoolName = 'متوسطة المتنبي للبنين',
   double textScale = 1.0,
+  SavedExamLibrary? savedExams,
+  ExamGenerationHistory? examGenerationHistory,
 }) {
   final content = loadTestContentSync();
   final initial = StudyProgress(
@@ -84,5 +88,7 @@ AppState createTestAppState({
     examBank: content.examBank,
     store: MemoryProgressStore(initial),
     initialProgress: initial,
+    savedExams: savedExams,
+    examGenerationHistory: examGenerationHistory,
   );
 }

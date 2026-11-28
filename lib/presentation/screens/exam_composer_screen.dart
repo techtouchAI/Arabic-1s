@@ -64,6 +64,7 @@ class _ExamComposerScreenState extends State<ExamComposerScreen> {
         teacherProfile: state.teacherProfile,
         activePart: state.activePart,
         initialPaper: saved?.paper,
+        history: state.examGenerationHistory,
       );
       _controller = controller;
       _autosaver = ExamAutosaver(

@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -5,7 +6,190 @@ import 'package:flutter/foundation.dart';
 import '../../domain/models/exam_paper.dart';
 import '../../domain/models/library.dart';
 import '../../domain/models/progress.dart';
-import '../../domain/services/exam_bank_picker.dart';
+
+/// Shared anti-similarity memory across independent [ExamComposerController]
+/// instances, reopened composer screens, and saved exam papers.
+///
+/// Tracks:
+/// - cycle-fair item IDs and semantic `concept` IDs across composition,
+///   grammar, and orthography so neither exact prompts nor paraphrased clones
+///   repeat before exhausting the eligible pool,
+/// - recent lexical example anchors (e.g. proper nouns and distinctive example
+///   vocabulary) so consecutive/independent models favour fresh examples,
+/// - per-scope structural archetype cursors so independent models rotate
+///   question layouts and styles instead of emitting frozen branch blueprints,
+/// - the most recent paper per scope so controller recreation never repeats
+///   any item or concept from the immediately preceding paper even on a cycle
+///   boundary.
+class ExamGenerationHistory {
+  ExamGenerationHistory();
+
+  static final Expando<ExamGenerationHistory> _byBank =
+      Expando<ExamGenerationHistory>('ExamGenerationHistory');
+
+  /// Returns the shared [ExamGenerationHistory] associated with [bank],
+  /// creating one on first access so independent controllers operating on the
+  /// same bank stay coordinated automatically.
+  static ExamGenerationHistory forBank(ExamBank bank) =>
+      _byBank[bank] ??= ExamGenerationHistory();
+
+  final Set<String> recentCompositionIds = <String>{};
+  final Set<String> recentCompositionConcepts = <String>{};
+  final Set<String> recentGrammarIds = <String>{};
+  final Set<String> recentGrammarConcepts = <String>{};
+  final Set<String> recentOrthographyIds = <String>{};
+  final Set<String> recentOrthographyConcepts = <String>{};
+
+  final Queue<Set<String>> _recentAnchorWindows = Queue<Set<String>>();
+  final Map<String, int> _grammarCursorByScope = <String, int>{};
+  final Map<String, int> _orthoCursorByScope = <String, int>{};
+
+  ArabicExamPaper? lastPaper;
+
+  static const int _maxAnchorWindowPapers = 4;
+
+  Set<String> get recentLexicalAnchors {
+    final merged = <String>{};
+    for (final window in _recentAnchorWindows) {
+      merged.addAll(window);
+    }
+    return merged;
+  }
+
+  int nextGrammarArchetypeIndex(String scope, int count, Random rng) {
+    if (count <= 1) {
+      return 0;
+    }
+    final current = _grammarCursorByScope[scope] ?? rng.nextInt(count);
+    _grammarCursorByScope[scope] = (current + 1) % count;
+    return current % count;
+  }
+
+  int nextOrthographyArchetypeIndex(String scope, int count, Random rng) {
+    if (count <= 1) {
+      return 0;
+    }
+    final current = _orthoCursorByScope[scope] ?? rng.nextInt(count);
+    _orthoCursorByScope[scope] = (current + 1) % count;
+    return current % count;
+  }
+
+  void recordAnchorWindow(Set<String> anchors) {
+    if (anchors.isEmpty) {
+      return;
+    }
+    _recentAnchorWindows.addLast(Set<String>.of(anchors));
+    while (_recentAnchorWindows.length > _maxAnchorWindowPapers) {
+      _recentAnchorWindows.removeFirst();
+    }
+  }
+
+  /// Seeds anti-repetition memory from existing saved papers (oldest to newest)
+  /// so opening the composer after saving exams avoids repeating their items
+  /// and concepts.
+  void seedFromPapers(Iterable<ArabicExamPaper> papers, ExamBank bank) {
+    final compByText = <String, CompositionBankItem>{
+      for (final c in bank.compositionTopics) c.text.trim(): c,
+    };
+    final gramByText = <String, GrammarBankItem>{
+      for (final g in bank.grammarItems) g.text.trim(): g,
+    };
+    final orthoBySig = <String, OrthographyBankItem>{
+      for (final o in bank.orthographyItems)
+        ExamComposerController._orthoSignature(o.prompt, o.items): o,
+    };
+
+    for (final paper in papers) {
+      lastPaper = paper;
+      final anchors = <String>{};
+      for (final topic in paper.composition.topics) {
+        final match = compByText[topic.trim()];
+        if (match != null) {
+          recentCompositionIds.add(match.id);
+          final concept = _effectiveConcept(match.concept, match.id);
+          recentCompositionConcepts.add(concept);
+        }
+      }
+      for (final text
+          in ExamComposerController._collectSectionTexts(paper.grammar)) {
+        final match = gramByText[text];
+        if (match != null) {
+          recentGrammarIds.add(match.id);
+          recentGrammarConcepts.add(_effectiveConcept(match.concept, match.id));
+          anchors.addAll(ExamComposerController.extractLexicalAnchors(text));
+        }
+      }
+      for (final sig in ExamComposerController._collectOrthographySignatures(
+        paper.orthography,
+      )) {
+        final match = orthoBySig[sig];
+        if (match != null) {
+          recentOrthographyIds.add(match.id);
+          recentOrthographyConcepts.add(
+            _effectiveConcept(match.concept, match.id),
+          );
+          anchors.addAll(
+            ExamComposerController.extractLexicalAnchors(
+              '${match.prompt} ${match.items.join(' ')}',
+            ),
+          );
+        }
+      }
+      recordAnchorWindow(anchors);
+    }
+  }
+
+  static String _effectiveConcept(String concept, String fallbackId) {
+    final trimmed = concept.trim();
+    return trimmed.isEmpty ? fallbackId : trimmed;
+  }
+}
+
+class _GrammarSlotSpec {
+  const _GrammarSlotSpec({
+    required this.degree,
+    required this.prompt,
+    required this.style,
+    required this.itemCount,
+    required this.layout,
+    this.subKind,
+    this.proseInPrompt = false,
+    this.partOverride,
+  });
+
+  final int degree;
+  final String prompt;
+  final String style;
+  final int itemCount;
+  final ExamItemLayout layout;
+
+  /// `null` = any subKind; `''` = base items without subKind; non-empty =
+  /// exact subKind (`taqwim`, `tamtheel`, `prose_p1`, `prose_p2`, `khabar`,
+  /// `role_extract`).
+  final String? subKind;
+
+  /// When `true`, `items` is empty and the chosen bank item's text becomes the
+  /// branch `prompt` directly.
+  final bool proseInPrompt;
+
+  /// Optional part filter (`'part1'` / `'part2'`) used in `both` archetypes
+  /// when pairing a Part-1 specialty branch with a Part-2 specialty branch.
+  final String? partOverride;
+}
+
+class _OrthographyArchetype {
+  const _OrthographyArchetype({
+    required this.degrees,
+    required this.styles,
+    this.partTargets,
+    this.preferListFlags,
+  });
+
+  final List<int> degrees;
+  final List<String> styles;
+  final List<String>? partTargets;
+  final List<bool?>? preferListFlags;
+}
 
 /// Mutable controller for composing, customizing, and exporting official
 /// First Intermediate Arabic Word (`.docx`) exam papers.
@@ -19,21 +203,1129 @@ class ExamComposerController extends ChangeNotifier {
     required CurriculumPart activePart,
     ArabicExamPaper? initialPaper,
     Random? random,
-  }) : _rng = random ?? Random() {
-    _paper = initialPaper ?? _initialPaper(teacherProfile, activePart);
-    _hasPaper = true;
+    ExamGenerationHistory? history,
+  })  : _rng = random ?? Random(),
+        _history = history ?? ExamGenerationHistory.forBank(examBank) {
+    if (initialPaper != null) {
+      _paper = initialPaper;
+      _hasPaper = true;
+      _history.seedFromPapers(<ArabicExamPaper>[initialPaper], examBank);
+    } else {
+      _paper = _initialPaper(teacherProfile, activePart);
+      _hasPaper = true;
+    }
   }
 
   final ExamBank examBank;
   final Random _rng;
+  final ExamGenerationHistory _history;
   late ArabicExamPaper _paper;
   bool _hasPaper = false;
 
-  final Set<String> _recentCompositionIds = <String>{};
-  final Set<String> _recentGrammarIds = <String>{};
-  final Set<String> _recentOrthographyIds = <String>{};
-
   ArabicExamPaper get paper => _paper;
+
+  static final RegExp _diacriticsAndMarks = RegExp(
+    r'[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED_ـ]',
+  );
+  static final RegExp _nonArabicLetters = RegExp(r'[^\u0621-\u063A\u0641-\u064A]+');
+
+  /// Common grammatical/instruction meta-words excluded when computing example
+  /// vocabulary overlap, leaving genuine domain/example anchors.
+  static const Set<String> _instructionStopWords = <String>{
+    'استخرج',
+    'استخرجي',
+    'اعرب',
+    'اعراب',
+    'اعرابه',
+    'اعرابها',
+    'اعرابهما',
+    'علامه',
+    'علامتي',
+    'علامات',
+    'الاعراب',
+    'الاعرابي',
+    'الجمله',
+    'الجملتين',
+    'الجمل',
+    'العباره',
+    'العبارات',
+    'الكلمه',
+    'الكلمتين',
+    'الكلمات',
+    'المفرده',
+    'المفردات',
+    'التراكيب',
+    'النص',
+    'النصوص',
+    'القراني',
+    'الشريف',
+    'الكريمه',
+    'الكريمتين',
+    'تعالي',
+    'قوله',
+    'قولنا',
+    'الاتيه',
+    'الاتيين',
+    'التاليه',
+    'مفيده',
+    'مفيدتين',
+    'مضبوطه',
+    'بالشكل',
+    'التمثيل',
+    'الامثله',
+    'بالمثال',
+    'بجمله',
+    'بجملتين',
+    'ثلاث',
+    'ثلاثه',
+    'اربعه',
+    'خمسه',
+    'اثنين',
+    'اثنتين',
+    'احدي',
+    'احداهما',
+    'الفرق',
+    'الخطا',
+    'الاملائي',
+    'اللغوي',
+    'الصحيحه',
+    'الصواب',
+    'صحيحه',
+    'كتابه',
+    'اعاده',
+    'السبب',
+    'نوعه',
+    'نوعها',
+    'انواع',
+    'حالات',
+    'مواضع',
+    'معناها',
+    'معانيها',
+    'معناه',
+    'تقديره',
+    'تحته',
+    'تحتها',
+    'القوسين',
+    'الاقواس',
+    'المطلوب',
+    'المناسب',
+    'الاسم',
+    'الاسماء',
+    'الفعل',
+    'الافعال',
+    'الحرف',
+    'الحروف',
+    'الضمير',
+    'الضمائر',
+    'النكره',
+    'المعرفه',
+    'المعارف',
+    'المعرف',
+    'بالاضافه',
+    'مضاف',
+    'مضافا',
+    'المضاف',
+    'اليه',
+    'الاشاره',
+    'المشار',
+    'الموصول',
+    'الماضي',
+    'المضارع',
+    'الامر',
+    'المبني',
+    'المبنيه',
+    'المعرب',
+    'المعربه',
+    'مرفوع',
+    'مرفوعا',
+    'منصوب',
+    'منصوبا',
+    'مجزوم',
+    'مجزوما',
+    'مجرور',
+    'مجرورا',
+    'مبينا',
+    'الفاعل',
+    'المفعول',
+    'المبتدا',
+    'الخبر',
+    'الناقص',
+    'المشبه',
+    'بالفعل',
+    'الخمسه',
+    'السالم',
+    'المذكر',
+    'المؤنث',
+    'المثني',
+    'المفرد',
+    'الجمع',
+    'التعريف',
+    'التنوين',
+    'الشمسيه',
+    'القمريه',
+    'الفتحه',
+    'الضمه',
+    'الكسره',
+    'السكون',
+    'الظاهره',
+    'المقدره',
+    'حذف',
+    'ثبوت',
+    'النون',
+    'العله',
+    'التفريق',
+    'المربوطه',
+    'المبسوطه',
+    'المقصوره',
+    'الممدوده',
+    'المتطرفه',
+    'اخواتها',
+    'الضاد',
+    'الظاء',
+    'اللام',
+    'الالف',
+    'الواو',
+    'الياء',
+    'التاء',
+    'الهاء',
+    'فقط',
+    'دائما',
+    'ايضا',
+    'ايهما',
+    'بينما',
+    'عندما',
+    'لماذا',
+    'كيف',
+    'متي',
+    'ماذا',
+    'الذي',
+    'التي',
+    'الذين',
+    'اللذان',
+    'اللتان',
+    'اللذين',
+    'هؤلاء',
+    'اولئك',
+    'ذالك',
+    'هنالك',
+    'انشائك',
+    'ادخل',
+    'احذف',
+    'استبدل',
+    'حول',
+    'صنف',
+    'ميز',
+    'وضح',
+    'اذكر',
+    'عدد',
+    'علل',
+  };
+
+  /// Normalizes Arabic token spelling for semantic/lexical comparison.
+  static String _normalizeArabicWord(String raw) {
+    return raw
+        .replaceAll(_diacriticsAndMarks, '')
+        .replaceAll('أ', 'ا')
+        .replaceAll('إ', 'ا')
+        .replaceAll('آ', 'ا')
+        .replaceAll('ٱ', 'ا')
+        .replaceAll('ى', 'ي')
+        .replaceAll('ة', 'ه')
+        .trim();
+  }
+
+  /// Extracts distinctive content/example words from [text] so the generator
+  /// can penalise reusing the same proper nouns or example vocabulary across
+  /// branches and consecutive papers.
+  static Set<String> extractLexicalAnchors(String text) {
+    final cleaned = _normalizeArabicWord(text);
+    if (cleaned.isEmpty) {
+      return const <String>{};
+    }
+    final anchors = <String>{};
+    for (final rawToken in cleaned.split(_nonArabicLetters)) {
+      if (rawToken.length < 4) {
+        continue;
+      }
+      if (_instructionStopWords.contains(rawToken)) {
+        continue;
+      }
+      final stem = rawToken.startsWith('ال') && rawToken.length >= 6
+          ? rawToken.substring(2)
+          : rawToken;
+      if (_instructionStopWords.contains(stem)) {
+        continue;
+      }
+      anchors.add(stem);
+    }
+    return anchors;
+  }
+
+  /// Five structurally distinct Part-1 grammar archetypes preserving the
+  /// official 35-mark `[[6, 4], [10], [10, 5]]` degree matrix and non-empty
+  /// `Q1[أ].items`.
+  static const List<List<List<_GrammarSlotSpec>>> _part1GrammarArchetypes =
+      <List<List<_GrammarSlotSpec>>>[
+    <List<_GrammarSlotSpec>>[
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'عيّن أسماء الإشارة والمشار إليه لثلاثٍ فقط ممّا يأتي :',
+          style: 'ishara',
+          itemCount: 4,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt: 'أجب عن اثنين فقط ممّا يأتي :',
+          style: 'apply',
+          subKind: '',
+          itemCount: 3,
+          layout: ExamItemLayout.vertical,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 10,
+          prompt: 'اختر الإجابة الصحيحة من بين الأقواس لخمسٍ فقط :',
+          style: 'mcq',
+          itemCount: 6,
+          layout: ExamItemLayout.vertical,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 10,
+          prompt: 'بيّن الفرق بين كل تعبيرين تحتهما خط لخمسٍ فقط ممّا يأتي :',
+          style: 'difference',
+          itemCount: 6,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 5,
+          prompt: 'ميّز الأسماء المعربة من الأسماء المبنية فيما تحته خط :',
+          style: 'murab_mabni',
+          itemCount: 1,
+          layout: ExamItemLayout.prose,
+        ),
+      ],
+    ],
+    <List<_GrammarSlotSpec>>[
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'أعرب ما تحته خط لثلاثٍ فقط ممّا يأتي :',
+          style: 'irab',
+          itemCount: 4,
+          layout: ExamItemLayout.inline,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt:
+              'قلْ ولا تقلْ (صحّح الخطأ اللغوي) لاثنتين فقط من العبارات الآتية :',
+          style: 'apply',
+          subKind: 'taqwim',
+          itemCount: 3,
+          layout: ExamItemLayout.vertical,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 10,
+          prompt: 'أجب عن خمسةٍ فقط ممّا يأتي :',
+          style: 'apply',
+          subKind: '',
+          itemCount: 6,
+          layout: ExamItemLayout.vertical,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 10,
+          prompt: 'استخرج المطلوب بين القوسين لخمسٍ فقط من الجمل الآتية :',
+          style: 'extract',
+          itemCount: 6,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 5,
+          prompt: 'مثّل في جملٍ مفيدةٍ مضبوطةٍ بالشكل لخمسٍ فقط ممّا يأتي :',
+          style: 'apply',
+          subKind: 'tamtheel',
+          itemCount: 6,
+          layout: ExamItemLayout.inline,
+        ),
+      ],
+    ],
+    <List<_GrammarSlotSpec>>[
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt:
+              'ما الفرق بين ما تحته خط في ثلاثٍ فقط من الجمل المتقابلة الآتية :',
+          style: 'difference',
+          itemCount: 4,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt: 'استخرج اسم الإشارة والمشار إليه من اثنتين فقط ممّا يأتي :',
+          style: 'ishara',
+          itemCount: 3,
+          layout: ExamItemLayout.vertical,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 10,
+          prompt: 'استخرج المطلوب من خمسٍ فقط من النصوص والجمل الآتية :',
+          style: 'extract',
+          itemCount: 6,
+          layout: ExamItemLayout.vertical,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 10,
+          prompt: 'اختر الجواب الصحيح من بين الأقواس لخمسٍ فقط :',
+          style: 'mcq',
+          itemCount: 6,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 5,
+          prompt: '',
+          style: 'apply',
+          subKind: 'prose_p1',
+          itemCount: 1,
+          layout: ExamItemLayout.prose,
+          proseInPrompt: true,
+        ),
+      ],
+    ],
+    <List<_GrammarSlotSpec>>[
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'كوّن جملاً مفيدةً تشتمل على ثلاثةٍ فقط ممّا يأتي :',
+          style: 'apply',
+          subKind: 'tamtheel',
+          itemCount: 4,
+          layout: ExamItemLayout.inline,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt: 'صنّف ما تحته خط إلى معرب ومبني :',
+          style: 'murab_mabni',
+          itemCount: 1,
+          layout: ExamItemLayout.prose,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 10,
+          prompt: 'أعرب ما تحته خط لخمسٍ فقط من الجمل الآتية :',
+          style: 'irab',
+          itemCount: 6,
+          layout: ExamItemLayout.inline,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 10,
+          prompt: 'أجب عمّا يأتي لخمسٍ فقط :',
+          style: 'apply',
+          subKind: '',
+          itemCount: 6,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 5,
+          prompt:
+              'صوّب الخطأ اللغوي في خمسٍ فقط من العبارات الآتية (تقويم اللسان) :',
+          style: 'apply',
+          subKind: 'taqwim',
+          itemCount: 6,
+          layout: ExamItemLayout.vertical,
+        ),
+      ],
+    ],
+    <List<_GrammarSlotSpec>>[
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'استخرج المطلوب بين القوسين لثلاثٍ فقط ممّا يأتي :',
+          style: 'extract',
+          itemCount: 4,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt: 'أعرب ما تحته خط في اثنتين فقط ممّا يأتي :',
+          style: 'irab',
+          itemCount: 3,
+          layout: ExamItemLayout.inline,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 10,
+          prompt: 'تخيّر الإجابة الصحيحة من بين الأقواس لخمسٍ فقط :',
+          style: 'mcq',
+          itemCount: 6,
+          layout: ExamItemLayout.vertical,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 10,
+          prompt: 'أجب عن خمسةٍ فقط من الأسئلة النحوية الآتية :',
+          style: 'apply',
+          subKind: '',
+          itemCount: 6,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 5,
+          prompt: 'وضّح الفرق النحوي بين ما تحته خط في اثنتين فقط ممّا يأتي :',
+          style: 'difference',
+          itemCount: 3,
+          layout: ExamItemLayout.vertical,
+        ),
+      ],
+    ],
+  ];
+
+  /// Five structurally distinct Part-2 grammar archetypes preserving the
+  /// official 35-mark `[[10, 5], [6, 4], [6, 4]]` degree matrix.
+  static const List<List<List<_GrammarSlotSpec>>> _part2GrammarArchetypes =
+      <List<List<_GrammarSlotSpec>>>[
+    <List<_GrammarSlotSpec>>[
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 10,
+          prompt: 'أجب عن خمسةٍ فقط ممّا يأتي :',
+          style: 'apply',
+          subKind: '',
+          itemCount: 6,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 5,
+          prompt: '',
+          style: 'five_verbs',
+          itemCount: 1,
+          layout: ExamItemLayout.prose,
+          proseInPrompt: true,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'أعرب ما تحته خط لثلاثٍ فقط ممّا يأتي :',
+          style: 'irab',
+          itemCount: 4,
+          layout: ExamItemLayout.inline,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt: 'ما الفرق بين ما تحته خط لاثنتين فقط ممّا يأتي :',
+          style: 'difference',
+          itemCount: 3,
+          layout: ExamItemLayout.vertical,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'اختر الإجابة الصحيحة من بين الأقواس لثلاثٍ فقط :',
+          style: 'mcq',
+          itemCount: 4,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt: 'استخرج الخبر وبيّن نوعه في اثنتين فقط من الجمل الآتية :',
+          style: 'extract',
+          subKind: 'khabar',
+          itemCount: 3,
+          layout: ExamItemLayout.inline,
+        ),
+      ],
+    ],
+    <List<_GrammarSlotSpec>>[
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 10,
+          prompt: 'اختر الجواب الصحيح من بين الأقواس لخمسٍ فقط :',
+          style: 'mcq',
+          itemCount: 6,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 5,
+          prompt: '',
+          style: 'apply',
+          subKind: 'prose_p2',
+          itemCount: 1,
+          layout: ExamItemLayout.prose,
+          proseInPrompt: true,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'استخرج المطلوب بين القوسين لثلاثٍ فقط من الجمل الآتية :',
+          style: 'extract',
+          subKind: 'role_extract',
+          itemCount: 4,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt:
+              'قلْ ولا تقلْ (صحّح الخطأ اللغوي) لاثنتين فقط من العبارات الآتية :',
+          style: 'apply',
+          subKind: 'taqwim',
+          itemCount: 3,
+          layout: ExamItemLayout.vertical,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'مثّل في جملٍ مفيدةٍ مضبوطةٍ بالشكل لثلاثٍ فقط ممّا يأتي :',
+          style: 'apply',
+          subKind: 'tamtheel',
+          itemCount: 4,
+          layout: ExamItemLayout.inline,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt: 'أعرب ما تحته خط في اثنتين فقط ممّا يأتي :',
+          style: 'irab',
+          itemCount: 3,
+          layout: ExamItemLayout.inline,
+        ),
+      ],
+    ],
+    <List<_GrammarSlotSpec>>[
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 10,
+          prompt: 'أعرب ما تحته خط لخمسٍ فقط من الجمل والنصوص الآتية :',
+          style: 'irab',
+          itemCount: 6,
+          layout: ExamItemLayout.inline,
+        ),
+        _GrammarSlotSpec(
+          degree: 5,
+          prompt:
+              'صوّب الخطأ اللغوي في خمسٍ فقط من العبارات الآتية (تقويم اللسان) :',
+          style: 'apply',
+          subKind: 'taqwim',
+          itemCount: 6,
+          layout: ExamItemLayout.vertical,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'أجب عن ثلاثةٍ فقط من الأسئلة النحوية الآتية :',
+          style: 'apply',
+          subKind: '',
+          itemCount: 4,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt: 'عيّن الخبر واذكر نوعه في اثنتين فقط من الجمل الآتية :',
+          style: 'extract',
+          subKind: 'khabar',
+          itemCount: 3,
+          layout: ExamItemLayout.inline,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'بيّن الفرق النحوي بين كل جملتين متقابلتين لثلاثٍ فقط :',
+          style: 'difference',
+          itemCount: 4,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt: 'اختر الإجابة الصحيحة من بين الأقواس لأربعٍ فقط :',
+          style: 'mcq',
+          itemCount: 5,
+          layout: ExamItemLayout.vertical,
+        ),
+      ],
+    ],
+    <List<_GrammarSlotSpec>>[
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 10,
+          prompt: 'استخرج المطلوب بين القوسين لخمسٍ فقط من الجمل الآتية :',
+          style: 'extract',
+          subKind: 'role_extract',
+          itemCount: 6,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 5,
+          prompt: 'كوّن جملاً مفيدةً تشتمل على خمسةٍ فقط ممّا يأتي :',
+          style: 'apply',
+          subKind: 'tamtheel',
+          itemCount: 6,
+          layout: ExamItemLayout.inline,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'تخيّر الصواب من بين الأقواس لثلاثٍ فقط :',
+          style: 'mcq',
+          itemCount: 4,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt: 'أجب عن اثنين فقط ممّا يأتي :',
+          style: 'apply',
+          subKind: '',
+          itemCount: 3,
+          layout: ExamItemLayout.vertical,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'أعرب ما تحته خط لثلاثٍ فقط ممّا يأتي :',
+          style: 'irab',
+          itemCount: 4,
+          layout: ExamItemLayout.inline,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt: 'وضّح الفرق بين التعبيرين اللذين تحتهما خط لاثنتين فقط :',
+          style: 'difference',
+          itemCount: 3,
+          layout: ExamItemLayout.vertical,
+        ),
+      ],
+    ],
+    <List<_GrammarSlotSpec>>[
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 10,
+          prompt:
+              'ما الفرق بين ما تحته خط لخمسٍ فقط من الجمل المتقابلة الآتية :',
+          style: 'difference',
+          itemCount: 6,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 5,
+          prompt: '',
+          style: 'apply',
+          subKind: 'prose_p2',
+          itemCount: 1,
+          layout: ExamItemLayout.prose,
+          proseInPrompt: true,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'هاتِ جملاً مفيدةً مضبوطةً بالشكل لثلاثٍ فقط ممّا يأتي :',
+          style: 'apply',
+          subKind: 'tamtheel',
+          itemCount: 4,
+          layout: ExamItemLayout.inline,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt: 'استخرج المطلوب بين القوسين لاثنتين فقط ممّا يأتي :',
+          style: 'extract',
+          subKind: 'role_extract',
+          itemCount: 3,
+          layout: ExamItemLayout.vertical,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'أجب عمّا يأتي لثلاثٍ فقط :',
+          style: 'apply',
+          subKind: '',
+          itemCount: 4,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt: 'أعرب ما تحته خط في اثنتين فقط ممّا يأتي :',
+          style: 'irab',
+          itemCount: 3,
+          layout: ExamItemLayout.inline,
+        ),
+      ],
+    ],
+  ];
+
+  /// Five comprehensive (`both`) grammar archetypes balancing Part 1 and Part 2
+  /// while preserving the `[[10, 5], [6, 4], [6, 4]]` degree matrix.
+  static const List<List<List<_GrammarSlotSpec>>> _bothGrammarArchetypes =
+      <List<List<_GrammarSlotSpec>>>[
+    <List<_GrammarSlotSpec>>[
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 10,
+          prompt: 'أجب عن خمسةٍ فقط ممّا يأتي :',
+          style: 'apply',
+          subKind: '',
+          itemCount: 6,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 5,
+          prompt: 'ميّز الأسماء المعربة من الأسماء المبنية فيما تحته خط :',
+          style: 'murab_mabni',
+          itemCount: 1,
+          layout: ExamItemLayout.prose,
+          partOverride: 'part1',
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'أعرب ما تحته خط لثلاثٍ فقط ممّا يأتي :',
+          style: 'irab',
+          itemCount: 4,
+          layout: ExamItemLayout.inline,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt: 'استخرج الخبر وبيّن نوعه في اثنتين فقط من الجمل الآتية :',
+          style: 'extract',
+          subKind: 'khabar',
+          itemCount: 3,
+          layout: ExamItemLayout.inline,
+          partOverride: 'part2',
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'اختر الإجابة الصحيحة من بين الأقواس لثلاثٍ فقط :',
+          style: 'mcq',
+          itemCount: 4,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt: 'ما الفرق بين ما تحته خط لاثنتين فقط ممّا يأتي :',
+          style: 'difference',
+          itemCount: 3,
+          layout: ExamItemLayout.vertical,
+        ),
+      ],
+    ],
+    <List<_GrammarSlotSpec>>[
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 10,
+          prompt: 'اختر الجواب الصحيح من بين الأقواس لخمسٍ فقط :',
+          style: 'mcq',
+          itemCount: 6,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 5,
+          prompt: '',
+          style: 'five_verbs',
+          itemCount: 1,
+          layout: ExamItemLayout.prose,
+          proseInPrompt: true,
+          partOverride: 'part2',
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'عيّن أسماء الإشارة والمشار إليه لثلاثٍ فقط ممّا يأتي :',
+          style: 'ishara',
+          itemCount: 4,
+          layout: ExamItemLayout.vertical,
+          partOverride: 'part1',
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt:
+              'قلْ ولا تقلْ (صحّح الخطأ اللغوي) لاثنتين فقط من العبارات الآتية :',
+          style: 'apply',
+          subKind: 'taqwim',
+          itemCount: 3,
+          layout: ExamItemLayout.vertical,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'استخرج المطلوب بين القوسين لثلاثٍ فقط من الجمل الآتية :',
+          style: 'extract',
+          itemCount: 4,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt: 'أعرب ما تحته خط في اثنتين فقط ممّا يأتي :',
+          style: 'irab',
+          itemCount: 3,
+          layout: ExamItemLayout.inline,
+        ),
+      ],
+    ],
+    <List<_GrammarSlotSpec>>[
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 10,
+          prompt: 'أعرب ما تحته خط لخمسٍ فقط من الجمل والنصوص الآتية :',
+          style: 'irab',
+          itemCount: 6,
+          layout: ExamItemLayout.inline,
+        ),
+        _GrammarSlotSpec(
+          degree: 5,
+          prompt: '',
+          style: 'apply',
+          subKind: 'prose_p1',
+          itemCount: 1,
+          layout: ExamItemLayout.prose,
+          proseInPrompt: true,
+          partOverride: 'part1',
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'مثّل في جملٍ مفيدةٍ مضبوطةٍ بالشكل لثلاثٍ فقط ممّا يأتي :',
+          style: 'apply',
+          subKind: 'tamtheel',
+          itemCount: 4,
+          layout: ExamItemLayout.inline,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt: 'وضّح الفرق بين كل تعبيرين تحتهما خط لاثنتين فقط :',
+          style: 'difference',
+          itemCount: 3,
+          layout: ExamItemLayout.vertical,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'أجب عن ثلاثةٍ فقط من الأسئلة النحوية الآتية :',
+          style: 'apply',
+          subKind: '',
+          itemCount: 4,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt: 'استخرج المطلوب بين القوسين لاثنتين فقط ممّا يأتي :',
+          style: 'extract',
+          subKind: 'role_extract',
+          itemCount: 3,
+          layout: ExamItemLayout.vertical,
+          partOverride: 'part2',
+        ),
+      ],
+    ],
+    <List<_GrammarSlotSpec>>[
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 10,
+          prompt: 'استخرج المطلوب بين القوسين لخمسٍ فقط من الجمل الآتية :',
+          style: 'extract',
+          itemCount: 6,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 5,
+          prompt:
+              'صوّب الخطأ اللغوي في خمسٍ فقط من العبارات الآتية (تقويم اللسان) :',
+          style: 'apply',
+          subKind: 'taqwim',
+          itemCount: 6,
+          layout: ExamItemLayout.vertical,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'بيّن الفرق النحوي بين كل جملتين متقابلتين لثلاثٍ فقط :',
+          style: 'difference',
+          itemCount: 4,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt: 'استخرج اسم الإشارة والمشار إليه من اثنتين فقط ممّا يأتي :',
+          style: 'ishara',
+          itemCount: 3,
+          layout: ExamItemLayout.vertical,
+          partOverride: 'part1',
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'كوّن جملاً مفيدةً تشتمل على ثلاثةٍ فقط ممّا يأتي :',
+          style: 'apply',
+          subKind: 'tamtheel',
+          itemCount: 4,
+          layout: ExamItemLayout.inline,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt: 'عيّن الخبر واذكر نوعه في اثنتين فقط من الجمل الآتية :',
+          style: 'extract',
+          subKind: 'khabar',
+          itemCount: 3,
+          layout: ExamItemLayout.inline,
+          partOverride: 'part2',
+        ),
+      ],
+    ],
+    <List<_GrammarSlotSpec>>[
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 10,
+          prompt:
+              'ما الفرق بين ما تحته خط لخمسٍ فقط من الجمل المتقابلة الآتية :',
+          style: 'difference',
+          itemCount: 6,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 5,
+          prompt: '',
+          style: 'apply',
+          subKind: 'prose_p2',
+          itemCount: 1,
+          layout: ExamItemLayout.prose,
+          proseInPrompt: true,
+          partOverride: 'part2',
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'أجب عمّا يأتي لثلاثٍ فقط :',
+          style: 'apply',
+          subKind: '',
+          itemCount: 4,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt: 'أعرب ما تحته خط في اثنتين فقط ممّا يأتي :',
+          style: 'irab',
+          itemCount: 3,
+          layout: ExamItemLayout.inline,
+        ),
+      ],
+      <_GrammarSlotSpec>[
+        _GrammarSlotSpec(
+          degree: 6,
+          prompt: 'تخيّر الإجابة الصحيحة من بين الأقواس لثلاثٍ فقط :',
+          style: 'mcq',
+          itemCount: 4,
+          layout: ExamItemLayout.vertical,
+        ),
+        _GrammarSlotSpec(
+          degree: 4,
+          prompt:
+              'قلْ ولا تقلْ (صحّح الخطأ اللغوي) لاثنتين فقط من العبارات الآتية :',
+          style: 'apply',
+          subKind: 'taqwim',
+          itemCount: 3,
+          layout: ExamItemLayout.vertical,
+        ),
+      ],
+    ],
+  ];
+
+  static const List<_OrthographyArchetype> _part1OrthographyArchetypes =
+      <_OrthographyArchetype>[
+    _OrthographyArchetype(
+      degrees: <int>[5, 6, 4],
+      styles: <String>['ortho_rule', 'sun_moon', 'tanween_reason'],
+    ),
+    _OrthographyArchetype(
+      degrees: <int>[5, 5, 5],
+      styles: <String>['sun_moon', 'ortho_correct', 'ortho_rule'],
+    ),
+    _OrthographyArchetype(
+      degrees: <int>[6, 5, 4],
+      styles: <String>['tanween_reason', 'ortho_rule', 'ortho_correct'],
+    ),
+    _OrthographyArchetype(
+      degrees: <int>[5, 5, 5],
+      styles: <String>['ortho_correct', 'sun_moon', 'tanween_reason'],
+    ),
+  ];
+
+  static const List<_OrthographyArchetype> _part2OrthographyArchetypes =
+      <_OrthographyArchetype>[
+    _OrthographyArchetype(
+      degrees: <int>[5, 5, 5],
+      styles: <String>['ortho_rule', 'ortho_correct', 'ortho_rule'],
+      preferListFlags: <bool?>[false, true, true],
+    ),
+    _OrthographyArchetype(
+      degrees: <int>[5, 6, 4],
+      styles: <String>['ortho_correct', 'ortho_rule', 'ortho_correct'],
+      preferListFlags: <bool?>[true, false, true],
+    ),
+    _OrthographyArchetype(
+      degrees: <int>[6, 5, 4],
+      styles: <String>['ortho_rule', 'ortho_rule', 'ortho_correct'],
+      preferListFlags: <bool?>[true, false, true],
+    ),
+    _OrthographyArchetype(
+      degrees: <int>[5, 5, 5],
+      styles: <String>['ortho_correct', 'ortho_rule', 'ortho_rule'],
+      preferListFlags: <bool?>[true, true, false],
+    ),
+  ];
+
+  static const List<_OrthographyArchetype> _bothOrthographyArchetypes =
+      <_OrthographyArchetype>[
+    _OrthographyArchetype(
+      degrees: <int>[5, 6, 4],
+      styles: <String>['ortho_rule', 'sun_moon', 'ortho_correct'],
+      partTargets: <String>['part2', 'part1', 'part2'],
+    ),
+    _OrthographyArchetype(
+      degrees: <int>[5, 5, 5],
+      styles: <String>['tanween_reason', 'ortho_rule', 'ortho_correct'],
+      partTargets: <String>['part1', 'part2', 'part1'],
+    ),
+    _OrthographyArchetype(
+      degrees: <int>[6, 5, 4],
+      styles: <String>['ortho_correct', 'ortho_rule', 'ortho_rule'],
+      partTargets: <String>['part2', 'part1', 'part2'],
+    ),
+    _OrthographyArchetype(
+      degrees: <int>[5, 5, 5],
+      styles: <String>['ortho_rule', 'ortho_correct', 'sun_moon'],
+      partTargets: <String>['part1', 'part2', 'part1'],
+    ),
+  ];
 
   static String _examTitleForScope(String scope) => scope == 'part1'
       ? 'أسئلة امتحان نصف السنة'
@@ -137,7 +1429,9 @@ class ExamComposerController extends ChangeNotifier {
   static String _orthoSignature(String prompt, List<String> items) =>
       '${prompt.trim()}||${items.map((e) => e.trim()).join('|')}';
 
-  static Set<String> _collectOrthographySignatures(ExamQuestionSection section) {
+  static Set<String> _collectOrthographySignatures(
+    ExamQuestionSection section,
+  ) {
     final signatures = <String>{};
     for (final q in section.questions) {
       for (final b in q.branches) {
@@ -147,10 +1441,18 @@ class ExamComposerController extends ChangeNotifier {
     return signatures;
   }
 
-  List<T> _orderByUnitDiversity<T>(
-    List<T> items,
-    String Function(T) unitOf,
-  ) {
+  static String _conceptOf(String concept, String fallbackId) {
+    final trimmed = concept.trim();
+    return trimmed.isEmpty ? fallbackId : trimmed;
+  }
+
+  List<T> _orderByUnitAndLexicalDiversity<T>(
+    List<T> items, {
+    required String Function(T) unitOf,
+    required Set<String> Function(T) anchorsOf,
+    required Set<String> paperAnchors,
+    required Set<String> recentAnchors,
+  }) {
     if (items.length <= 1) {
       return List<T>.of(items);
     }
@@ -162,6 +1464,27 @@ class ExamComposerController extends ChangeNotifier {
       final key = unit.isEmpty ? '__general_${generalIdx++}' : unit;
       (buckets[key] ??= <T>[]).add(item);
     }
+
+    int lexicalPenalty(T item) {
+      final anchors = anchorsOf(item);
+      if (anchors.isEmpty) {
+        return 0;
+      }
+      var score = 0;
+      for (final anchor in anchors) {
+        if (paperAnchors.contains(anchor)) {
+          score += 4;
+        } else if (recentAnchors.contains(anchor)) {
+          score += 1;
+        }
+      }
+      return score;
+    }
+
+    for (final bucket in buckets.values) {
+      bucket.sort((a, b) => lexicalPenalty(a).compareTo(lexicalPenalty(b)));
+    }
+
     final keys = buckets.keys.toList(growable: false)..shuffle(_rng);
     final ordered = <T>[];
     var progressed = true;
@@ -182,48 +1505,95 @@ class ExamComposerController extends ChangeNotifier {
     required List<T> pool,
     required int count,
     required String Function(T) idOf,
+    required String Function(T) conceptOf,
     required String Function(T) unitOf,
-    required bool Function(T) isCurrentPaperItem,
+    required Set<String> Function(T) anchorsOf,
+    required bool Function(T) isImmediatePrevItem,
     required bool Function(T) isUsedInThisPaper,
+    required Set<String> usedConceptsInPaper,
+    required Set<String> paperAnchors,
     required Set<String> recentIds,
+    required Set<String> recentConcepts,
   }) {
     if (count <= 0 || pool.isEmpty) {
       return <T>[];
     }
-    final available =
-        pool.where((item) => !isUsedInThisPaper(item)).toList(growable: false);
+    final available = pool
+        .where(
+          (item) =>
+              !isUsedInThisPaper(item) &&
+              !usedConceptsInPaper.contains(conceptOf(item)),
+        )
+        .toList(growable: false);
     if (available.isEmpty) {
       return <T>[];
     }
 
-    final fresh = available
-        .where(
-          (item) => !isCurrentPaperItem(item) && !recentIds.contains(idOf(item)),
-        )
+    bool isRecentlySeen(T item) =>
+        recentIds.contains(idOf(item)) ||
+        recentConcepts.contains(conceptOf(item));
+
+    var fresh = available
+        .where((item) => !isImmediatePrevItem(item) && !isRecentlySeen(item))
         .toList(growable: false);
-    final seenNotCurrent = available
-        .where(
-          (item) => !isCurrentPaperItem(item) && recentIds.contains(idOf(item)),
-        )
+    var seenNotCurrent = available
+        .where((item) => !isImmediatePrevItem(item) && isRecentlySeen(item))
         .toList(growable: false);
     final currentOnly =
-        available.where(isCurrentPaperItem).toList(growable: false);
+        available.where(isImmediatePrevItem).toList(growable: false);
 
+    // Cycle-fair reset scoped strictly to this pool when fresh items cannot
+    // satisfy `count`, while keeping the immediate previous paper excluded.
     if (fresh.length < count && seenNotCurrent.isNotEmpty) {
       for (final item in pool) {
         recentIds.remove(idOf(item));
+        recentConcepts.remove(conceptOf(item));
       }
+      fresh = available
+          .where((item) => !isImmediatePrevItem(item))
+          .toList(growable: false);
+      seenNotCurrent = const <T>[];
     }
 
+    final recentAnchors = _history.recentLexicalAnchors;
     final orderedCandidates = <T>[
-      ..._orderByUnitDiversity(fresh, unitOf),
-      ..._orderByUnitDiversity(seenNotCurrent, unitOf),
-      ..._orderByUnitDiversity(currentOnly, unitOf),
+      ..._orderByUnitAndLexicalDiversity(
+        fresh,
+        unitOf: unitOf,
+        anchorsOf: anchorsOf,
+        paperAnchors: paperAnchors,
+        recentAnchors: recentAnchors,
+      ),
+      ..._orderByUnitAndLexicalDiversity(
+        seenNotCurrent,
+        unitOf: unitOf,
+        anchorsOf: anchorsOf,
+        paperAnchors: paperAnchors,
+        recentAnchors: recentAnchors,
+      ),
+      ..._orderByUnitAndLexicalDiversity(
+        currentOnly,
+        unitOf: unitOf,
+        anchorsOf: anchorsOf,
+        paperAnchors: paperAnchors,
+        recentAnchors: recentAnchors,
+      ),
     ];
 
-    final picked = orderedCandidates.take(count).toList(growable: false);
-    for (final item in picked) {
-      recentIds.add(idOf(item));
+    final picked = <T>[];
+    for (final candidate in orderedCandidates) {
+      if (picked.length >= count) {
+        break;
+      }
+      final cid = conceptOf(candidate);
+      if (usedConceptsInPaper.contains(cid)) {
+        continue;
+      }
+      picked.add(candidate);
+      usedConceptsInPaper.add(cid);
+      recentIds.add(idOf(candidate));
+      recentConcepts.add(cid);
+      paperAnchors.addAll(anchorsOf(candidate));
     }
     return picked;
   }
@@ -233,11 +1603,16 @@ class ExamComposerController extends ChangeNotifier {
     required int count,
     required String scope,
     required String Function(T) idOf,
+    required String Function(T) conceptOf,
     required String Function(T) partOf,
     required String Function(T) unitOf,
-    required bool Function(T) isCurrentPaperItem,
+    required Set<String> Function(T) anchorsOf,
+    required bool Function(T) isImmediatePrevItem,
     required bool Function(T) isUsedInThisPaper,
+    required Set<String> usedConceptsInPaper,
+    required Set<String> paperAnchors,
     required Set<String> recentIds,
+    required Set<String> recentConcepts,
   }) {
     if (count <= 0 || pool.isEmpty) {
       return <T>[];
@@ -256,21 +1631,31 @@ class ExamComposerController extends ChangeNotifier {
           pool: p1,
           count: targetP1,
           idOf: idOf,
+          conceptOf: conceptOf,
           unitOf: unitOf,
-          isCurrentPaperItem: isCurrentPaperItem,
+          anchorsOf: anchorsOf,
+          isImmediatePrevItem: isImmediatePrevItem,
           isUsedInThisPaper: isUsedInThisPaper,
+          usedConceptsInPaper: usedConceptsInPaper,
+          paperAnchors: paperAnchors,
           recentIds: recentIds,
+          recentConcepts: recentConcepts,
         );
         final chosenIds = pickedP1.map(idOf).toSet();
         final pickedP2 = _pickFromSinglePool<T>(
           pool: p2,
           count: targetP2,
           idOf: idOf,
+          conceptOf: conceptOf,
           unitOf: unitOf,
-          isCurrentPaperItem: isCurrentPaperItem,
+          anchorsOf: anchorsOf,
+          isImmediatePrevItem: isImmediatePrevItem,
           isUsedInThisPaper: (item) =>
               isUsedInThisPaper(item) || chosenIds.contains(idOf(item)),
+          usedConceptsInPaper: usedConceptsInPaper,
+          paperAnchors: paperAnchors,
           recentIds: recentIds,
+          recentConcepts: recentConcepts,
         );
         final combined = <T>[...pickedP1, ...pickedP2];
         if (combined.length < count) {
@@ -279,11 +1664,16 @@ class ExamComposerController extends ChangeNotifier {
             pool: pool,
             count: count - combined.length,
             idOf: idOf,
+            conceptOf: conceptOf,
             unitOf: unitOf,
-            isCurrentPaperItem: isCurrentPaperItem,
+            anchorsOf: anchorsOf,
+            isImmediatePrevItem: isImmediatePrevItem,
             isUsedInThisPaper: (item) =>
                 isUsedInThisPaper(item) || usedIds.contains(idOf(item)),
+            usedConceptsInPaper: usedConceptsInPaper,
+            paperAnchors: paperAnchors,
             recentIds: recentIds,
+            recentConcepts: recentConcepts,
           );
           combined.addAll(topUp);
         }
@@ -295,10 +1685,15 @@ class ExamComposerController extends ChangeNotifier {
       pool: pool,
       count: count,
       idOf: idOf,
+      conceptOf: conceptOf,
       unitOf: unitOf,
-      isCurrentPaperItem: isCurrentPaperItem,
+      anchorsOf: anchorsOf,
+      isImmediatePrevItem: isImmediatePrevItem,
       isUsedInThisPaper: isUsedInThisPaper,
+      usedConceptsInPaper: usedConceptsInPaper,
+      paperAnchors: paperAnchors,
       recentIds: recentIds,
+      recentConcepts: recentConcepts,
     );
   }
 
@@ -309,395 +1704,351 @@ class ExamComposerController extends ChangeNotifier {
   }) {
     bool matchPart(String p) => scope == 'both' || p == scope;
 
-    final previousPaper = _hasPaper ? _paper : null;
-    final prevCompTexts = previousPaper == null
-        ? const <String>{}
-        : previousPaper.composition.topics.map((t) => t.trim()).toSet();
-    final prevGrammarTexts = previousPaper == null
-        ? const <String>{}
-        : _collectSectionTexts(previousPaper.grammar);
-    final prevOrthoSignatures = previousPaper == null
-        ? const <String>{}
-        : _collectOrthographySignatures(previousPaper.orthography);
+    // Exclude items from BOTH this controller's current paper and the shared
+    // history's immediate previous paper so recreating the controller or
+    // reopening the screen never echoes the preceding paper.
+    final prevCompTexts = <String>{
+      if (_hasPaper) ..._paper.composition.topics.map((t) => t.trim()),
+      if (_history.lastPaper != null)
+        ..._history.lastPaper!.composition.topics.map((t) => t.trim()),
+    };
+    final prevGrammarTexts = <String>{
+      if (_hasPaper) ..._collectSectionTexts(_paper.grammar),
+      if (_history.lastPaper != null)
+        ..._collectSectionTexts(_history.lastPaper!.grammar),
+    };
+    final prevOrthoSignatures = <String>{
+      if (_hasPaper) ..._collectOrthographySignatures(_paper.orthography),
+      if (_history.lastPaper != null)
+        ..._collectOrthographySignatures(_history.lastPaper!.orthography),
+    };
 
-    // 1. Composition (2 prompts, 30 marks)
+    final paperAnchors = <String>{};
+
+    // 1. Composition (2 prompts, 30 marks, distinct concepts)
     final compPool = examBank.compositionTopics
         .where((c) => matchPart(c.part))
         .toList(growable: false);
     final effectiveComp =
         compPool.isNotEmpty ? compPool : examBank.compositionTopics;
     final usedCompTexts = <String>{};
+    final usedCompConcepts = <String>{};
     final chosenComp = _pickSmartItems<CompositionBankItem>(
       pool: effectiveComp,
       count: 2,
       scope: scope,
       idOf: (c) => c.id,
+      conceptOf: (c) => _conceptOf(c.concept, c.id),
       partOf: (c) => c.part,
       unitOf: (c) => c.unitId,
-      isCurrentPaperItem: (c) => prevCompTexts.contains(c.text.trim()),
+      anchorsOf: (c) => extractLexicalAnchors('${c.title} ${c.text}'),
+      isImmediatePrevItem: (c) => prevCompTexts.contains(c.text.trim()),
       isUsedInThisPaper: (c) => usedCompTexts.contains(c.text.trim()),
-      recentIds: _recentCompositionIds,
+      usedConceptsInPaper: usedCompConcepts,
+      paperAnchors: paperAnchors,
+      recentIds: _history.recentCompositionIds,
+      recentConcepts: _history.recentCompositionConcepts,
     ).map((c) {
       usedCompTexts.add(c.text.trim());
       return c.text;
     }).toList(growable: false);
 
-    // 2. Grammar pool (3 questions = 35 marks)
+    // 2. Grammar (35 marks across rotated structural archetypes)
     final gPool = examBank.grammarItems
         .where((g) => matchPart(g.part))
         .toList(growable: false);
     final effectiveG = gPool.isNotEmpty ? gPool : examBank.grammarItems;
-    final usedGrammarTexts = <String>{};
+    final grammarSection = _generateGrammarSection(
+      scope: scope,
+      effectivePool: effectiveG,
+      prevGrammarTexts: prevGrammarTexts,
+      paperAnchors: paperAnchors,
+    );
 
-    List<String> byStyle(String style, int count) {
-      final matching =
-          effectiveG.where((g) => g.style == style).toList(growable: false);
-      final src = matching.length >= count ? matching : effectiveG;
-      final picked = _pickSmartItems<GrammarBankItem>(
-        pool: src,
-        count: count,
-        scope: scope,
-        idOf: (g) => g.id,
-        partOf: (g) => g.part,
-        unitOf: (g) => g.unitId,
-        isCurrentPaperItem: (g) => prevGrammarTexts.contains(g.text.trim()),
-        isUsedInThisPaper: (g) => usedGrammarTexts.contains(g.text.trim()),
-        recentIds: _recentGrammarIds,
-      );
-      for (final item in picked) {
-        usedGrammarTexts.add(item.text.trim());
-      }
-      return picked.map((g) => g.text).toList(growable: false);
-    }
-
-    // 3. Orthography pool (15 marks)
+    // 3. Orthography (15 marks across rotated 3-branch style archetypes)
     final oPool = examBank.orthographyItems
         .where((o) => matchPart(o.part))
         .toList(growable: false);
     final effectiveO = oPool.isNotEmpty ? oPool : examBank.orthographyItems;
-    final usedOrthoSignatures = <String>{};
-    final chosenOrthoParts = <String>{};
+    final orthographySection = _generateOrthographySection(
+      scope: scope,
+      effectivePool: effectiveO,
+      prevOrthoSignatures: prevOrthoSignatures,
+      paperAnchors: paperAnchors,
+    );
 
-    // Use the source papers as structural blueprints so section order, branch
-    // count, layouts, and degree distribution match official exam structure.
     final blueprints = examBank.officialTemplates
         .where((t) => t.part == (scope == 'part1' ? 'part1' : 'part2'))
         .toList(growable: false);
-    if (blueprints.isNotEmpty) {
-      final blueprint = blueprints[_rng.nextInt(blueprints.length)];
-      ExamQuestionSection generateSection(bool grammar) {
-        final base = grammar ? blueprint.grammar : blueprint.orthography;
-        return base.withQuestions(<ExamQuestionBlock>[
-          for (var qi = 0; qi < base.questions.length; qi++)
-            base.questions[qi].copyWith(branches: <ExamBranch>[
-              for (var bi = 0; bi < base.questions[qi].branches.length; bi++)
-                grammar
-                    ? _generateBlueprintBranch(
-                        base: base.questions[qi].branches[bi],
-                        sources: blueprints.map((t) => t.grammar),
-                        questionIndex: qi,
-                        branchIndex: bi,
-                        bank: effectiveG,
-                        scope: scope,
-                        prevGrammarTexts: prevGrammarTexts,
-                        usedGrammarTexts: usedGrammarTexts,
-                      )
-                    : _generateOrthographyBlueprintBranch(
-                        base: base.questions[qi].branches[bi],
-                        sources: blueprints.map((t) => t.orthography),
-                        questionIndex: qi,
-                        branchIndex: bi,
-                        bank: effectiveO,
-                        scope: scope,
-                        prevOrthoSignatures: prevOrthoSignatures,
-                        usedOrthoSignatures: usedOrthoSignatures,
-                        chosenOrthoParts: chosenOrthoParts,
-                      ),
-            ]),
-        ]);
-      }
+    final compositionSection = blueprints.isNotEmpty
+        ? blueprints[_rng.nextInt(blueprints.length)]
+            .composition
+            .copyWith(topics: chosenComp)
+        : ExamCompositionSection(
+            degree: 30,
+            prompt: 'اكتب في أحد الموضوعين الآتيين :',
+            topics: chosenComp,
+          );
 
-      return ArabicExamPaper(
-        header: baseHeader,
-        composition: blueprint.composition.copyWith(topics: chosenComp),
-        grammar: generateSection(true),
-        orthography: generateSection(false),
-        typography: typography,
-      );
-    }
-
-    // Backwards-compatible fallback for custom banks without official sources.
-    final grammarSection = ExamQuestionSection(
-      degree: 35,
-      questions: <ExamQuestionBlock>[
-        ExamQuestionBlock(
-          number: 1,
-          branches: <ExamBranch>[
-            ExamBranch(
-              branch: 'أ',
-              prompt: 'أجب عن أربعة فقط مما يأتي :',
-              degree: 8,
-              items: byStyle('apply', 5),
-            ),
-            ExamBranch(
-              branch: 'ب',
-              prompt: 'ما الفرق بين كل تعبيرين تحتهما خط لثلاث فقط مما يأتي :',
-              degree: 7,
-              items: byStyle('difference', 4),
-            ),
-          ],
-        ),
-        ExamQuestionBlock(
-          number: 2,
-          branches: <ExamBranch>[
-            ExamBranch(
-              branch: 'أ',
-              prompt: 'أعرب ما تحته خط لخمس فقط مما يأتي :',
-              degree: 5,
-              items: byStyle('irab', 6),
-            ),
-            ExamBranch(
-              branch: 'ب',
-              prompt: 'اختر الإجابة الصحيحة من بين الأقواس لخمس فقط :',
-              degree: 5,
-              items: byStyle('mcq', 6),
-            ),
-          ],
-        ),
-        ExamQuestionBlock(
-          number: 3,
-          branches: <ExamBranch>[
-            ExamBranch(
-              branch: '',
-              prompt: 'أجب عما يأتي لخمس فقط :',
-              degree: 10,
-              items: scope == 'part1'
-                  ? byStyle('ishara', 6)
-                  : scope == 'part2'
-                      ? byStyle('extract', 6)
-                      : <String>[
-                          ...byStyle('extract', 3),
-                          ...byStyle('ishara', 3),
-                        ],
-            ),
-          ],
-        ),
-      ],
-    );
-
-    // Orthography fallback (1 question, 3 branches = 5 + 5 + 5 = 15 marks)
-    final chosenOrtho = _pickSmartItems<OrthographyBankItem>(
-      pool: effectiveO.length >= 3 ? effectiveO : examBank.orthographyItems,
-      count: 3,
-      scope: scope,
-      idOf: (o) => o.id,
-      partOf: (o) => o.part,
-      unitOf: (o) => o.unitId,
-      isCurrentPaperItem: (o) =>
-          prevOrthoSignatures.contains(_orthoSignature(o.prompt, o.items)),
-      isUsedInThisPaper: (o) =>
-          usedOrthoSignatures.contains(_orthoSignature(o.prompt, o.items)),
-      recentIds: _recentOrthographyIds,
-    );
-    const branchLetters = <String>['أ', 'ب', 'ج'];
-    final orthoBranches = <ExamBranch>[];
-    for (var i = 0; i < chosenOrtho.length; i++) {
-      final item = chosenOrtho[i];
-      usedOrthoSignatures.add(_orthoSignature(item.prompt, item.items));
-      orthoBranches.add(
-        ExamBranch(
-          branch: branchLetters[i],
-          prompt: item.prompt,
-          degree: 5,
-          items: item.items,
-          itemLayout: item.itemLayout,
-        ),
-      );
-    }
-
-    return ArabicExamPaper(
+    final generated = ArabicExamPaper(
       header: baseHeader,
-      composition: ExamCompositionSection(
-        degree: 30,
-        prompt: 'اكتب في أحد الموضوعين الآتيين :',
-        topics: chosenComp,
-      ),
-      grammar: grammarSection.withQuestions(grammarSection.questions),
-      orthography: const ExamQuestionSection(
-        degree: 15,
-        questions: <ExamQuestionBlock>[],
-      ).withQuestions(<ExamQuestionBlock>[
-        ExamQuestionBlock(number: 1, branches: orthoBranches),
-      ]),
+      composition: compositionSection,
+      grammar: grammarSection,
+      orthography: orthographySection,
       typography: typography,
     );
+
+    _history.recordAnchorWindow(paperAnchors);
+    _history.lastPaper = generated;
+    return generated;
   }
 
-  ExamBranch _generateBlueprintBranch({
-    required ExamBranch base,
-    required Iterable<ExamQuestionSection> sources,
-    required int questionIndex,
-    required int branchIndex,
-    required List<GrammarBankItem> bank,
+  ExamQuestionSection _generateGrammarSection({
     required String scope,
+    required List<GrammarBankItem> effectivePool,
+    required Set<String> prevGrammarTexts,
+    required Set<String> paperAnchors,
+  }) {
+    final archetypes = scope == 'part1'
+        ? _part1GrammarArchetypes
+        : scope == 'part2'
+            ? _part2GrammarArchetypes
+            : _bothGrammarArchetypes;
+    final archetypeIndex = _history.nextGrammarArchetypeIndex(
+      scope,
+      archetypes.length,
+      _rng,
+    );
+    final archetype = archetypes[archetypeIndex];
+
+    final usedGrammarTexts = <String>{};
+    final usedGrammarConcepts = <String>{};
+    const branchLetters = <String>['أ', 'ب', 'ج', 'د'];
+
+    final questions = <ExamQuestionBlock>[];
+    for (var qi = 0; qi < archetype.length; qi++) {
+      final slotSpecs = archetype[qi];
+      final branches = <ExamBranch>[];
+      for (var bi = 0; bi < slotSpecs.length; bi++) {
+        final spec = slotSpecs[bi];
+        final letter = slotSpecs.length == 1 ? '' : branchLetters[bi];
+        branches.add(
+          _buildGrammarSlotBranch(
+            letter: letter,
+            spec: spec,
+            scope: scope,
+            effectivePool: effectivePool,
+            prevGrammarTexts: prevGrammarTexts,
+            usedGrammarTexts: usedGrammarTexts,
+            usedGrammarConcepts: usedGrammarConcepts,
+            paperAnchors: paperAnchors,
+          ),
+        );
+      }
+      questions.add(ExamQuestionBlock(number: qi + 1, branches: branches));
+    }
+
+    return const ExamQuestionSection(
+      degree: 35,
+      questions: <ExamQuestionBlock>[],
+    ).withQuestions(questions);
+  }
+
+  ExamBranch _buildGrammarSlotBranch({
+    required String letter,
+    required _GrammarSlotSpec spec,
+    required String scope,
+    required List<GrammarBankItem> effectivePool,
     required Set<String> prevGrammarTexts,
     required Set<String> usedGrammarTexts,
+    required Set<String> usedGrammarConcepts,
+    required Set<String> paperAnchors,
   }) {
-    final candidates = <ExamBranch>[];
-    for (final section in sources) {
-      if (questionIndex >= section.questions.length) continue;
-      final branches = section.questions[questionIndex].branches;
-      if (branchIndex >= branches.length) continue;
-      final branch = branches[branchIndex];
-      if (branch.degree == base.degree &&
-          branch.itemLayout == base.itemLayout &&
-          branch.items.length == base.items.length) {
-        candidates.add(branch);
-      }
-    }
-    final selected = candidates.isEmpty
-        ? base
-        : candidates[_rng.nextInt(candidates.length)];
-    final style = ExamBankPicker.inferGrammarStyle(selected.prompt);
-    if (style == null && selected.itemLayout == ExamItemLayout.prose) {
-      return selected;
-    }
-    final effectiveStyle = style ?? 'apply';
-    final matching = bank
-        .where((item) => item.style == effectiveStyle)
-        .toList(growable: false);
+    final slotScope = spec.partOverride ?? scope;
+    final basePool = spec.partOverride == null
+        ? effectivePool
+        : effectivePool
+            .where((g) => g.part == spec.partOverride)
+            .toList(growable: false);
+    final scopedPool = basePool.isNotEmpty ? basePool : effectivePool;
 
-    // Prose branch whose question text lives directly in `prompt` (e.g.
-    // `الأفعال الخمسة`: `items` is empty, `prompt` holds the full question).
-    if (selected.items.isEmpty) {
-      if (matching.isEmpty) {
-        return selected;
+    bool isUnused(GrammarBankItem g) =>
+        !usedGrammarTexts.contains(g.text.trim()) &&
+        !usedGrammarConcepts.contains(_conceptOf(g.concept, g.id));
+
+    List<GrammarBankItem> candidatePool = scopedPool.where((g) {
+      if (g.style != spec.style) {
+        return false;
       }
-      final picked = _pickSmartItems<GrammarBankItem>(
-        pool: matching,
-        count: 1,
-        scope: scope,
-        idOf: (g) => g.id,
-        partOf: (g) => g.part,
-        unitOf: (g) => g.unitId,
-        isCurrentPaperItem: (g) => prevGrammarTexts.contains(g.text.trim()),
-        isUsedInThisPaper: (g) => usedGrammarTexts.contains(g.text.trim()),
-        recentIds: _recentGrammarIds,
-      );
-      if (picked.isEmpty) {
-        return selected;
+      if (spec.subKind != null && g.subKind != spec.subKind) {
+        return false;
       }
-      final chosen = picked.single;
-      usedGrammarTexts.add(chosen.text.trim());
-      return selected.copyWith(
-        prompt: chosen.text,
-        items: const <String>[],
-      );
+      return true;
+    }).toList(growable: false);
+
+    if (candidatePool.where(isUnused).length < spec.itemCount) {
+      candidatePool = scopedPool
+          .where((g) => g.style == spec.style)
+          .toList(growable: false);
+    }
+    if (candidatePool.where(isUnused).length < spec.itemCount) {
+      candidatePool = scopedPool;
+    }
+    if (candidatePool.where(isUnused).length < spec.itemCount) {
+      candidatePool = examBank.grammarItems;
     }
 
-    if (matching.length < selected.items.length) {
-      return selected;
-    }
     final picked = _pickSmartItems<GrammarBankItem>(
-      pool: matching,
-      count: selected.items.length,
-      scope: scope,
+      pool: candidatePool,
+      count: spec.itemCount,
+      scope: slotScope,
       idOf: (g) => g.id,
+      conceptOf: (g) => _conceptOf(g.concept, g.id),
       partOf: (g) => g.part,
       unitOf: (g) => g.unitId,
-      isCurrentPaperItem: (g) => prevGrammarTexts.contains(g.text.trim()),
+      anchorsOf: (g) => extractLexicalAnchors(g.text),
+      isImmediatePrevItem: (g) => prevGrammarTexts.contains(g.text.trim()),
       isUsedInThisPaper: (g) => usedGrammarTexts.contains(g.text.trim()),
-      recentIds: _recentGrammarIds,
+      usedConceptsInPaper: usedGrammarConcepts,
+      paperAnchors: paperAnchors,
+      recentIds: _history.recentGrammarIds,
+      recentConcepts: _history.recentGrammarConcepts,
     );
-    if (picked.length < selected.items.length) {
-      return selected;
-    }
+
     for (final item in picked) {
       usedGrammarTexts.add(item.text.trim());
     }
-    return selected.copyWith(
+
+    if (spec.proseInPrompt && picked.isNotEmpty) {
+      return ExamBranch(
+        branch: letter,
+        prompt: picked.first.text,
+        degree: spec.degree,
+        items: const <String>[],
+        itemLayout: ExamItemLayout.prose,
+      );
+    }
+
+    return ExamBranch(
+      branch: letter,
+      prompt: spec.prompt.isEmpty ? 'أجب عمّا يأتي :' : spec.prompt,
+      degree: spec.degree,
       items: picked.map((e) => e.text).toList(growable: false),
+      itemLayout: spec.layout,
     );
   }
 
-  ExamBranch _generateOrthographyBlueprintBranch({
-    required ExamBranch base,
-    required Iterable<ExamQuestionSection> sources,
-    required int questionIndex,
-    required int branchIndex,
-    required List<OrthographyBankItem> bank,
+  ExamQuestionSection _generateOrthographySection({
     required String scope,
+    required List<OrthographyBankItem> effectivePool,
     required Set<String> prevOrthoSignatures,
-    required Set<String> usedOrthoSignatures,
-    required Set<String> chosenOrthoParts,
+    required Set<String> paperAnchors,
   }) {
-    final candidates = <ExamBranch>[];
-    for (final section in sources) {
-      if (questionIndex >= section.questions.length) continue;
-      final branches = section.questions[questionIndex].branches;
-      if (branchIndex >= branches.length) continue;
-      final branch = branches[branchIndex];
-      if (branch.degree == base.degree) {
-        candidates.add(branch);
+    final archetypes = scope == 'part1'
+        ? _part1OrthographyArchetypes
+        : scope == 'part2'
+            ? _part2OrthographyArchetypes
+            : _bothOrthographyArchetypes;
+    final archetypeIndex = _history.nextOrthographyArchetypeIndex(
+      scope,
+      archetypes.length,
+      _rng,
+    );
+    final archetype = archetypes[archetypeIndex];
+
+    final usedSignatures = <String>{};
+    final usedConcepts = <String>{};
+    const branchLetters = <String>['أ', 'ب', 'ج'];
+    final branches = <ExamBranch>[];
+
+    for (var i = 0; i < archetype.degrees.length; i++) {
+      final degree = archetype.degrees[i];
+      final targetStyle = archetype.styles[i];
+      final targetPart = archetype.partTargets?[i];
+      final preferList = archetype.preferListFlags?[i];
+
+      bool isUnused(OrthographyBankItem o) =>
+          !usedSignatures.contains(_orthoSignature(o.prompt, o.items)) &&
+          !usedConcepts.contains(_conceptOf(o.concept, o.id));
+
+      var pool = effectivePool;
+      if (targetPart != null) {
+        final byPart =
+            pool.where((o) => o.part == targetPart).toList(growable: false);
+        if (byPart.any(isUnused)) {
+          pool = byPart;
+        }
+      }
+
+      var styled =
+          pool.where((o) => o.style == targetStyle).toList(growable: false);
+      if (preferList != null) {
+        final shaped = styled
+            .where((o) => preferList ? o.items.isNotEmpty : o.items.isEmpty)
+            .toList(growable: false);
+        if (shaped.any(isUnused)) {
+          styled = shaped;
+        }
+      }
+      if (!styled.any(isUnused)) {
+        styled = pool;
+      }
+      if (!styled.any(isUnused)) {
+        styled = effectivePool;
+      }
+      if (!styled.any(isUnused)) {
+        styled = examBank.orthographyItems;
+      }
+
+      final picked = _pickFromSinglePool<OrthographyBankItem>(
+        pool: styled,
+        count: 1,
+        idOf: (o) => o.id,
+        conceptOf: (o) => _conceptOf(o.concept, o.id),
+        unitOf: (o) => o.unitId,
+        anchorsOf: (o) =>
+            extractLexicalAnchors('${o.prompt} ${o.items.join(' ')}'),
+        isImmediatePrevItem: (o) =>
+            prevOrthoSignatures.contains(_orthoSignature(o.prompt, o.items)),
+        isUsedInThisPaper: (o) =>
+            usedSignatures.contains(_orthoSignature(o.prompt, o.items)),
+        usedConceptsInPaper: usedConcepts,
+        paperAnchors: paperAnchors,
+        recentIds: _history.recentOrthographyIds,
+        recentConcepts: _history.recentOrthographyConcepts,
+      );
+
+      if (picked.isNotEmpty) {
+        final chosen = picked.single;
+        usedSignatures.add(_orthoSignature(chosen.prompt, chosen.items));
+        branches.add(
+          ExamBranch(
+            branch: branchLetters[i],
+            prompt: chosen.prompt,
+            degree: degree,
+            items: List<String>.from(chosen.items),
+            itemLayout: chosen.itemLayout,
+          ),
+        );
+      } else {
+        branches.add(
+          ExamBranch(
+            branch: branchLetters[i],
+            prompt: 'أجب عمّا يأتي :',
+            degree: degree,
+            items: const <String>[],
+            itemLayout: ExamItemLayout.prose,
+          ),
+        );
       }
     }
-    final selected = candidates.isEmpty
-        ? base
-        : candidates[_rng.nextInt(candidates.length)];
 
-    bool matchesShape(OrthographyBankItem item, {required bool checkDegree}) =>
-        item.itemLayout == selected.itemLayout &&
-        item.items.length == selected.items.length &&
-        (!checkDegree || item.defaultDegree == selected.degree);
-
-    var matching = bank
-        .where((item) => matchesShape(item, checkDegree: true))
-        .toList(growable: false);
-    if (matching.isEmpty) {
-      matching = bank
-          .where((item) => matchesShape(item, checkDegree: false))
-          .toList(growable: false);
-    }
-    if (matching.isEmpty) {
-      return selected;
-    }
-
-    // In comprehensive (`both`) mode, ensure both Part 1 and Part 2
-    // orthography lessons are represented across the 3 branches.
-    var candidatePool = matching;
-    if (scope == 'both' && chosenOrthoParts.length == 1) {
-      final missingPart =
-          chosenOrthoParts.contains('part1') ? 'part2' : 'part1';
-      final oppositePool = matching
-          .where((item) => item.part == missingPart)
-          .toList(growable: false);
-      if (oppositePool.isNotEmpty) {
-        candidatePool = oppositePool;
-      }
-    }
-
-    final picked = _pickFromSinglePool<OrthographyBankItem>(
-      pool: candidatePool,
-      count: 1,
-      idOf: (o) => o.id,
-      unitOf: (o) => o.unitId,
-      isCurrentPaperItem: (o) =>
-          prevOrthoSignatures.contains(_orthoSignature(o.prompt, o.items)),
-      isUsedInThisPaper: (o) =>
-          usedOrthoSignatures.contains(_orthoSignature(o.prompt, o.items)),
-      recentIds: _recentOrthographyIds,
-    );
-    if (picked.isEmpty) {
-      return selected;
-    }
-    final chosen = picked.single;
-    usedOrthoSignatures.add(_orthoSignature(chosen.prompt, chosen.items));
-    chosenOrthoParts.add(chosen.part);
-    return selected.copyWith(
-      prompt: chosen.prompt,
-      items: List<String>.from(chosen.items),
-      itemLayout: chosen.itemLayout,
-    );
+    return const ExamQuestionSection(
+      degree: 15,
+      questions: <ExamQuestionBlock>[],
+    ).withQuestions(<ExamQuestionBlock>[
+      ExamQuestionBlock(number: 1, branches: branches),
+    ]);
   }
 
   void _replaceSectionQuestions({
@@ -858,8 +2209,7 @@ class ExamComposerController extends ChangeNotifier {
     required ExamItemLayout itemLayout,
   }) {
     final section = isGrammar ? _paper.grammar : _paper.orthography;
-    if (questionIndex < 0 ||
-        questionIndex >= section.questions.length) {
+    if (questionIndex < 0 || questionIndex >= section.questions.length) {
       return;
     }
     final question = section.questions[questionIndex];
@@ -891,8 +2241,7 @@ class ExamComposerController extends ChangeNotifier {
     required ExamItemLayout itemLayout,
   }) {
     final section = isGrammar ? _paper.grammar : _paper.orthography;
-    if (questionIndex < 0 ||
-        questionIndex >= section.questions.length) {
+    if (questionIndex < 0 || questionIndex >= section.questions.length) {
       return;
     }
     final questions = List<ExamQuestionBlock>.from(section.questions);
