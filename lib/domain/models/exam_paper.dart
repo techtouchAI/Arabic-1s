@@ -771,6 +771,9 @@ class OrthographyBankItem {
   /// Official orthography exam style (`ortho_rule`, `sun_moon`,
   /// `tanween_reason`, `ortho_correct`).
   final String style;
+
+  /// Semantic concept identifier preventing rule/exercise cloning across models.
+  final String concept;
 }
 
 class OfficialExamTemplate {

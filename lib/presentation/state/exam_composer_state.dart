@@ -1552,7 +1552,7 @@ class ExamComposerController extends ChangeNotifier {
       fresh = available
           .where((item) => !isImmediatePrevItem(item))
           .toList(growable: false);
-      seenNotCurrent = const <T>[];
+      seenNotCurrent = <T>[];
     }
 
     final recentAnchors = _history.recentLexicalAnchors;
