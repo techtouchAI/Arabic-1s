@@ -46,7 +46,7 @@ for name, result in results.items():
                 doc[i].get_pixmap(matrix=pymupdf.Matrix(1.5, 1.5), alpha=False).save(
                     root / f'plex-page-{i + 1}.png')
         pymupdf_text = '\n'.join(page.get_text() for page in doc)
-    poppler_text = subprocess.run(['pdftotext', '-raw', str(pdf), '-'],
+    poppler_text = subprocess.run(['pdftotext', str(pdf), '-'],
                                   check=True, capture_output=True, text=True).stdout
     expected_ar = 'أَقْسَامُ الكَلام إِيمانٌ مُؤَكَّدٌ بِيئَةٌ وآيَةٌ.'
     for extractor, text in [('poppler', poppler_text), ('pymupdf', pymupdf_text)]:
@@ -62,8 +62,10 @@ for name, result in results.items():
 print(f'Candidate evaluated on {len(results)} font faces; {len(problems)} issues')
 for issue in problems:
     print(issue)
-if problems:
-    summary = ' | '.join(problems)
-    print(f'::warning::{summary.replace(chr(10), " ")[:60000]}')
+for family in ('Almarai', 'Amiri', 'Cairo', 'IBMPlexSansArabic', 'NotoKufiArabic', 'Tajawal'):
+    family_problems = [item for item in problems if item.startswith(family + '-')]
+    if family_problems:
+        summary = ' | '.join(family_problems)
+        print(f'::warning::{summary.replace(chr(10), " ")[:6500]}')
 # A candidate failure is reported, not hidden. It is not an application test:
 # this separate research job does not select a production implementation.

@@ -10,7 +10,7 @@ void main(List<String> args) {
   final fonts = Directory('$project/assets/fonts')
       .listSync()
       .whereType<File>()
-      .where((f) => f.path.endsWith('-Regular.ttf') || f.path.endsWith('-Bold.ttf'))
+      .where((f) => f.path.endsWith('.ttf'))
       .toList()..sort((a, b) => a.path.compareTo(b.path));
   const corpus = <String>[
     'أَقْسَامُ الكَلام إِيمانٌ مُؤَكَّدٌ بِيئَةٌ وآيَةٌ.',
