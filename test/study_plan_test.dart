@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'test_harness.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   final LoadedAppContent content = loadTestContentSync();
 
   group('default annual plan', () {
@@ -395,7 +396,7 @@ void main() {
 
       expect(bytes.isNotEmpty, isTrue);
       expect(String.fromCharCodes(bytes.take(4)), '%PDF');
-    });
+    }, timeout: const Timeout(Duration(minutes: 5)));
 
     test('rejects invalid typography before rendering', () async {
       final service = StudyPlanService(

@@ -1,0 +1,438 @@
+/// A4 daily-plan rendering using Flutter's native text shaping engine.
+///
+/// The PDF library's built-in bidi path does not apply OpenType mark
+/// positioning. Flutter's paragraph engine does, so each page is composed
+/// with shaped text before being embedded losslessly into the PDF. Pages are
+/// generated sequentially to keep peak raster memory bounded.
+library;
+
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/services.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+
+import '../domain/models/study_plan.dart';
+
+/// Builds daily-plan PDFs with properly shaped Arabic and continuous text.
+/// Each rasterized page also receives an invisible Unicode text layer.
+abstract final class DailyPlanShapedPdf {
+  static final Map<String, Future<void>> _fontLoads = <String, Future<void>>{};
+
+  static Future<void> _loadFont(
+    String family,
+    String asset,
+    AssetBundle bundle,
+  ) {
+    return _fontLoads.putIfAbsent(family, () async {
+      try {
+        final loader = FontLoader(family)..addFont(bundle.load(asset));
+        await loader.load();
+      } catch (_) {
+        _fontLoads.remove(family);
+        rethrow;
+      }
+    });
+  }
+
+  static Future<Uint8List> build({
+    required StudyPlans plans,
+    required AssetBundle bundle,
+    required List<DailyPlanEntry> entries,
+    required bool includeCover,
+    String? teacherName,
+  }) async {
+    final font = plans.settings.font;
+    final regular = 'BayanPlan_${font.name}_regular';
+    final bold = 'BayanPlan_${font.name}_bold';
+    await Future.wait(<Future<void>>[
+      _loadFont(regular, font.regularAsset, bundle),
+      _loadFont(bold, font.boldAsset, bundle),
+    ]);
+    final document = pw.Document(
+      title: includeCover ? 'الخطة اليومية' : 'خطة يومية',
+      author: 'منصة بيان للتعليم',
+    );
+    final writer = _PageWriter(
+      document: document,
+      settings: plans.settings,
+      regular: regular,
+      bold: bold,
+      semanticFont: pw.Font.ttf(await bundle.load(font.regularAsset)),
+    );
+    if (includeCover) {
+      await writer.cover(teacherName);
+    }
+    if (entries.isEmpty) {
+      writer.startPage();
+      await writer.text('لا توجد أيام مجدولة بعد — أضف يوماً من التطبيق.');
+      await writer.finishPage();
+    } else {
+      for (final entry in entries) {
+        await writer.topic(entry);
+      }
+    }
+    return document.save();
+  }
+}
+
+class _Span {
+  const _Span(this.text, {this.bold = false, this.color = _PageWriter.ink});
+  final String text;
+  final bool bold;
+  final ui.Color color;
+}
+
+class _ShapedParagraph {
+  const _ShapedParagraph(this.paragraph, this.text, this.size);
+  final ui.Paragraph paragraph;
+  final String text;
+  final double size;
+}
+
+class _SemanticLine {
+  const _SemanticLine(this.text, this.x, this.baseline, this.size, this.width);
+  final String text;
+  final double x;
+  final double baseline;
+  final double size;
+  final double width;
+}
+
+class _PageWriter {
+  _PageWriter({
+    required this.document,
+    required this.settings,
+    required this.regular,
+    required this.bold,
+    required this.semanticFont,
+  });
+
+  final pw.Document document;
+  final StudyPlanSettings settings;
+  final String regular;
+  final String bold;
+  final pw.Font semanticFont;
+
+  static final double pageWidth = PdfPageFormat.a4.width;
+  static final double pageHeight = PdfPageFormat.a4.height;
+  static const double margin = 28;
+  static const double footerSpace = 24;
+  static const double rasterScale = 2;
+  static const ui.Color ink = ui.Color(0xff232229);
+  static const ui.Color red = ui.Color(0xff9e3b26);
+  static const ui.Color muted = ui.Color(0xff5c5866);
+  static const ui.Color paper = ui.Color(0xffffffff);
+
+  ui.PictureRecorder? _recorder;
+  ui.Canvas? _canvas;
+  double _cursor = margin;
+  int _pageNumber = 0;
+  final List<_SemanticLine> _semanticLines = <_SemanticLine>[];
+
+  double get _width => pageWidth - 2 * margin;
+  double get _bottom => pageHeight - margin - footerSpace;
+  double get _bodySize => settings.bodyFontSize.toDouble();
+
+  _ShapedParagraph _paragraph(
+    List<_Span> spans, {
+    required double width,
+    required double fontSize,
+    ui.TextAlign align = ui.TextAlign.right,
+  }) {
+    final builder = ui.ParagraphBuilder(
+      ui.ParagraphStyle(
+        textDirection: ui.TextDirection.rtl,
+        textAlign: align,
+        fontFamily: regular,
+        fontSize: fontSize,
+        height: 1.2 + settings.lineSpacing / fontSize,
+      ),
+    );
+    for (final span in spans) {
+      builder.pushStyle(ui.TextStyle(
+        fontFamily: span.bold ? bold : regular,
+        color: span.color,
+        fontSize: fontSize,
+      ));
+      builder.addText(span.text);
+      builder.pop();
+    }
+    final paragraph = builder.build();
+    paragraph.layout(ui.ParagraphConstraints(width: width));
+    return _ShapedParagraph(paragraph, spans.map((span) => span.text).join(), fontSize);
+  }
+
+  void startPage() {
+    _pageNumber++;
+    _cursor = margin;
+    _semanticLines.clear();
+    _recorder = ui.PictureRecorder();
+    _canvas = ui.Canvas(_recorder!)..scale(rasterScale);
+    _canvas!.drawRect(
+      ui.Rect.fromLTWH(0, 0, pageWidth, pageHeight),
+      ui.Paint()..color = paper,
+    );
+  }
+
+  Future<void> finishPage({bool footer = true}) async {
+    final recorder = _recorder;
+    final canvas = _canvas;
+    if (recorder == null || canvas == null) return;
+    if (footer) {
+      canvas.drawLine(
+        ui.Offset(margin, pageHeight - margin - 15),
+        ui.Offset(pageWidth - margin, pageHeight - margin - 15),
+        ui.Paint()..color = const ui.Color(0xff94a3b8)..strokeWidth = 0.5,
+      );
+      final paragraph = _paragraph(
+        <_Span>[_Span('منصة بيان للتعليم  •  $_pageNumber', color: muted)],
+        width: _width,
+        fontSize: _bodySize * 0.8,
+      );
+      canvas.drawParagraph(paragraph.paragraph, ui.Offset(margin, pageHeight - margin - 12));
+    }
+    _recorder = null;
+    _canvas = null;
+    final picture = recorder.endRecording();
+    ui.Image? image;
+    try {
+      image = await picture.toImage(
+        (pageWidth * rasterScale).ceil(),
+        (pageHeight * rasterScale).ceil(),
+      );
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (bytes == null) throw StateError('تعذر ترميز صفحة الخطة.');
+      final png = bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
+      final pdfImage = pw.MemoryImage(png);
+      final semanticLines = List<_SemanticLine>.of(_semanticLines);
+      document.addPage(pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: pw.EdgeInsets.zero,
+        build: (pw.Context context) => pw.CustomPaint(
+          size: PdfPoint(pageWidth, pageHeight),
+          child: pw.Image(
+            pdfImage,
+            width: pageWidth,
+            height: pageHeight,
+            fit: pw.BoxFit.fill,
+          ),
+          foregroundPainter: (PdfGraphics canvas, PdfPoint size) {
+            final font = semanticFont.getFont(context);
+            for (final line in semanticLines) {
+              final width = font.stringMetrics(line.text).advanceWidth * line.size;
+              canvas.drawString(
+                font,
+                line.size,
+                line.text,
+                line.x,
+                pageHeight - line.baseline,
+                scale: width > 0 ? line.width / width : 1,
+                mode: PdfTextRenderingMode.invisible,
+              );
+            }
+          },
+        ),
+      ));
+    } finally {
+      image?.dispose();
+      picture.dispose();
+    }
+  }
+
+  /// Layout at page scale, then paint at raster resolution via the recorder.
+  /// The canvas is scaled so text and geometric measurements stay in points.
+  void _beginScaledPage() {
+    startPage();
+  }
+
+  Future<void> _newPage() async {
+    await finishPage();
+    _beginScaledPage();
+  }
+
+  void _recordLine(
+    _ShapedParagraph shaped,
+    ui.LineMetrics metric,
+    double width,
+    double x,
+    double baseline,
+  ) {
+    final position = shaped.paragraph.getPositionForOffset(
+      ui.Offset(width / 2, metric.baseline - metric.ascent / 2),
+    );
+    final range = shaped.paragraph.getLineBoundary(position);
+    final start = range.start.clamp(0, shaped.text.length).toInt();
+    final end = range.end.clamp(start, shaped.text.length).toInt();
+    if (end > start) {
+      _semanticLines.add(_SemanticLine(
+        shaped.text.substring(start, end),
+        x + metric.left,
+        baseline,
+        shaped.size,
+        metric.width,
+      ));
+    }
+  }
+
+  Future<void> paragraph(_ShapedParagraph shaped, {double gap = 3}) async {
+    final paragraph = shaped.paragraph;
+    final metrics = paragraph.computeLineMetrics();
+    if (metrics.isEmpty) return;
+    var line = 0;
+    var sourceTop = 0.0;
+    while (line < metrics.length) {
+      final available = _bottom - _cursor;
+      if (available <= 0) {
+        await _newPage();
+        continue;
+      }
+      var end = line;
+      var sourceBottom = sourceTop;
+      while (end < metrics.length) {
+        final candidate = end == metrics.length - 1
+            ? paragraph.height
+            : metrics[end].baseline + metrics[end].descent;
+        if (candidate - sourceTop > available + 0.001) break;
+        sourceBottom = candidate;
+        end++;
+      }
+      if (end == line) {
+        if (_cursor > margin + 0.01) {
+          await _newPage();
+          continue;
+        }
+        throw StateError('A text line is taller than the available A4 page.');
+      }
+      final height = sourceBottom - sourceTop;
+      final canvas = _canvas!;
+      canvas.save();
+      canvas.clipRect(ui.Rect.fromLTWH(margin, _cursor, _width, height));
+      canvas.drawParagraph(paragraph, ui.Offset(margin, _cursor - sourceTop));
+      canvas.restore();
+      for (var i = line; i < end; i++) {
+        _recordLine(shaped, metrics[i], _width, margin,
+            _cursor + metrics[i].baseline - sourceTop);
+      }
+      _cursor += height;
+      line = end;
+      sourceTop = sourceBottom;
+      if (line < metrics.length) await _newPage();
+    }
+    _cursor += gap;
+  }
+
+  Future<void> text(
+    String value, {
+    bool isBold = false,
+    ui.Color color = ink,
+    double? size,
+    ui.TextAlign align = ui.TextAlign.right,
+    double gap = 3,
+  }) => paragraph(
+        _paragraph(<_Span>[_Span(value, bold: isBold, color: color)],
+            width: _width, fontSize: size ?? _bodySize, align: align),
+        gap: gap,
+      );
+
+  List<_Span> _fieldSpans(String label, String value) => <_Span>[
+        _Span('$label :- ', bold: true, color: red),
+        _Span(value.isEmpty ? '—' : value),
+      ];
+
+  Future<void> field(String label, String value) => paragraph(
+        _paragraph(_fieldSpans(label, value), width: _width, fontSize: _bodySize),
+      );
+
+  /// Two metadata fields in the same order as the reference sheet. Very long
+  /// edited fields fall back to separate spanning paragraphs rather than clip.
+  Future<void> metadataRow(
+    String rightLabel,
+    String rightValue,
+    String leftLabel,
+    String leftValue,
+  ) async {
+    const gap = 8.0;
+    final cellWidth = (_width - gap) / 2;
+    final right = _paragraph(_fieldSpans(rightLabel, rightValue),
+        width: cellWidth, fontSize: _bodySize);
+    final left = _paragraph(_fieldSpans(leftLabel, leftValue),
+        width: cellWidth, fontSize: _bodySize);
+    final height = right.paragraph.height > left.paragraph.height
+        ? right.paragraph.height
+        : left.paragraph.height;
+    if (height > _bottom - margin) {
+      await field(rightLabel, rightValue);
+      await field(leftLabel, leftValue);
+      return;
+    }
+    if (_cursor + height > _bottom) await _newPage();
+    final rightX = margin + cellWidth + gap;
+    _canvas!.drawParagraph(right.paragraph, ui.Offset(rightX, _cursor));
+    _canvas!.drawParagraph(left.paragraph, ui.Offset(margin, _cursor));
+    for (final metric in right.paragraph.computeLineMetrics()) {
+      _recordLine(right, metric, cellWidth, rightX, _cursor + metric.baseline);
+    }
+    for (final metric in left.paragraph.computeLineMetrics()) {
+      _recordLine(left, metric, cellWidth, margin, _cursor + metric.baseline);
+    }
+    _cursor += height + 3;
+  }
+
+  Future<void> cover(String? teacherName) async {
+    _beginScaledPage();
+    final canvas = _canvas!;
+    final frame = ui.Paint()..color = red..style = ui.PaintingStyle.stroke..strokeWidth = 2;
+    canvas.drawRect(ui.Rect.fromLTWH(32, 32, pageWidth - 64, pageHeight - 64), frame);
+    frame.strokeWidth = 0.8;
+    canvas.drawRect(ui.Rect.fromLTWH(40, 40, pageWidth - 80, pageHeight - 80), frame);
+    _cursor = pageHeight * 0.36;
+    await text('خطة يومية', isBold: true, color: red,
+        size: settings.headingFontSize * 2.0, align: ui.TextAlign.center, gap: 16);
+    await text(DailyPlanSheetDefaults.title, isBold: true,
+        size: settings.headingFontSize * 1.6, align: ui.TextAlign.center, gap: 10);
+    await text('للصف الأول المتوسط', size: _bodySize * 1.3,
+        align: ui.TextAlign.center, gap: 20);
+    if (teacherName != null && teacherName.trim().isNotEmpty) {
+      await text('الأستاذ: ${teacherName.trim()}',
+          size: _bodySize * 1.2, align: ui.TextAlign.center);
+    }
+    await finishPage(footer: false);
+  }
+
+  Future<void> topic(DailyPlanEntry entry) async {
+    _beginScaledPage();
+    await text(DailyPlanSheetDefaults.title,
+        isBold: true,
+        size: settings.headingFontSize * 1.5,
+        align: ui.TextAlign.center,
+        gap: 10);
+    final date = entry.dateText.isEmpty
+        ? entry.dayLabel
+        : '${entry.dayLabel} — ${entry.dateText}';
+    await metadataRow(
+      'اليوم والتاريخ', date,
+      'المادة', entry.subject.isEmpty ? subjectForFocus(entry.focus) : entry.subject,
+    );
+    await metadataRow(
+      'الموضوع', entry.topicTitle.isEmpty ? entry.focus : entry.topicTitle,
+      'الصف والشعبة', entry.grade.isEmpty ? DailyPlanSheetDefaults.grade : entry.grade,
+    );
+    if (settings.visibleDailyColumns.contains('focus')) await field('محور الدرس', entry.focus);
+    await text(DailyPlanSheetDefaults.separator, color: muted,
+        align: ui.TextAlign.center, gap: 8);
+    await text(entry.generalGoals.isEmpty ? DailyPlanSheetDefaults.generalGoals : entry.generalGoals,
+        isBold: true, color: red, gap: 5);
+    await field('الهدف الخاص', entry.specificGoal);
+    await field('التمهيد', entry.warmup);
+    await text('العرض :-', isBold: true, color: red, gap: 3);
+    await text(entry.content, gap: 6);
+    await field('الوسائل التعليمية', entry.aids.isEmpty ? DailyPlanSheetDefaults.aids : entry.aids);
+    if (settings.visibleDailyColumns.contains('homework')) await field('الواجب', entry.homework);
+    if (settings.visibleDailyColumns.contains('notes') && entry.notes.isNotEmpty) {
+      await field('ملاحظات', entry.notes);
+    }
+    await finishPage();
+  }
+}
