@@ -3,7 +3,7 @@
 import sys
 from pathlib import Path
 
-import fitz
+import pymupdf as fitz
 
 root = Path(sys.argv[1])
 for name in ('single', 'full'):
@@ -23,8 +23,13 @@ for name in ('single', 'full'):
             assert text.count('LASTTOPIC') == 1
         else:
             assert 'LASTTOPIC' not in text
-        # Require vowel marks to survive Unicode extraction.
-        assert text.count('\u064e') >= 100, (name, 'lost fatha')
+        # Marks alone are insufficient: extraction must preserve logical
+        # Arabic and its combining marks for copy and search as well.
+        expected_arabic = 'أَقْسَامُ الكَلام إِيمانٌ مُؤَكَّدٌ بِيئَةٌ وآيَةٌ.'
+        assert text.count(expected_arabic) == 100, (
+            name, 'Arabic text order or marks differ from the original',
+            text.count(expected_arabic), repr(text[:1200]),
+        )
         for page in doc:
             assert abs(page.rect.width - 595.28) < 1
             assert abs(page.rect.height - 841.89) < 1

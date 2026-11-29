@@ -3,7 +3,8 @@
 /// The PDF library's built-in bidi path does not apply OpenType mark
 /// positioning. Flutter's paragraph engine does, so each page is composed
 /// with shaped text before being embedded losslessly into the PDF. Pages are
-/// generated sequentially to keep peak raster memory bounded.
+/// rasterized sequentially, but the PDF library retains page data until save;
+/// whole-plan peak memory therefore still needs measurement on target devices.
 library;
 
 import 'dart:ui' as ui;
