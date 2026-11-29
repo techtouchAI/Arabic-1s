@@ -141,8 +141,16 @@ jobs:
       - name: Compare candidate with HarfBuzz and two extractors
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
-          python3 -m pip install --quiet pymupdf uharfbuzz
+          python3 -m pip install --quiet pymupdf==2.2 uharfbuzz==0.57.0 fonttools==4.69.1 pypdfium2==5.15.2
           python3 tools/evaluate_pdf_engine.py "$GITHUB_WORKSPACE" "$RUNNER_TEMP/payv-output"
+      - name: Probe HarfBuzz cluster mappings with independent PDF readers
+        run: |
+          python3 tools/probe_harfbuzz_pdf.py assets/fonts "$RUNNER_TEMP/payv-output/harfbuzz" | tee "$RUNNER_TEMP/harfbuzz-summary.txt"
+          python3 - <<'PY'
+          from pathlib import Path
+          summary = Path('${{ runner.temp }}/harfbuzz-summary.txt').read_text().replace('\n', ' | ')
+          print(f'::warning::Research only: exact extraction counts (not a production test): {summary}')
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
