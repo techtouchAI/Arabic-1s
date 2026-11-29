@@ -47,6 +47,35 @@ ligature and mark clusters:
 - https://github.com/storytold/pdfcraft/pull/660
 - https://github.com/cloudflare/kitesurf/pull/198
 
+## Screening a complete layout engine
+
+Typst is a possible shared engine: it provides bidi, shaping, layout, tables,
+pagination and vector PDF output. The separately published Flutter bridge
+`typst_flutter` 3.0.0 declares Android and Windows support but requires Dart
+3.11, while this repository's CI currently uses Flutter 3.35 / Dart 3.9; its
+native binaries also require separate build and supply-chain verification.
+This is a candidate, not an approved dependency.
+
+`tools/probe_typst_pdf.py` generates actual Typst PDFs using each isolated
+project font, with Arabic diacritics, ligatures, mixed Arabic/Latin text,
+Arabic-Indic and Western digits, and a 100-marker automatically paginated
+section. It calls `tools/pdf_reader_audit.py`, which checks embedding,
+ToUnicode, A4, absence of raster images, exact one-line extraction and native
+search APIs in MuPDF and PDFium, plus Poppler extraction when available.
+`pdf_reader_audit.py` returns a failing process status for a failed candidate;
+`--allow-missing-poppler` permits exploratory reporting but cannot pass it.
+The larger document's markers are checked for loss/duplication, not as proof
+that every long paragraph is reconstructed correctly. Poppler's command-line
+extraction is not an interactive search test. The audit does not prove correct
+visual shaping, selection rectangles, tables, real-device performance,
+accessibility, or application integration; all remain required.
+
+Locally, `typst` Python package 0.15.2 produced vector A4 files with the
+expected embedded font and all 100 markers for each face, but failed the
+extraction/search screen in MuPDF and PDFium for every face. This Python probe
+is not the Flutter bridge, and does not prove the exact bridge binary's
+behavior; Poppler was unavailable locally and is evaluated separately in CI.
+
 A finished replacement must incorporate a reliable bidi and shaping pipeline,
 proper glyph-to-Unicode/cluster mapping, line breaking and pagination, and
 must be tested with mixed text, marks, long content, search/copy and real
