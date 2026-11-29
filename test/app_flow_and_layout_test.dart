@@ -327,11 +327,11 @@ void main() {
 
         // The index shows the topic title; the full content opens on tap.
         if (mode.tab == 'الخطة اليومية') {
-          final firstTitle = state.studyPlans.plans.dailyEntries.first.topicTitle;
+          final first = state.studyPlans.plans.dailyEntries.first;
           expect(
             find.descendant(
-              of: find.byKey(sheetKey),
-              matching: find.text(firstTitle),
+              of: find.byKey(ValueKey<String>('daily-topic-${first.id}')),
+              matching: find.text(first.topicTitle),
             ),
             findsOneWidget,
             reason: 'the daily topic index must show the topic title',
