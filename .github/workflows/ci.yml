@@ -109,6 +109,47 @@ jobs:
           path: ${{ runner.temp }}/daily-pdf-review/
           if-no-files-found: ignore
 
+  pdf-engine-research:
+    name: Evaluate vector Arabic PDF candidate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore the Flutter SDK
+        id: sdk
+        uses: actions/cache@v4
+        with:
+          path: ~/flutter
+          key: flutter-sdk-linux-${{ env.FLUTTER_VERSION }}
+      - name: Install the official Flutter SDK
+        if: steps.sdk.outputs.cache-hit != 'true'
+        run: |
+          curl -fL --retry 3 -o /tmp/flutter.tar.xz \
+            "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          tar xf /tmp/flutter.tar.xz -C "$HOME"
+      - name: Prepare isolated candidate package
+        run: |
+          git config --global --add safe.directory "$HOME/flutter"
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+          mkdir -p "$RUNNER_TEMP/payv-probe/bin" "$RUNNER_TEMP/payv-output"
+          printf 'name: pdf_engine_probe\nenvironment:\n  sdk: ^3.9.0\ndependencies:\n  payv: 0.1.2\n' > "$RUNNER_TEMP/payv-probe/pubspec.yaml"
+          cp tools/pdf_engine_probe.dart.txt "$RUNNER_TEMP/payv-probe/bin/probe.dart"
+      - name: Generate candidate PDFs and shaping data
+        run: |
+          cd "$RUNNER_TEMP/payv-probe"
+          dart pub get
+          dart run bin/probe.dart "$GITHUB_WORKSPACE" "$RUNNER_TEMP/payv-output"
+      - name: Compare candidate with HarfBuzz and two extractors
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+          python3 -m pip install --quiet pymupdf uharfbuzz
+          python3 tools/evaluate_pdf_engine.py "$GITHUB_WORKSPACE" "$RUNNER_TEMP/payv-output"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vector-pdf-engine-evaluation
+          path: ${{ runner.temp }}/payv-output/
+          if-no-files-found: ignore
+
   android:
     name: Android APK
     runs-on: ubuntu-latest
