@@ -44,7 +44,7 @@ void main() {
             body: SingleChildScrollView(
               child: DailyTopicPage(
                 entry: entry,
-                visible: PlanColumn.allDailyIds,
+                visible: StudyPlanColumns.allDailyIds,
                 headingSize: 14,
                 bodySize: 11,
                 paper: Colors.white,
@@ -121,7 +121,7 @@ void main() {
             body: SingleChildScrollView(
               child: DailyTopicPage(
                 entry: legacy,
-                visible: PlanColumn.allDailyIds,
+                visible: StudyPlanColumns.allDailyIds,
                 headingSize: 14,
                 bodySize: 11,
                 paper: Colors.white,
