@@ -553,11 +553,14 @@ class StudyPlans {
   /// Fills a fully empty plan with the generated defaults (first open), then
   /// fixes structural inconsistencies (dangling unit references, empty ids,
   /// duplicate ids) so the printed sheet is always well-formed.
-  StudyPlans sanitize(StudyLibrary library) {
+  StudyPlans sanitize(
+    StudyLibrary library, {
+    CurriculumPart defaultPart = CurriculumPart.part1,
+  }) {
     if (annualRows.isEmpty && dailyEntries.isEmpty) {
       return StudyPlans(
         annualRows: buildDefaultAnnualPlan(library),
-        dailyEntries: buildDefaultDailyPlan(library, CurriculumPart.part1),
+        dailyEntries: buildDefaultDailyPlan(library, defaultPart),
       );
     }
     final usedIds = <String>{};

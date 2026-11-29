@@ -119,23 +119,30 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 860),
-              child: Container(
-                key: const ValueKey<String>('a4-topic-sheet'),
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: paper,
-                  borderRadius: BorderRadius.circular(AppRadii.lg),
-                  border: Border.all(color: border),
-                ),
-                child: DailyTopicPage(
-                  entry: entry,
-                  visible: settings.visibleDailyColumns,
-                  headingSize: settings.headingFontSize.toDouble(),
-                  bodySize: settings.bodyFontSize.toDouble(),
-                  lineSpacing: settings.lineSpacing,
-                  paper: paper,
-                  border: border,
-                ),
+              child: LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints constraints) {
+                  return Container(
+                    key: const ValueKey<String>('a4-topic-sheet'),
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxWidth * 297 / 210,
+                    ),
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    decoration: BoxDecoration(
+                      color: paper,
+                      borderRadius: BorderRadius.circular(AppRadii.lg),
+                      border: Border.all(color: border),
+                    ),
+                    child: DailyTopicPage(
+                      entry: entry,
+                      visible: settings.visibleDailyColumns,
+                      headingSize: settings.headingFontSize.toDouble(),
+                      bodySize: settings.bodyFontSize.toDouble(),
+                      lineSpacing: settings.lineSpacing,
+                      paper: paper,
+                      border: border,
+                    ),
+                  );
+                },
               ),
             ),
           ),

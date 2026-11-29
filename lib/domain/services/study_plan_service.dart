@@ -90,7 +90,7 @@ class StudyPlanService {
       return _plans!;
     }
 
-    final loaded = StudyPlans.fromJson(json).sanitize(_library);
+    final loaded = StudyPlans.fromJson(json).sanitize(_library, defaultPart: defaultPart);
     _plans = loaded;
     return loaded;
   }
@@ -116,7 +116,7 @@ class StudyPlanService {
       return load();
     }
 
-    final restored = StudyPlans.fromJson(json).sanitize(_library);
+    final restored = StudyPlans.fromJson(json).sanitize(_library, defaultPart: defaultPart);
     _plans = restored;
     await persist(restored);
     return restored;

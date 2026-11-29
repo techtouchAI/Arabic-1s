@@ -219,13 +219,13 @@ void main() {
 
       final sheet = find.byType(DailyTopicSheetScreen);
       expect(sheet, findsOneWidget);
-      expect(
-        find.descendant(
-          of: sheet,
-          matching: find.byKey(const ValueKey<String>('a4-topic-sheet')),
-        ),
-        findsOneWidget,
+      final paper = find.descendant(
+        of: sheet,
+        matching: find.byKey(const ValueKey<String>('a4-topic-sheet')),
       );
+      expect(paper, findsOneWidget);
+      final paperSize = tester.getSize(paper);
+      expect(paperSize.height, greaterThanOrEqualTo(paperSize.width * 297 / 210));
 
       // The arranged headings and the complete content are on the sheet.
       expect(
