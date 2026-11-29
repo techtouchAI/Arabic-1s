@@ -25,6 +25,8 @@ import '../../data/study_plan_pdf.dart';
 import '../../domain/models/question_print_settings.dart';
 import '../../domain/models/study_plan.dart';
 import '../state/app_state.dart';
+import '../widgets/daily_topic_page.dart';
+import 'daily_topic_sheet_screen.dart';
 
 class StudyPlanScreen extends StatefulWidget {
   const StudyPlanScreen({super.key});
@@ -72,6 +74,7 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
           mode: _mode,
           plans: _plans,
           bundle: rootBundle,
+          teacherName: state.teacherProfile.teacherName,
         ),
       );
     } catch (error) {
@@ -133,26 +136,62 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
   }
 
   /// Opens the daily-entry editor as a modal popup, keeping the plan sheet
-  /// as the single full-width display.
+  /// as the single full-width display. The entry is re-read from the state
+  /// on every rebuild so live edits (including from the topic sheet) show
+  /// up in the form immediately.
   Future<void> _openDailyEditor(DailyPlanEntry entry) async {
+    final entryId = entry.id;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (BuildContext context) {
         final state = AppScope.of(context);
+        DailyPlanEntry? live;
+        for (final candidate in state.studyPlans.plans.dailyEntries) {
+          if (candidate.id == entryId) {
+            live = candidate;
+            break;
+          }
+        }
+        if (live == null) {
+          return const SizedBox.shrink();
+        }
         return _EditorSheet(
           title: 'تحرير اليوم',
           child: _DailyEntryCard(
-            entry: entry,
+            entry: live,
             onChange: state.updateDailyEntry,
             onDelete: () {
-              state.removeDailyEntry(entry.id);
+              state.removeDailyEntry(entryId);
               Navigator.of(context).pop();
             },
           ),
         );
       },
+    );
+  }
+
+  /// Opens the editor for the entry with [entryId] — the callback used by
+  /// the full-screen topic sheet.
+  void _openDailyEntryById(String entryId) {
+    for (final entry in _plans.dailyEntries) {
+      if (entry.id == entryId) {
+        _openDailyEditor(entry);
+        return;
+      }
+    }
+  }
+
+  /// Pushes the full-screen A4 topic sheet for one daily entry.
+  void _openDailyTopic(String entryId) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext context) => DailyTopicSheetScreen(
+          entryId: entryId,
+          onEdit: _openDailyEntryById,
+        ),
+      ),
     );
   }
 
@@ -305,6 +344,7 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
                 plans: _plans,
                 onEditAnnual: _openAnnualEditor,
                 onEditDaily: _openDailyEditor,
+                onOpenDaily: _openDailyTopic,
               ),
             ),
           ],
@@ -326,12 +366,14 @@ class _PlanDisplay extends StatelessWidget {
     required this.plans,
     required this.onEditAnnual,
     required this.onEditDaily,
+    required this.onOpenDaily,
   });
 
   final StudyPlanMode mode;
   final StudyPlans plans;
   final void Function(AnnualPlanRow row) onEditAnnual;
   final void Function(DailyPlanEntry entry) onEditDaily;
+  final void Function(String entryId) onOpenDaily;
 
   /// A4 page geometry (mm). The on-screen sheet keeps this exact ratio so
   /// the display matches the printed/exported A4 page.
@@ -371,6 +413,7 @@ class _PlanDisplay extends StatelessWidget {
                   border: border,
                   onEditAnnual: onEditAnnual,
                   onEditDaily: onEditDaily,
+                  onOpenDaily: onOpenDaily,
                 ),
               ),
             ),
@@ -391,6 +434,7 @@ class _PlanSheet extends StatelessWidget {
     required this.border,
     required this.onEditAnnual,
     required this.onEditDaily,
+    required this.onOpenDaily,
   });
 
   final StudyPlanMode mode;
@@ -400,6 +444,7 @@ class _PlanSheet extends StatelessWidget {
   final Color border;
   final void Function(AnnualPlanRow row) onEditAnnual;
   final void Function(DailyPlanEntry entry) onEditDaily;
+  final void Function(String entryId) onOpenDaily;
 
   @override
   Widget build(BuildContext context) {
@@ -471,10 +516,10 @@ class _PlanSheet extends StatelessWidget {
                     )
                     : _dailyChildren(
                       plans: plans,
-                      teal: teal,
                       border: border,
                       bodySize: bodySize,
                       onEditDaily: onEditDaily,
+                      onOpenDaily: onOpenDaily,
                     ),
               ),
             ),
@@ -564,12 +609,14 @@ class _PlanSheet extends StatelessWidget {
 
   List<Widget> _dailyChildren({
     required StudyPlans plans,
-    required Color teal,
     required Color border,
     required double bodySize,
     required void Function(DailyPlanEntry entry) onEditDaily,
+    required void Function(String entryId) onOpenDaily,
   }) {
-    final visible = plans.settings.visibleDailyColumns;
+    final settings = plans.settings;
+    final visible = settings.visibleDailyColumns;
+    final headingSize = settings.headingFontSize.toDouble();
 
     if (plans.dailyEntries.isEmpty) {
       return <Widget>[
@@ -577,15 +624,24 @@ class _PlanSheet extends StatelessWidget {
       ];
     }
 
+    // Topics in order: each one is a file-style A4 page inside the sheet;
+    // tapping it opens the full-screen topic sheet, and its edit button
+    // opens the day editor.
     return <Widget>[
       for (final entry in plans.dailyEntries)
-        _DailyTopicCard(
-          entry: entry,
-          visible: visible,
-          teal: teal,
-          border: border,
-          bodySize: bodySize,
-          onEdit: () => onEditDaily(entry),
+        InkWell(
+          key: ValueKey<String>('daily-topic-${entry.id}'),
+          borderRadius: BorderRadius.circular(AppRadii.md),
+          onTap: () => onOpenDaily(entry.id),
+          child: DailyTopicPage(
+            entry: entry,
+            visible: visible,
+            headingSize: headingSize,
+            bodySize: bodySize,
+            paper: Colors.transparent,
+            border: border,
+            onEdit: () => onEditDaily(entry),
+          ),
         ),
     ];
   }
@@ -731,71 +787,6 @@ Widget _chip(String label, String value, Color teal, Color border) {
   );
 }
 
-Widget _doneBadge(bool done, Color teal) {
-  return Container(
-    width: 22,
-    height: 22,
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: done ? teal : Colors.transparent,
-      border: Border.all(color: teal.withValues(alpha: 0.4), width: 0.5),
-      borderRadius: BorderRadius.circular(6),
-    ),
-    child: done
-        ? const Text(
-            '✓',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
-            ),
-          )
-        : const SizedBox.shrink(),
-  );
-}
-
-Widget _focusStrip(
-  String focus,
-  Color teal,
-  Color border,
-  Color muted,
-  double bodySize,
-) {
-  return Container(
-    padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm, vertical: AppSpacing.sm),
-    margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-    decoration: BoxDecoration(
-      color: teal.withValues(alpha: 0.08),
-      border: Border.all(color: teal.withValues(alpha: 0.35), width: 0.5),
-      borderRadius: BorderRadius.circular(AppRadii.sm),
-    ),
-    child: Row(
-      children: <Widget>[
-        Text(
-          'محور الدرس',
-          style: TextStyle(
-            fontSize: bodySize * 0.8,
-            fontWeight: FontWeight.w600,
-            color: muted,
-          ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: Text(
-            focus.isEmpty ? '—' : focus,
-            style: TextStyle(
-              fontSize: bodySize,
-              fontWeight: FontWeight.w700,
-              color: teal,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
 /// Read-only, print-like card for one annual unit inside the sheet: unit
 /// header with schedule chips, then labelled fields for every visible column.
 class _AnnualUnitCard extends StatelessWidget {
@@ -931,111 +922,6 @@ class _AnnualUnitCard extends StatelessWidget {
             _labeledCell(
               'ملاحظات',
               row.notes,
-              border: border,
-              muted: muted,
-              bodySize: bodySize,
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Read-only, print-like card for one daily topic inside the sheet. The lesson
-/// content is shown in full (it wraps and is never truncated), so every topic
-/// is complete inside the A4 display.
-class _DailyTopicCard extends StatelessWidget {
-  const _DailyTopicCard({
-    required this.entry,
-    required this.visible,
-    required this.teal,
-    required this.border,
-    required this.bodySize,
-    required this.onEdit,
-  });
-
-  final DailyPlanEntry entry;
-  final Set<String> visible;
-  final Color teal;
-  final Color border;
-  final double bodySize;
-  final VoidCallback onEdit;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final ink =
-        theme.brightness == Brightness.dark ? AppColors.nightInk : AppColors.ink;
-    final muted =
-        theme.brightness == Brightness.dark ? AppColors.nightMuted : AppColors.inkMuted;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        border: Border.all(color: border, width: 0.5),
-        borderRadius: BorderRadius.circular(AppRadii.md),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      entry.dayLabel.isEmpty ? 'اليوم' : entry.dayLabel,
-                      style: TextStyle(
-                        fontSize: bodySize * 1.2,
-                        fontWeight: FontWeight.w800,
-                        color: ink,
-                      ),
-                    ),
-                    if (visible.contains('date') && entry.dateText.isNotEmpty)
-                      Text(
-                        entry.dateText,
-                        style: TextStyle(
-                          fontSize: bodySize * 0.85,
-                          color: muted,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              if (visible.contains('done')) _doneBadge(entry.done, teal),
-              IconButton(
-                tooltip: 'تعديل',
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                onPressed: onEdit,
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          _focusStrip(entry.focus, teal, border, muted, bodySize),
-          // The lesson content is shown in full — it wraps, never truncates.
-          _labeledCell(
-            'محتوى الدرس',
-            entry.content,
-            border: border,
-            muted: muted,
-            bodySize: bodySize,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          if (visible.contains('homework'))
-            _labeledCell(
-              'الواجب',
-              entry.homework,
-              border: border,
-              muted: muted,
-              bodySize: bodySize,
-            ),
-          const SizedBox(height: AppSpacing.sm),
-          if (visible.contains('notes'))
-            _labeledCell(
-              'ملاحظات',
-              entry.notes,
               border: border,
               muted: muted,
               bodySize: bodySize,
@@ -1511,27 +1397,63 @@ class _DailyEntryCard extends StatefulWidget {
 class _DailyEntryCardState extends State<_DailyEntryCard> {
   late final Map<String, TextEditingController> _controllers;
 
+  /// Sheet fields, in the sample file's order — every one of them editable.
+  static const List<String> _keys = <String>[
+    'dayLabel',
+    'dateText',
+    'subject',
+    'topicTitle',
+    'grade',
+    'focus',
+    'generalGoals',
+    'specificGoal',
+    'warmup',
+    'content',
+    'aids',
+    'homework',
+    'notes',
+  ];
+
   @override
   void initState() {
     super.initState();
     _controllers = <String, TextEditingController>{
-      'focus': TextEditingController(text: widget.entry.focus),
-      'date': TextEditingController(text: widget.entry.dateText),
-      'content': TextEditingController(text: widget.entry.content),
-      'homework': TextEditingController(text: widget.entry.homework),
-      'notes': TextEditingController(text: widget.entry.notes),
+      for (final key in _keys) key: TextEditingController(),
     };
+    _syncAll();
   }
 
   @override
   void didUpdateWidget(_DailyEntryCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.entry != oldWidget.entry) {
-      _controllers['focus']!.text = widget.entry.focus;
-      _controllers['date']!.text = widget.entry.dateText;
-      _controllers['content']!.text = widget.entry.content;
-      _controllers['homework']!.text = widget.entry.homework;
-      _controllers['notes']!.text = widget.entry.notes;
+      _syncAll();
+    }
+  }
+
+  /// Only overwrite a controller when the stored value actually differs, so
+  /// typing in the form never resets the cursor on each keystroke.
+  void _syncAll() {
+    final entry = widget.entry;
+    _set('dayLabel', entry.dayLabel);
+    _set('dateText', entry.dateText);
+    _set('subject', entry.subject);
+    _set('topicTitle', entry.topicTitle);
+    _set('grade', entry.grade);
+    _set('focus', entry.focus);
+    _set('generalGoals', entry.generalGoals);
+    _set('specificGoal', entry.specificGoal);
+    _set('warmup', entry.warmup);
+    _set('content', entry.content);
+    _set('aids', entry.aids);
+    _set('homework', entry.homework);
+    _set('notes', entry.notes);
+  }
+
+  void _set(String key, String value) {
+    final controller = _controllers[key]!;
+    if (controller.text != value) {
+      controller.text = value;
     }
   }
 
@@ -1544,18 +1466,34 @@ class _DailyEntryCardState extends State<_DailyEntryCard> {
   }
 
   void _commit({
+    String? dayLabel,
+    String? dateText,
+    String? subject,
+    String? topicTitle,
+    String? grade,
     String? focus,
-    String? date,
+    String? generalGoals,
+    String? specificGoal,
+    String? warmup,
     String? content,
+    String? aids,
     String? homework,
     String? notes,
     bool? done,
   }) {
     widget.onChange(
       widget.entry.copyWith(
+        dayLabel: dayLabel,
+        dateText: dateText,
+        subject: subject,
+        topicTitle: topicTitle,
+        grade: grade,
         focus: focus,
-        dateText: date,
+        generalGoals: generalGoals,
+        specificGoal: specificGoal,
+        warmup: warmup,
         content: content,
+        aids: aids,
         homework: homework,
         notes: notes,
         done: done,
@@ -1597,38 +1535,116 @@ class _DailyEntryCardState extends State<_DailyEntryCard> {
               children: <Widget>[
                 Expanded(
                   child: _field(
-                    'محور الدرس',
-                    _controllers['focus']!,
-                    (String v) => _commit(focus: v),
+                    'اليوم',
+                    'dayLabel',
+                    (String v) => _commit(dayLabel: v),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
                   child: _field(
                     'التاريخ',
-                    _controllers['date']!,
-                    (String v) => _commit(date: v),
+                    'dateText',
+                    (String v) => _commit(dateText: v),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: _field(
+                    'المادة',
+                    'subject',
+                    (String v) => _commit(subject: v),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: _field(
+                    'الموضوع',
+                    'topicTitle',
+                    (String v) => _commit(topicTitle: v),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: _field(
+                    'الصف والشعبة',
+                    'grade',
+                    (String v) => _commit(grade: v),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: _field(
+                    'محور الدرس',
+                    'focus',
+                    (String v) => _commit(focus: v),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
             _field(
-              'محتوى الدرس',
-              _controllers['content']!,
+              'الأهداف العامة',
+              'generalGoals',
+              (String v) => _commit(generalGoals: v),
+              maxLines: 2,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: <Widget>[
+                Expanded(
+                  child: _field(
+                    'الهدف الخاص',
+                    'specificGoal',
+                    (String v) => _commit(specificGoal: v),
+                    maxLines: 2,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: _field(
+                    'التمهيد',
+                    'warmup',
+                    (String v) => _commit(warmup: v),
+                    maxLines: 2,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            _field(
+              'محتوى الدرس (العرض)',
+              'content',
               (String v) => _commit(content: v),
+              maxLines: 4,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            _field(
+              'الوسائل التعليمية',
+              'aids',
+              (String v) => _commit(aids: v),
             ),
             const SizedBox(height: AppSpacing.sm),
             _field(
               'الواجب',
-              _controllers['homework']!,
+              'homework',
               (String v) => _commit(homework: v),
+              maxLines: 2,
             ),
             const SizedBox(height: AppSpacing.sm),
             _field(
               'ملاحظات',
-              _controllers['notes']!,
+              'notes',
               (String v) => _commit(notes: v),
+              maxLines: 2,
             ),
           ],
         ),
@@ -1638,9 +1654,10 @@ class _DailyEntryCardState extends State<_DailyEntryCard> {
 
   Widget _field(
     String label,
-    TextEditingController controller,
-    ValueChanged<String> onChanged,
-  ) {
+    String key,
+    ValueChanged<String> onChanged, {
+    int maxLines = 1,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -1648,7 +1665,8 @@ class _DailyEntryCardState extends State<_DailyEntryCard> {
         const SizedBox(height: 3),
         TextField(
           textDirection: TextDirection.rtl,
-          controller: controller,
+          controller: _controllers[key],
+          maxLines: maxLines,
           onChanged: onChanged,
         ),
       ],

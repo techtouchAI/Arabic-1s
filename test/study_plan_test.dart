@@ -352,5 +352,124 @@ void main() {
         throwsArgumentError,
       );
     });
+
+    test('single topic sheet renders to a valid A4 PDF', () async {
+      final service = StudyPlanService(
+        library: content.library,
+        repository: MemoryStudyPlanRepository(),
+      );
+      await service.load();
+
+      final bytes = await StudyPlanPdf.buildTopicPdfBytes(
+        entry: service.plans.dailyEntries.first,
+        plans: service.plans,
+        bundle: DiskAssetBundle(),
+      );
+
+      expect(bytes.isNotEmpty, isTrue);
+      expect(String.fromCharCodes(bytes.take(4)), '%PDF');
+    });
+  });
+
+  group('daily sheet fields', () {
+    test('default entries fill every file-style sheet field', () {
+      final entries =
+          buildDefaultDailyPlan(content.library, CurriculumPart.part1);
+
+      expect(entries, hasLength(60));
+      for (final entry in entries) {
+        expect(entry.dayLabel, isNotEmpty);
+        expect(entry.subject, isNotEmpty);
+        expect(entry.topicTitle, isNotEmpty);
+        expect(entry.grade, DailyPlanSheetDefaults.grade);
+        expect(entry.generalGoals, DailyPlanSheetDefaults.generalGoals);
+        expect(entry.specificGoal, isNotEmpty);
+        expect(entry.warmup, isNotEmpty);
+        expect(entry.aids, DailyPlanSheetDefaults.aids);
+        expect(entry.content, isNotEmpty);
+        expect(entry.homework, isNotEmpty);
+      }
+    });
+
+    test('العرض section carries the complete composed topic content', () {
+      final entries =
+          buildDefaultDailyPlan(content.library, CurriculumPart.part1);
+      final first = entries.first;
+      final units = content.library.unitsForPart(CurriculumPart.part1);
+      final topics = topicsForFocus(units.first, first.focus);
+
+      // The sheet's العرض is exactly the full composition of the day's
+      // curriculum topics — no summary, no truncation.
+      expect(topics, isNotEmpty);
+      expect(first.content, composeDailyContent(topics));
+      expect(first.content.length, greaterThan(500));
+    });
+
+    test('stored rows from the old schema keep their content and defaults', () {
+      final restored = DailyPlanEntry.fromJson(<String, dynamic>{
+        'id': 'old-1',
+        'dayLabel': 'اليوم الأول',
+        'focus': 'تمهيد وقراءة',
+        'content': 'نص محفوظ',
+      });
+
+      expect(restored.dayLabel, 'اليوم الأول');
+      expect(restored.content, 'نص محفوظ');
+      expect(restored.grade, DailyPlanSheetDefaults.grade);
+      expect(restored.generalGoals, DailyPlanSheetDefaults.generalGoals);
+      expect(restored.aids, DailyPlanSheetDefaults.aids);
+      expect(restored.done, isFalse);
+      // Older rows leave the topic fields empty — the sheet falls back to
+      // the focus-derived lines at display time.
+      expect(restored.subject, isEmpty);
+      expect(restored.topicTitle, isEmpty);
+    });
+
+    test('copyWith edits every sheet field and round-trips JSON', () {
+      const entry = DailyPlanEntry(
+        id: 'e1',
+        dayLabel: 'اليوم الأول',
+        focus: 'تمهيد وقراءة',
+        content: 'محتوى',
+      );
+      final edited = entry.copyWith(
+        dateText: '٢ شعبان ١٤٤٧',
+        subject: 'اللغة العربية',
+        topicTitle: 'درس مخصص',
+        grade: 'الأول',
+        generalGoals: 'أهداف مخصصة',
+        specificGoal: 'هدف مخصص',
+        warmup: 'تمهيد مخصص',
+        aids: 'وسائل مخصصة',
+        homework: 'واجب مخصص',
+        notes: 'ملاحظة مخصصة',
+        done: true,
+      );
+
+      expect(edited.dateText, '٢ شعبان ١٤٤٧');
+      expect(edited.subject, 'اللغة العربية');
+      expect(edited.topicTitle, 'درس مخصص');
+      expect(edited.generalGoals, 'أهداف مخصصة');
+      expect(edited.specificGoal, 'هدف مخصص');
+      expect(edited.warmup, 'تمهيد مخصص');
+      expect(edited.aids, 'وسائل مخصصة');
+      expect(edited.homework, 'واجب مخصص');
+      expect(edited.notes, 'ملاحظة مخصصة');
+      expect(edited.done, isTrue);
+
+      final roundTrip = DailyPlanEntry.fromJson(edited.toJson());
+      expect(roundTrip.toJson(), edited.toJson());
+    });
+
+    test('focus helpers produce the sheet header lines', () {
+      expect(subjectForFocus('تمهيد وقراءة'), isNotEmpty);
+      expect(subjectForFocus('القواعد (١)'), isNotEmpty);
+      expect(
+        specificGoalForFocus('القواعد (١)', 'الإعراب عن المفعول به'),
+        contains('الإعراب عن المفعول به'),
+      );
+      expect(DailyPlanSheetDefaults.title, 'اللغة العربية');
+      expect(DailyPlanSheetDefaults.separator, contains('*'));
+    });
   });
 }
