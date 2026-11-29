@@ -34,39 +34,28 @@ class StudyPlanPdf {
   /// visually distinct from the black body content (للتمييز).
   static const PdfColor _red = PdfColor(0x9E / 255, 0x3B / 255, 0x26 / 255);
 
-  /// Hands [text] to the PDF engine without the combination that crashes
-  /// `package:bidi`'s paragraph normalizer (olutter/bidi RangeError in
-  /// `Normalization._compose`): a hamza letter (آ أ إ ؤ ئ) immediately
-  /// followed by a combining mark. Only those specific marks are dropped —
-  /// every other character, including all other tashkeel, passes through
-  /// unchanged, so the printed content stays complete.
+  /// Pre-decompose Arabic hamza/madda letters to their canonically equivalent
+  /// sequences. This works around a source-offset bug in bidi's normalizer
+  /// when such a letter is followed by tashkeel; unlike stripping marks it
+  /// preserves the complete text. Stored and on-screen content is unchanged.
   static String _pdfSafe(String text) {
+    const decompositions = <int, String>{
+      0x0622: '\u0627\u0653', // آ
+      0x0623: '\u0627\u0654', // أ
+      0x0624: '\u0648\u0654', // ؤ
+      0x0625: '\u0627\u0655', // إ
+      0x0626: '\u064a\u0654', // ئ
+    };
     final buffer = StringBuffer();
-    var previousWasHamzaLetter = false;
     for (final rune in text.runes) {
-      if (previousWasHamzaLetter && _isCombiningMark(rune)) {
-        continue;
+      final decomposition = decompositions[rune];
+      if (decomposition == null) {
+        buffer.writeCharCode(rune);
+      } else {
+        buffer.write(decomposition);
       }
-      buffer.writeCharCode(rune);
-      previousWasHamzaLetter = rune >= 0x0622 && rune <= 0x0626;
     }
     return buffer.toString();
-  }
-
-  /// Arabic and general combining marks (tashkeel and friends).
-  static bool _isCombiningMark(int rune) {
-    return (rune >= 0x0610 && rune <= 0x061A) ||
-        (rune >= 0x064B && rune <= 0x065F) ||
-        rune == 0x0670 ||
-        (rune >= 0x06D6 && rune <= 0x06DC) ||
-        (rune >= 0x06DF && rune <= 0x06E4) ||
-        (rune >= 0x06E7 && rune <= 0x06E8) ||
-        (rune >= 0x06EA && rune <= 0x06ED) ||
-        (rune >= 0x08D3 && rune <= 0x08FF) ||
-        (rune >= 0x0300 && rune <= 0x036F) ||
-        (rune >= 0x1AB0 && rune <= 0x1AFF) ||
-        (rune >= 0x20D0 && rune <= 0x20FF) ||
-        (rune >= 0xFE20 && rune <= 0xFE2F);
   }
 
   /// Renders [plans] for [mode] to A4 PDF bytes. [settings] controls
@@ -417,19 +406,19 @@ class StudyPlanPdf {
     }
 
     pw.Widget inline(String label, String value) {
-      return pw.Padding(
-        padding: const pw.EdgeInsets.only(bottom: 3),
-        child: pw.RichText(
-          textDirection: pw.TextDirection.rtl,
-          text: pw.TextSpan(
-            children: <pw.InlineSpan>[
-              pw.TextSpan(text: '$label :- ', style: labelStyle),
-              pw.TextSpan(
-                text: value.isEmpty ? '—' : _pdfSafe(value),
-                style: bodyStyle,
-              ),
-            ],
-          ),
+      // A spanning widget must be a direct child of MultiPage, not wrapped
+      // in Padding, so even a long edited field can continue on another page.
+      return pw.RichText(
+        textDirection: pw.TextDirection.rtl,
+        overflow: pw.TextOverflow.span,
+        text: pw.TextSpan(
+          children: <pw.InlineSpan>[
+            pw.TextSpan(text: '$label :- ', style: labelStyle),
+            pw.TextSpan(
+              text: value.isEmpty ? '—' : _pdfSafe(value),
+              style: bodyStyle,
+            ),
+          ],
         ),
       );
     }
@@ -474,16 +463,25 @@ class StudyPlanPdf {
             style: mutedStyle,
           ),
         ),
-        pw.Text(_pdfSafe(generalGoals), style: headingStyle),
+        pw.Text(
+          _pdfSafe(generalGoals),
+          style: headingStyle,
+          overflow: pw.TextOverflow.span,
+        ),
         pw.SizedBox(height: 4),
         inline('الهدف الخاص', entry.specificGoal),
         inline('التمهيد', entry.warmup),
         pw.SizedBox(height: 4),
         pw.Text('العرض :-', style: headingStyle),
         pw.SizedBox(height: 3),
-        // Complete topic content — never truncated; it flows onto extra
-        // pages when longer than one A4 sheet.
-        pw.Text(_pdfSafe(entry.content), style: bodyStyle),
+        // Complete topic content — never truncated; TextOverflow.span lets
+        // MultiPage carry it onto extra pages when longer than one A4 sheet
+        // (pdf only spans when overflow == TextOverflow.span).
+        pw.Text(
+          _pdfSafe(entry.content),
+          style: bodyStyle,
+          overflow: pw.TextOverflow.span,
+        ),
         pw.SizedBox(height: 4),
         inline('الوسائل التعليمية', aids),
         if (visible.contains('homework')) inline('الواجب', entry.homework),

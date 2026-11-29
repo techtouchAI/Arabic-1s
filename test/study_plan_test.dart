@@ -369,6 +369,30 @@ void main() {
       expect(bytes.isNotEmpty, isTrue);
       expect(String.fromCharCodes(bytes.take(4)), '%PDF');
     });
+
+    test('long vocalized topic and edited fields span A4 pages', () async {
+      final service = StudyPlanService(
+        library: content.library,
+        repository: MemoryStudyPlanRepository(),
+      );
+      await service.load();
+      const line = 'أَقْسَامُ الكَلام إِيمانٌ مُؤَكَّدٌ بِيئَةٌ وآيَةٌ.\n';
+      final longText = List<String>.filled(180, line).join();
+      final entry = service.plans.dailyEntries.first.copyWith(
+        content: longText,
+        specificGoal: longText,
+      );
+
+      final bytes = await StudyPlanPdf.buildTopicPdfBytes(
+        entry: entry,
+        plans: service.plans,
+        bundle: DiskAssetBundle(),
+      );
+
+      expect(String.fromCharCodes(bytes.take(4)), '%PDF');
+      expect(entry.content, longText);
+      expect(entry.specificGoal, longText);
+    });
   });
 
   group('daily sheet fields', () {
