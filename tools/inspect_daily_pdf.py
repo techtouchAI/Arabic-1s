@@ -17,7 +17,7 @@ for name in ('single', 'full'):
         text = '\n'.join(pages)
         for i in range(100):
             marker = f'L{i:03d}'
-            assert text.count(marker) == 1, (name, marker, text.count(marker))
+            assert text.count(marker) == 1, (name, marker, text.count(marker), repr(text[:1200]))
         assert 'HIDDENHOMEWORK' not in text
         if name == 'full':
             assert text.count('LASTTOPIC') == 1
