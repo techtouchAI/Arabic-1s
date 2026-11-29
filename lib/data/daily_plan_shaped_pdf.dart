@@ -254,12 +254,11 @@ class _PageWriter {
   void _recordLine(
     _ShapedParagraph shaped,
     ui.LineMetrics metric,
-    double width,
     double x,
     double baseline,
   ) {
     final position = shaped.paragraph.getPositionForOffset(
-      ui.Offset(width / 2, metric.baseline - metric.ascent / 2),
+      ui.Offset(metric.left + metric.width / 2, metric.baseline - metric.ascent / 2),
     );
     final range = shaped.paragraph.getLineBoundary(position);
     final start = range.start.clamp(0, shaped.text.length).toInt();
@@ -311,7 +310,7 @@ class _PageWriter {
       canvas.drawParagraph(paragraph, ui.Offset(margin, _cursor - sourceTop));
       canvas.restore();
       for (var i = line; i < end; i++) {
-        _recordLine(shaped, metrics[i], _width, margin,
+        _recordLine(shaped, metrics[i], margin,
             _cursor + metrics[i].baseline - sourceTop);
       }
       _cursor += height;
@@ -371,10 +370,10 @@ class _PageWriter {
     _canvas!.drawParagraph(right.paragraph, ui.Offset(rightX, _cursor));
     _canvas!.drawParagraph(left.paragraph, ui.Offset(margin, _cursor));
     for (final metric in right.paragraph.computeLineMetrics()) {
-      _recordLine(right, metric, cellWidth, rightX, _cursor + metric.baseline);
+      _recordLine(right, metric, rightX, _cursor + metric.baseline);
     }
     for (final metric in left.paragraph.computeLineMetrics()) {
-      _recordLine(left, metric, cellWidth, margin, _cursor + metric.baseline);
+      _recordLine(left, metric, margin, _cursor + metric.baseline);
     }
     _cursor += height + 3;
   }
