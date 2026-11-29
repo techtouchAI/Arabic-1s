@@ -34,6 +34,41 @@ class StudyPlanPdf {
   /// visually distinct from the black body content (للتمييز).
   static const PdfColor _red = PdfColor(0x9E / 255, 0x3B / 255, 0x26 / 255);
 
+  /// Hands [text] to the PDF engine without the combination that crashes
+  /// `package:bidi`'s paragraph normalizer (olutter/bidi RangeError in
+  /// `Normalization._compose`): a hamza letter (آ أ إ ؤ ئ) immediately
+  /// followed by a combining mark. Only those specific marks are dropped —
+  /// every other character, including all other tashkeel, passes through
+  /// unchanged, so the printed content stays complete.
+  static String _pdfSafe(String text) {
+    final buffer = StringBuffer();
+    var previousWasHamzaLetter = false;
+    for (final rune in text.runes) {
+      if (previousWasHamzaLetter && _isCombiningMark(rune)) {
+        continue;
+      }
+      buffer.writeCharCode(rune);
+      previousWasHamzaLetter = rune >= 0x0622 && rune <= 0x0626;
+    }
+    return buffer.toString();
+  }
+
+  /// Arabic and general combining marks (tashkeel and friends).
+  static bool _isCombiningMark(int rune) {
+    return (rune >= 0x0610 && rune <= 0x061A) ||
+        (rune >= 0x064B && rune <= 0x065F) ||
+        rune == 0x0670 ||
+        (rune >= 0x06D6 && rune <= 0x06DC) ||
+        (rune >= 0x06DF && rune <= 0x06E4) ||
+        (rune >= 0x06E7 && rune <= 0x06E8) ||
+        (rune >= 0x06EA && rune <= 0x06ED) ||
+        (rune >= 0x08D3 && rune <= 0x08FF) ||
+        (rune >= 0x0300 && rune <= 0x036F) ||
+        (rune >= 0x1AB0 && rune <= 0x1AFF) ||
+        (rune >= 0x20D0 && rune <= 0x20FF) ||
+        (rune >= 0xFE20 && rune <= 0xFE2F);
+  }
+
   /// Renders [plans] for [mode] to A4 PDF bytes. [settings] controls
   /// typography and column visibility; an invalid setting is rejected before
   /// rendering so the printed sheet is never malformed. [teacherName] is
@@ -300,7 +335,7 @@ class StudyPlanPdf {
                     textAlign: pw.TextAlign.center, style: gradeStyle),
                 if (name.isNotEmpty) ...[
                   pw.SizedBox(height: 30),
-                  pw.Text('الأستاذ: $name',
+                  pw.Text('الأستاذ: ${_pdfSafe(name)}',
                       textAlign: pw.TextAlign.center, style: teacherStyle),
                 ],
               ],
@@ -371,7 +406,7 @@ class StudyPlanPdf {
               children: <pw.InlineSpan>[
                 pw.TextSpan(text: '$label :- ', style: labelStyle),
                 pw.TextSpan(
-                  text: value.isEmpty ? '—' : value,
+                  text: value.isEmpty ? '—' : _pdfSafe(value),
                   style: bodyStyle,
                 ),
               ],
@@ -390,7 +425,7 @@ class StudyPlanPdf {
             children: <pw.InlineSpan>[
               pw.TextSpan(text: '$label :- ', style: labelStyle),
               pw.TextSpan(
-                text: value.isEmpty ? '—' : value,
+                text: value.isEmpty ? '—' : _pdfSafe(value),
                 style: bodyStyle,
               ),
             ],
@@ -439,7 +474,7 @@ class StudyPlanPdf {
             style: mutedStyle,
           ),
         ),
-        pw.Text(generalGoals, style: headingStyle),
+        pw.Text(_pdfSafe(generalGoals), style: headingStyle),
         pw.SizedBox(height: 4),
         inline('الهدف الخاص', entry.specificGoal),
         inline('التمهيد', entry.warmup),
@@ -448,7 +483,7 @@ class StudyPlanPdf {
         pw.SizedBox(height: 3),
         // Complete topic content — never truncated; it flows onto extra
         // pages when longer than one A4 sheet.
-        pw.Text(entry.content, style: bodyStyle),
+        pw.Text(_pdfSafe(entry.content), style: bodyStyle),
         pw.SizedBox(height: 4),
         inline('الوسائل التعليمية', aids),
         if (visible.contains('homework')) inline('الواجب', entry.homework),
@@ -538,7 +573,7 @@ class StudyPlanPdf {
         ),
         child: pw.Align(
           alignment: center ? pw.Alignment.center : pw.Alignment.topRight,
-          child: pw.Text(text, style: bold ? boldStyle : bodyStyle),
+          child: pw.Text(_pdfSafe(text), style: bold ? boldStyle : bodyStyle),
         ),
       );
     }

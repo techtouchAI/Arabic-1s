@@ -235,7 +235,10 @@ void main() {
         find.descendant(of: sheet, matching: find.byType(BackButton)),
         warnIfMissed: false,
       );
-      await _settle(tester);
+      // Let the route's 300ms pop transition finish before asserting.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
       expect(find.byType(DailyTopicSheetScreen), findsNothing);
       expect(find.byKey(const ValueKey<String>('a4-sheet')), findsOneWidget);
     },
