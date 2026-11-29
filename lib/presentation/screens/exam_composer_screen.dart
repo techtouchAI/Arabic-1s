@@ -64,6 +64,7 @@ class _ExamComposerScreenState extends State<ExamComposerScreen> {
         teacherProfile: state.teacherProfile,
         activePart: state.activePart,
         initialPaper: saved?.paper,
+        history: state.examGenerationHistory,
       );
       _controller = controller;
       _autosaver = ExamAutosaver(
@@ -345,11 +346,11 @@ class _ComposerEditorView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              // 1. Quick Presets & Official Word Templates
+              // 1. Smart Exam Generation from Question Bank
               SectionHeader(
-                title: 'النماذج الرسمية والتوليد الذكي',
+                title: 'التوليد الذكي للامتحان',
                 subtitle:
-                    'اختر نموذجاً رسمياً جاهزاً أو ولّد نسخة متوازنة جديدة بضغطة واحدة',
+                    'ولّد نسخة امتحانية متوازنة ومتجددة من بنك الأسئلة بضغطة واحدة',
                 accent: scheme.secondary,
               ),
               Container(
@@ -392,26 +393,6 @@ class _ComposerEditorView extends StatelessWidget {
                           icon: const Icon(Icons.auto_awesome, size: 17),
                           label: const Text('نهاية السنة (شامل)'),
                         ),
-                      ],
-                    ),
-                    const Divider(height: 22),
-                    Text(
-                      'أو تحميل أحد نماذج الأسئلة الرسمية الأربعة المعتمدة:',
-                      style: theme.textTheme.labelLarge,
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Wrap(
-                      spacing: AppSpacing.sm,
-                      runSpacing: AppSpacing.xs,
-                      children: <Widget>[
-                        for (final tpl in controller.examBank.officialTemplates)
-                          ActionChip(
-                            key: ValueKey<String>('tpl-${tpl.id}'),
-                            avatar: const Icon(Icons.article_outlined, size: 17),
-                            label: Text('${tpl.round} (${tpl.academicYear})'),
-                            onPressed: () =>
-                                controller.loadOfficialTemplate(tpl),
-                          ),
                       ],
                     ),
                   ],

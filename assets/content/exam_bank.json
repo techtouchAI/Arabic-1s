@@ -1,9 +1,9 @@
 {
-  "schemaVersion": 1,
   "compositionTopics": [
     {
       "id": "comp-p1-1",
       "part": "part1",
+      "concept": "comp_knowledge_dignity",
       "title": "العلم نور والعز بالعلم (المنفلوطي)",
       "text": "قال مصطفى المنفلوطي : (كل عز لم يؤيد بعلم فإلى ذل يصير )",
       "unitId": "p1-u2"
@@ -11,13 +11,15 @@
     {
       "id": "comp-p1-2",
       "part": "part1",
+      "concept": "comp_social_tolerance",
       "title": "التسامح والتعايش السلمي",
       "text": "النفوس الكبيرة وحدها تعرف كيف تسامح .",
-      "unitId": "p1-u7"
+      "unitId": "p1-u1"
     },
     {
       "id": "comp-p1-3",
       "part": "part1",
+      "concept": "comp_prophetic_character",
       "title": "مدح الرسول الكريم (ص) ومكارم الأخلاق",
       "text": "قال حسان بن ثابت يمدح الرسول محمداً (ص) :\nواحسن منك لم تر قط عيني     واجمل منك لم تلد النساء",
       "unitId": "p1-u5"
@@ -25,65 +27,266 @@
     {
       "id": "comp-p1-4",
       "part": "part1",
+      "concept": "comp_reading_books",
       "title": "القراءة والكتاب خير جليس",
       "text": "قال المتنبي : ( وخير جليس في الزمان كتاب ) . اكتب في أهمية القراءة في بناء شخصية الإنسان وتوسيع مداركه .",
-      "unitId": "p1-u4"
+      "unitId": "p1-u2"
     },
     {
       "id": "comp-p1-5",
       "part": "part1",
+      "concept": "comp_homeland_duty",
       "title": "حب الوطن والدفاع عنه",
-      "text": "الوطن خيمة الجميع وحبّه أمانة في أعناق أبنائه، اكتب في واجبنا تجاه وطننا الحبيب العراق ووحدة أبنائه .",
-      "unitId": "p1-u8"
+      "text": "الوطن خيمة الجميع وحبّه أمانة في أعناق أبنائه، اكتب في واجبنا تجاه وطننا الحبيب العراق .",
+      "unitId": "p1-u6"
     },
     {
       "id": "comp-p1-6",
       "part": "part1",
+      "concept": "comp_arabic_identity",
       "title": "اللغة العربية رمز وجودنا",
       "text": "اللغة العربية لسان القرآن الكريم وهويتنا الخالدة، اكتب في مكانتها وواجبنا في الحفاظ عليها .",
+      "unitId": "p1-u7"
+    },
+    {
+      "id": "comp-p1-7",
+      "part": "part1",
+      "concept": "comp_trust_keeping_promises",
+      "title": "الأمانة وحفظ العهد",
+      "text": "الأمانة خلق رفيع وركيزة من ركائز الثقة بين الناس، اكتب في فضل الأمانة والوفاء بالعهود وأثرهما في المجتمع .",
+      "unitId": "p1-u3"
+    },
+    {
+      "id": "comp-p1-8",
+      "part": "part1",
+      "concept": "comp_diligent_work",
+      "title": "شرف العمل والمثابرة",
+      "text": "بالجد والمثابرة تعلو همم الإنسان ويتحقق الاكتفاء والعمران، اكتب في قيمة العمل المتقن وأثره في كرامة الفرد .",
+      "unitId": "p1-u4"
+    },
+    {
+      "id": "comp-p1-9",
+      "part": "part1",
+      "concept": "comp_truthfulness",
+      "title": "الصدق منجاة ومفتاح لكل فضيلة",
+      "text": "الصدق عنوان المؤمن وطريق النجاة، اكتب في أثر الصدق في كسب محبة الله وثقة الناس .",
+      "unitId": "p1-u5"
+    },
+    {
+      "id": "comp-p1-10",
+      "part": "part1",
+      "concept": "comp_good_companionship",
+      "title": "الصحبة الصالحة وأثرها في الإنسان",
+      "text": "الصديق الصالح مرآة صديقه وعونه في الشدائد، اكتب في أسس اختيار الصديق الوفي وحقوق الصداقة .",
+      "unitId": "p1-u8"
+    },
+    {
+      "id": "comp-p1-11",
+      "part": "part1",
+      "concept": "comp_gratitude_blessings",
+      "title": "شكر نعم الله وحسن استثمارها",
+      "text": "أنعم الله على الإنسان بنعم لا تحصى من عقل وصحة ولسان، اكتب في واجب شكر النعم بالعمل الصالح ونفع الآخرين .",
+      "unitId": "p1-u1"
+    },
+    {
+      "id": "comp-p1-12",
+      "part": "part1",
+      "concept": "comp_inner_substance_vs_appearance",
+      "title": "جوهر الإنسان لا المظاهر الخادعة",
+      "text": "لا يقاس المرء بثوبه ومظهره بل بعقله وأدبه وأفعاله، اكتب في خطورة الانخداع بالمظاهر وأهمية الجوهر والخلق .",
+      "unitId": "p1-u4"
+    },
+    {
+      "id": "comp-p1-13",
+      "part": "part1",
+      "concept": "comp_woman_role_society",
+      "title": "منزلة المرأة في بناء الأسرة والمجتمع",
+      "text": "المرأة نصف المجتمع وصانعة الأجيال، اكتب في مكانتها السامية وإسهامها في التربية والعلم والنهضة .",
+      "unitId": "p1-u9"
+    },
+    {
+      "id": "comp-p1-14",
+      "part": "part1",
+      "concept": "comp_role_models_greats",
+      "title": "الاقتداء بعظماء التاريخ والعلماء",
+      "text": "سير العلماء والعظماء مشاعل تضيء دروب الشباب، اكتب في أثر الاقتداء بأهل الفضل والحكمة في تهذيب النفس .",
       "unitId": "p1-u10"
+    },
+    {
+      "id": "comp-p1-15",
+      "part": "part1",
+      "concept": "comp_modesty_humility",
+      "title": "التواضع زينة العالم ورفعة الإنسان",
+      "text": "من تواضع لله رفعه، اكتب في جمال خلق التواضع ونبذ الكبر والغرور في معاملة الناس .",
+      "unitId": "p1-u3"
+    },
+    {
+      "id": "comp-p1-16",
+      "part": "part1",
+      "concept": "comp_family_kinship",
+      "title": "صلة الرحم وتماسك الأسرة",
+      "text": "الأسرة المتراحمة حصن الأمان الأول، اكتب في فضل بر الوالدين وصلة الأرحام في نشر المودة والبركة .",
+      "unitId": "p1-u8"
+    },
+    {
+      "id": "comp-p1-17",
+      "part": "part1",
+      "concept": "comp_good_speech_etiquette",
+      "title": "أدب الحوار والكلمة الطيبة",
+      "text": "قال تعالى : ( وقولوا للناس حسناً ) . اكتب في أثر الكلمة الطيبة وأدب الاستماع والحوار في تأليف القلوب .",
+      "unitId": "p1-u7"
+    },
+    {
+      "id": "comp-p1-18",
+      "part": "part1",
+      "concept": "comp_school_discipline",
+      "title": "المدرسة بيتنا الثاني",
+      "text": "المدرسة حاضنة التربية وميدان التنافس الشريف، اكتب في واجبنا نحو مدرستنا والمحافظة على نظامها وممتلكاتها .",
+      "unitId": "p1-u6"
     },
     {
       "id": "comp-p2-1",
       "part": "part2",
+      "concept": "comp_altruism_generosity",
       "title": "الإيثار خلق الكرام",
-      "text": "قال الله تعالى : (ويؤثرون على انفسهم ولو كان بهم خصاصة ومن يوق شح نفسه فأولئك هم المفلحون)\nتكلم عن الايثار فهو خلق الكرام ، وسمة الصالحين الأتقياء ومن اجمل العطايا .",
+      "text": "قال الله تعالى : (ويؤثرون على انفسهم ولو كان بهم خصاصة ومن يوق شح نفسه فأولئك هم المفلحون )\nاجعل الآية الكريمة منطلقا لكتابة قطعة نثرية .",
       "unitId": "p2-u2"
     },
     {
       "id": "comp-p2-2",
       "part": "part2",
-      "title": "العلوم والمعارف أساس الرقي",
-      "text": "العلم نور والجهل ظلام ، العلوم والمعارف اساس الرقي وتقدم الأمم وبناء الحضارة .",
-      "unitId": "p2-u9"
+      "concept": "comp_creativity_invention",
+      "title": "الإبداع والابتكار في خدمة الإنسانية",
+      "text": "المبدعون والمخترعون يصنعون نهضة الشعوب بابتكاراتهم النافعة، اكتب في أهمية تنمية الموهبة والإبداع لخدمة المجتمع .",
+      "unitId": "p2-u1"
     },
     {
       "id": "comp-p2-3",
       "part": "part2",
-      "title": "الوقت نعمة غالية",
-      "text": "الوقت نعمة غالية من نعم الله على عباده ، فيجب علينا استغلال اوقاتنا بالخير والعمل الصالح .",
-      "unitId": "p2-u6"
+      "concept": "comp_time_management",
+      "title": "الوقت ثروة لا تعوّض",
+      "text": "الوقت نعمة غالية من نعم الله على عباده ، فيجب علينا استغلال اوقاتنا بالخير والعمل النافع وتجنب التسويف .",
+      "unitId": "p2-u5"
     },
     {
       "id": "comp-p2-4",
       "part": "part2",
+      "concept": "comp_mother_devotion",
       "title": "برّ الأم ومكانتها العظيمة",
       "text": "الأم مدرسة الحياة وينبوع الحنان والعطاء، اكتب في فضل الأم وواجب الإحسان إليها وطاعتها .",
-      "unitId": "p2-u5"
+      "unitId": "p2-u9"
     },
     {
       "id": "comp-p2-5",
       "part": "part2",
-      "title": "المحافظة على البيئة",
-      "text": "البيئة النظيفة عنوان الرقي والحياة الصحية، اكتب في أهمية الحفاظ على البيئة وحمايتها من التلوث .",
-      "unitId": "p2-u1"
+      "concept": "comp_environment_protection",
+      "title": "المحافظة على البيئة وحماية الطبيعة",
+      "text": "البيئة النظيفة عنوان الرقي والحياة الصحية، اكتب في أهمية الحفاظ على الماء والهواء والأشجار من التلوث .",
+      "unitId": "p2-u7"
     },
     {
       "id": "comp-p2-6",
       "part": "part2",
-      "title": "العفو عند المقدرة",
-      "text": "العفو عند المقدرة من شيم النفوس العظيمة التي تقابل الإساءة بالإحسان فتجمع القلوب على المحبة .",
+      "concept": "comp_pardon_strength",
+      "title": "العفو عند المقدرة شجاعة النبلاء",
+      "text": "العفو عند المقدرة من شيم النفوس العظيمة التي تقابل الإساءة بالإحسان فتطفئ الضغينة وتجمع القلوب .",
+      "unitId": "p2-u4"
+    },
+    {
+      "id": "comp-p2-7",
+      "part": "part2",
+      "concept": "comp_social_cooperation",
+      "title": "التعاون والتكافل الاجتماعي",
+      "text": "قال تعالى : ( وتعاونوا على البر والتقوى ) . اكتب في أهمية التعاون والتكاتف في تجاوز المحن وبناء المجتمع .",
+      "unitId": "p2-u2"
+    },
+    {
+      "id": "comp-p2-8",
+      "part": "part2",
+      "concept": "comp_baghdad_civilization",
+      "title": "بغداد حاضرة العلم والتراث",
+      "text": "بغداد دار السلام ومنارة العلماء والأدباء عبر القرون، اكتب في مكانتها التاريخية واعتزازنا بحضارتها العريقة .",
+      "unitId": "p2-u3"
+    },
+    {
+      "id": "comp-p2-9",
+      "part": "part2",
+      "concept": "comp_teacher_appreciation",
+      "title": "احترام المعلم وفضله",
+      "text": "قال أحمد شوقي : ( قم للمعلم وفّه التبجيلا     كاد المعلم أن يكون رسولا ) . اكتب في مكانة المعلم وواجب التقدير له .",
+      "unitId": "p2-u1"
+    },
+    {
+      "id": "comp-p2-10",
+      "part": "part2",
+      "concept": "comp_hope_ambition",
+      "title": "الأمل والطموح في صناعة المستقبل",
+      "text": "بالأمل والهمة العالية يتجاوز الإنسان الصعاب ويبلغ أعلى المراتب، اكتب في دور الطموح والتخطيط في تحقيق النجاح .",
+      "unitId": "p2-u5"
+    },
+    {
+      "id": "comp-p2-11",
+      "part": "part2",
+      "concept": "comp_mercy_justice",
+      "title": "الرحمة بالضعفاء والعدل بين الناس",
+      "text": "الرحمة والعدل أساسان يقومان عليهما عمران الحياة وسلامة المجتمعات، اكتب في أثر التراحم والإنصاف ومساعدة المحتاج .",
+      "unitId": "p2-u6"
+    },
+    {
+      "id": "comp-p2-12",
+      "part": "part2",
+      "concept": "comp_arab_scientific_heritage",
+      "title": "تراث العرب العلمي والفلكي",
+      "text": "أسهم أجدادنا في الرافدين والحضارة العربية في علوم الفلك والطب والحساب، اكتب في واجبنا نحو استلهام هذا التراث العلمي .",
       "unitId": "p2-u8"
+    },
+    {
+      "id": "comp-p2-13",
+      "part": "part2",
+      "concept": "comp_patience_perseverance",
+      "title": "الصبر والثبات عند الشدائد",
+      "text": "الصبر مفتاح الفرج وعدة المؤمن عند المصاعب، اكتب في أثر الصبر وقوة الإرادة في تحويل التحديات إلى إنجازات .",
+      "unitId": "p2-u4"
+    },
+    {
+      "id": "comp-p2-14",
+      "part": "part2",
+      "concept": "comp_volunteering_charity",
+      "title": "العمل التطوعي ومساعدة الآخرين",
+      "text": "خير الناس أنفعهم للناس، اكتب في أثر المبادرات التطوعية وإغاثة الملهوف في نشر روح الأخوة والمحبة .",
+      "unitId": "p2-u6"
+    },
+    {
+      "id": "comp-p2-15",
+      "part": "part2",
+      "concept": "comp_water_conservation",
+      "title": "الماء شريان الحياة (دجلة والفرات)",
+      "text": "قال تعالى : ( وجعلنا من الماء كل شيء حي ) . اكتب في نعمة الماء وواجب ترشيد استهلاكه وحماية نهري دجلة والفرات .",
+      "unitId": "p2-u7"
+    },
+    {
+      "id": "comp-p2-16",
+      "part": "part2",
+      "concept": "comp_health_sportsmanship",
+      "title": "العقل السليم في الجسم السليم",
+      "text": "الصحة تاج على رؤوس الأصحاء والرياضة تهذيب للنفس وتقوية للبدن، اكتب في أهمية العادات الصحية والروح الرياضية .",
+      "unitId": "p2-u8"
+    },
+    {
+      "id": "comp-p2-17",
+      "part": "part2",
+      "concept": "comp_neighbor_rights",
+      "title": "الإحسان إلى الجار وحفظ جواره",
+      "text": "أوصى الإسلام بالجار خيراً وجعل إكرامه وكف الأذى عنه من كمال الإيمان، اكتب في حقوق الجوار وأثرها في الألفة .",
+      "unitId": "p2-u3"
+    },
+    {
+      "id": "comp-p2-18",
+      "part": "part2",
+      "concept": "comp_digital_ethics",
+      "title": "الاستثمار الإيجابي للتقنية الحديثة",
+      "text": "وسائل التقنية والاتصال سلاح ذو حدين، اكتب في كيفية توظيفها لطلب المعرفة النافعة وصون الوقت والأخلاق .",
+      "unitId": "p2-u9"
     }
   ],
   "grammarItems": [
@@ -91,701 +294,3118 @@
       "id": "gr-p1-1",
       "part": "part1",
       "category": "تطبيق واستخراج",
+      "concept": "p1_ishara_quran_ulaika",
       "text": "عين اسماء الاشارة والمشار اليه في النص الاتي : قال تعالى ( أولئك على هدى من ربهم وأولئك هم المفلحون )",
-      "unitId": "p1-u6"
+      "unitId": "p1-u6",
+      "style": "apply"
     },
     {
       "id": "gr-p1-2",
       "part": "part1",
       "category": "تطبيق واستخراج",
+      "concept": "p1_madi_three_bina_states",
       "text": "يبنى الفعل الماضي على ثلاث حالات عددها مع الامثلة .",
-      "unitId": "p1-u9"
+      "unitId": "p1-u9",
+      "style": "apply"
     },
     {
       "id": "gr-p1-3",
       "part": "part1",
       "category": "تطبيق واستخراج",
+      "concept": "p1_mudari_raf_muatal_ya",
       "text": "استخرج الفعل المضارع وبين علامة اعرابه من قول الله تعالى ( وإنك لتهدي الى صراط مستقيم )",
-      "unitId": "p1-u10"
+      "unitId": "p1-u10",
+      "style": "apply"
     },
     {
       "id": "gr-p1-4",
       "part": "part1",
       "category": "تطبيق واستخراج",
+      "concept": "p1_dameer_munfasil_anta",
       "text": "استخرج الضمير وبين نوعه في النص القرآني قال تعالى ( قالوا أأنت فعلت هذا بآلهتنا يا ابراهيم )",
-      "unitId": "p1-u5"
+      "unitId": "p1-u5",
+      "style": "apply"
     },
     {
       "id": "gr-p1-5",
       "part": "part1",
       "category": "تطبيق واستخراج",
+      "concept": "p1_mawsul_alladheena",
       "text": "استخرج الاسم الموصول في النص الشريف قال تعالى ( قد افلح المؤمنون الذين هم في صلاتهم خاشعون )",
-      "unitId": "p1-u7"
+      "unitId": "p1-u7",
+      "style": "apply"
     },
     {
       "id": "gr-p1-6",
       "part": "part1",
       "category": "تطبيق واستخراج",
+      "concept": "p1_nakira_to_al",
       "text": "كيف نحول الاسم النكرة الى معرف بـ ( ال ) ؟ وضح ذلك بالمثال .",
-      "unitId": "p1-u4"
+      "unitId": "p1-u4",
+      "style": "apply"
     },
     {
       "id": "gr-p1-7",
       "part": "part1",
       "category": "تطبيق واستخراج",
+      "concept": "p1_ya_mutakallim_vs_mukhataba",
       "text": "ما الفرق بين ياء المتكلم وياء المخاطبة وضح ذلك بالامثلة ؟",
-      "unitId": "p1-u5"
+      "unitId": "p1-u1",
+      "style": "apply"
     },
     {
       "id": "gr-p1-8",
       "part": "part1",
       "category": "تطبيق واستخراج",
+      "concept": "p1_alam_murakkab_kinds",
       "text": "ما انواع العلم المركب عددها مع الامثلة ؟",
-      "unitId": "p1-u3"
+      "unitId": "p1-u3",
+      "style": "apply"
     },
     {
       "id": "gr-p1-9",
       "part": "part1",
       "category": "تطبيق واستخراج",
-      "text": "اجعل كل اسم من الاسماء التالية مضافا اليه ( دجلة - التسامح )",
-      "unitId": "p1-u8"
+      "concept": "p1_make_mudaf_ilayh",
+      "text": "اجعل كل اسم من الاسماء التالية مضافا اليه في جملة مفيدة : ( دجلة - التسامح )",
+      "unitId": "p1-u8",
+      "style": "apply"
     },
     {
       "id": "gr-p1-10",
       "part": "part1",
       "category": "تطبيق واستخراج",
+      "concept": "p1_aqsam_alkalam_three",
       "text": "ما اقسام الكلام في اللغة العربية عددها مع التمثيل ؟",
-      "unitId": "p1-u1"
+      "unitId": "p1-u1",
+      "style": "apply"
     },
     {
       "id": "gr-p1-11",
       "part": "part1",
       "category": "تطبيق واستخراج",
+      "concept": "p1_ta_fail_vs_taneeth_apply",
       "text": "ما نوع التاء في الجملتين : 1- سافرتُ ليلاً     2- سافرتْ فاطمةُ ليلاً ؟",
-      "unitId": "p1-u1"
+      "unitId": "p1-u1",
+      "style": "apply"
     },
     {
       "id": "gr-p1-30",
       "part": "part1",
       "category": "تطبيق واستخراج",
+      "concept": "p1_mudari_kind_and_sign",
       "text": "اي نوع من الافعال الفعل ( ينحني ) وما علامة اعرابه ؟",
-      "unitId": "p1-u10"
+      "unitId": "p1-u10",
+      "style": "apply"
     },
     {
       "id": "gr-p1-31",
       "part": "part1",
       "category": "تطبيق واستخراج",
-      "text": "زار السائح بعلبك . عين العلم مبيناً نوعه .",
-      "unitId": "p1-u3"
+      "concept": "p1_alam_kunya_laqab",
+      "text": "كرم الخليفة ابا الطيب المتنبي . عين الكنية واللقب الواردين في الجملة .",
+      "unitId": "p1-u3",
+      "style": "apply"
     },
     {
       "id": "gr-p1-32",
       "part": "part1",
       "category": "تطبيق واستخراج",
-      "text": "سميراميس هي ملكة اشورية عظيمة . استخرج الضمير مبيناً نوعه .",
-      "unitId": "p1-u5"
+      "concept": "p1_dameer_mustatir_taqdeer",
+      "text": "العراقي يؤمن بوحدة الوطن ، ونحن نعتز بتراثنا . قدر الضمير المستتر في الفعلين (يؤمن ، نعتز) وبين حكم استتاره .",
+      "unitId": "p1-u5",
+      "style": "apply"
     },
     {
       "id": "gr-p1-33",
       "part": "part1",
       "category": "تطبيق واستخراج",
+      "concept": "p1_mawsul_allatani",
       "text": "اللتان نجحتا بارعتان . استخرج الاسم الموصول مبيناً معناه وعلامة اعرابه .",
-      "unitId": "p1-u7"
+      "unitId": "p1-u7",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-51",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "concept": "p1_idafa_conversion_watan",
+      "text": "حول الاسم النكرة ( راية ) الى معرف بالاضافة الى ضمير مرة والى اسم ظاهر مرة اخرى في جملتين .",
+      "unitId": "p1-u8",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-52",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "concept": "p1_ism_signs_three",
+      "text": "اذكر ثلاث علامات يعرف بها الاسم مع التمثيل لكل علامة بجملة مفيدة .",
+      "unitId": "p1-u1",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-53",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "concept": "p1_mudari_future_particles",
+      "text": "ما الفرق في الدلالة الزمنية بين ( السين ) و ( سوف ) عند دخولهما على الفعل المضارع ؟ مثل لكل منهما .",
+      "unitId": "p1-u1",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-75",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "concept": "p1_murab_mabni_verbs_classify",
+      "text": "عين الفعل المعرب والفعل المبني في قولنا : ( قرأَ المجتهدُ الدرسَ ويكتبُ الملخصَ ، فاحرصْ على النظامِ ) .",
+      "unitId": "p1-u2",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-76",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "concept": "p1_bina_harakat_vs_irab",
+      "text": "وازن بين الاسم المعرب والاسم المبني من حيث تغير حركة اخره مع التمثيل لكل منهما .",
+      "unitId": "p1-u2",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-77",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "concept": "p1_al_ahdiya_jinsiya",
+      "text": "ادخل ( ال ) التعريف على الكلمتين ( مجلة ، عالِم ) ثم وظفهما في جملتين مضبوطتين بالشكل .",
+      "unitId": "p1-u4",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-78",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "concept": "p1_noon_wiqaya_reason",
+      "text": "لماذا تلحق نون الوقاية الفعل عند اتصاله بياء المتكلم مثل ( ينفعني ، اكرمني ) ؟",
+      "unitId": "p1-u5",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-79",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "concept": "p1_ishara_special_makan",
+      "text": "ما اسماء الاشارة المختصة بالمكان القريب والمتوسط والبعيد ؟ مثل لاسمين منها في جملتين .",
+      "unitId": "p1-u6",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-80",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "concept": "p1_mawsul_sila_concept",
+      "text": "ماذا تسمى الجملة التي تقع بعد الاسم الموصول مباشرة ؟ وضح ذلك بمثال من انشائك .",
+      "unitId": "p1-u7",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-81",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "concept": "p1_idafa_types_of_maarif",
+      "text": "عرف الاسم النكرة ( كتاب ) باضافته الى ثلاث معارف مختلفة في ثلاث جمل مفيدة .",
+      "unitId": "p1-u8",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-82",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "concept": "p1_madi_fath_muqaddar",
+      "text": "بين علامة بناء الفعل الماضي والسبب في الجملتين : ( سعى الحاج بين الصفا والمروة ، وكتبتْ هندُ الواجبَ ) .",
+      "unitId": "p1-u9",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-83",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "concept": "p1_madi_qad_sign",
+      "text": "ما دلالة الحرف ( قد ) عند دخوله على الفعل الماضي وعند دخوله على الفعل المضارع ؟ مثل لذلك .",
+      "unitId": "p1-u9",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-84",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "concept": "p1_mudari_huruf_anaytu",
+      "text": "ما احرف المضارعة المجموعة في كلمة ( انيت ) ؟ صغ من الفعل ( حفظ ) اربعة افعال مضارعة مبدوءة بها .",
+      "unitId": "p1-u10",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-85",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "concept": "p1_amr_signs_two",
+      "text": "بم يتميز فعل الامر عن الفعل الماضي والفعل المضارع ؟ اذكر علامتيه مع التمثيل .",
+      "unitId": "p1-u1",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-86",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "concept": "p1_alam_mufrad_irab",
+      "text": "ما حكم اعراب العلم المفرد مثل ( محمد ، بغداد ، زينب ) ؟ ادخل احدها في جملة في حالة رفع واخرى في حالة جر .",
+      "unitId": "p1-u3",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-87",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p1_taqwim_sawfa_lan",
+      "text": "سوف لن اذهب الى الحفل",
+      "unitId": "p1-u1",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-88",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p1_taqwim_saada_ala",
+      "text": "ساعد الصديق في تطوير نفسه",
+      "unitId": "p1-u2",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-89",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p1_taqwim_takallama_ala",
+      "text": "تكلم الباحث عن الموضوع باسهاب",
+      "unitId": "p1-u3",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-90",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p1_taqwim_akkada",
+      "text": "اكد المدير على اهمية الانضباط",
+      "unitId": "p1-u4",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-91",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p1_taqwim_shaiq",
+      "text": "قرأت كتاباً شيقاً في العطلة",
+      "unitId": "p1-u5",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-92",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p1_taqwim_ahtaju_ila",
+      "text": "احتاج قلماً لتدوين الملاحظات",
+      "unitId": "p1-u6",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-93",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p1_taqwim_taarrafa_ila",
+      "text": "تعرف السائح على معالم الاثار",
+      "unitId": "p1-u7",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-94",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p1_taqwim_wasala_ila",
+      "text": "وصل المسافر المحطة صباحاً",
+      "unitId": "p1-u8",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-95",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p1_taqwim_hadhihi_alhal",
+      "text": "هذا الحال يبشر بالخير",
+      "unitId": "p1-u6",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-96",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p1_taqwim_nafida",
+      "text": "نفذ الوقود من المركبة",
+      "unitId": "p1-u9",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-97",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p1_taqwim_raeesa",
+      "text": "استنتجت الفكرة الرئيسية للنص",
+      "unitId": "p1-u10",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-98",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p1_taqwim_ajaba_an",
+      "text": "اجاب المتسابق على السؤال بثقة",
+      "unitId": "p1-u4",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-99",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p1_tam_ism_munawwan_kasr",
+      "text": "اسم منون بتنوين الكسر",
+      "unitId": "p1-u1",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-100",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p1_tam_amr_ya_mukhataba",
+      "text": "فعل امر متصل بياء المخاطبة",
+      "unitId": "p1-u1",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-101",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p1_tam_ism_mabni_kasr",
+      "text": "اسم مبني على الكسر",
+      "unitId": "p1-u2",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-102",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p1_tam_alam_idafi",
+      "text": "علم مركب تركيباً اضافياً",
+      "unitId": "p1-u3",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-103",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p1_tam_kunya",
+      "text": "علم كنية في موقع رفع",
+      "unitId": "p1-u3",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-104",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p1_tam_laqab",
+      "text": "علم يفيد اللقب والمدح",
+      "unitId": "p1-u3",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-105",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p1_tam_muarraf_al",
+      "text": "اسم معرف بـ ( ال ) مجرور بحرف جر",
+      "unitId": "p1-u4",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-106",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p1_tam_dameer_nasb_munfasil",
+      "text": "ضمير منفصل مختص بالنصب",
+      "unitId": "p1-u5",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-107",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p1_tam_dameer_jar_muttasil",
+      "text": "ضمير متصل في محل جر بحرف الجر",
+      "unitId": "p1-u5",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-108",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p1_tam_ishara_muthanna_mansub",
+      "text": "اسم اشارة للمثنى منصوب بالياء",
+      "unitId": "p1-u6",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-109",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p1_tam_ishara_makan_baeed",
+      "text": "اسم اشارة للمكان البعيد",
+      "unitId": "p1-u6",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-110",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p1_tam_mawsul_jam_muannath",
+      "text": "اسم موصول لجمع المؤنث السالم",
+      "unitId": "p1-u7",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-111",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p1_tam_mawsul_ma",
+      "text": "اسم موصول مشترك لغير العاقل",
+      "unitId": "p1-u7",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-112",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p1_tam_idafa_to_ishara",
+      "text": "نكرة مضافة الى اسم اشارة",
+      "unitId": "p1-u8",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-113",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p1_tam_madi_damm",
+      "text": "فعل ماض مبني على الضم",
+      "unitId": "p1-u9",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-114",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p1_tam_madi_noon_niswa",
+      "text": "فعل ماض متصل بنون النسوة",
+      "unitId": "p1-u9",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-115",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p1_tam_mudari_taadhur",
+      "text": "فعل مضارع مرفوع بضمة مقدرة للتعذر",
+      "unitId": "p1-u10",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-116",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p1_tam_mudari_thiqal",
+      "text": "فعل مضارع مرفوع بضمة مقدرة للثقل",
+      "unitId": "p1-u10",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-117",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "prose_p1",
+      "concept": "p1_prose_madi_conjugate",
+      "text": "اسند الفعل الماضي ( حفظ ) في ثلاث جمل مفيدة بحيث يكون مبنياً على الفتح في الاولى ، وعلى السكون في الثانية ، وعلى الضم في الثالثة مع بيان السبب .",
+      "unitId": "p1-u9",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-118",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "prose_p1",
+      "concept": "p1_prose_ishara_transform",
+      "text": "خاطب بالعبارة الاتية المفردة المؤنثة والمثنى المذكر وجمع الذكور وغير ما يلزم : ( هذا المتعلم يواظب على قراءته ) .",
+      "unitId": "p1-u6",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-119",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "prose_p1",
+      "concept": "p1_prose_mawsul_transform",
+      "text": "اجعل الجملة الاتية للمثنى المذكر مرة ولجمع المؤنث مرة اخرى وغير ما يلزم : ( التلميذ الذي يجتهد ينال التقدير ) .",
+      "unitId": "p1-u7",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-120",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "prose_p1",
+      "concept": "p1_prose_maarif_convert",
+      "text": "حول الاسم النكرة ( قصيدة ) الى معرف بـ ( ال ) مرة ، والى مضاف الى علم مرة ، والى مضاف الى ضمير مرة ثالثة في جمل مفيدة .",
+      "unitId": "p1-u8",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-121",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "prose_p1",
+      "concept": "p1_prose_aqsam_classify",
+      "text": "صنف الكلمات في قولنا : ( قد ينالُ المثابرُ ثمرةَ سعيه في الحياةِ ) الى اسماء وافعال وحروف مع ذكر علامة واحدة لكل اسم وفعل .",
+      "unitId": "p1-u1",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-122",
+      "part": "part1",
+      "category": "تطبيق واستخراج",
+      "subKind": "prose_p1",
+      "concept": "p1_prose_damair_types",
+      "text": "استخرج الضمائر من النص الاتي وبين نوع كل منها (منفصل ام متصل ام مستتر) : ( انا احب وطني واشارك زملائي في خدمته باخلاص ) .",
+      "unitId": "p1-u5",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p1-123",
+      "part": "part1",
+      "category": "استخرج المطلوب",
+      "concept": "p1_ext_alam_murakkab_kunya",
+      "text": "زار السائح بعلبك وقرأ سيرة ابي بكر الرازي . ( استخرج الاعلام وبين نوع كل منها )",
+      "unitId": "p1-u3",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p1-124",
+      "part": "part1",
+      "category": "استخرج المطلوب",
+      "concept": "p1_ext_dameer_iyaaka",
+      "text": "قال تعالى ( اياك نعبد واياك نستعين ) . ( استخرج الضمير المنفصل والضمير المستتر )",
+      "unitId": "p1-u5",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p1-125",
+      "part": "part1",
+      "category": "استخرج المطلوب",
+      "concept": "p1_ext_mawsul_alladhani",
+      "text": "حضر المتسابقان اللذان فازا بالجائزة العلمية . ( استخرج الاسم الموصول وبين علامة اعرابه )",
+      "unitId": "p1-u7",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p1-126",
+      "part": "part1",
+      "category": "استخرج المطلوب",
+      "concept": "p1_ext_idafa_turath",
+      "text": "متاحف بغداد تحفظ كنوز الحضارة الانسانية . ( استخرج المعرف بالاضافة والمضاف اليه )",
+      "unitId": "p1-u8",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p1-127",
+      "part": "part1",
+      "category": "استخرج المطلوب",
+      "concept": "p1_ext_madi_shahid",
+      "text": "المتطوعون اسهموا في حملة التشجير بنشاط . ( استخرج الفعل الماضي وبين علامة بنائه والسبب )",
+      "unitId": "p1-u9",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p1-128",
+      "part": "part1",
+      "category": "استخرج المطلوب",
+      "concept": "p1_ext_mudari_yadou",
+      "text": "قال تعالى ( والله يدعو الى دار السلام ) . ( استخرج الفعل المضارع وبين علامة رفعه )",
+      "unitId": "p1-u10",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p1-129",
+      "part": "part1",
+      "category": "استخرج المطلوب",
+      "concept": "p1_ext_dameer_muttasil_kitab",
+      "text": "اخذتُ من مكتبتنا كتاباً نافعاً وقرأتُه . ( استخرج الضمائر المتصلة وبين محلها الاعرابي )",
+      "unitId": "p1-u5",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p1-130",
+      "part": "part1",
+      "category": "استخرج المطلوب",
+      "concept": "p1_ext_alam_laqab_jahiz",
+      "text": "الف الجاحظ كتاب الحيوان في البصرة . ( استخرج العلمين وبين نوع كل منهما )",
+      "unitId": "p1-u3",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p1-131",
+      "part": "part1",
+      "category": "استخرج المطلوب",
+      "concept": "p1_ext_mawsul_man_common",
+      "text": "ينال الاحترام من يتقن عمله باخلاص . ( استخرج الاسم الموصول وبين معناه ونوعه )",
+      "unitId": "p1-u7",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p1-132",
+      "part": "part1",
+      "category": "استخرج المطلوب",
+      "concept": "p1_ext_nakira_maarif_contrast",
+      "text": "اشترى سامر مجلةً علميةً من مكتبةِ المدرسةِ . ( استخرج اسماً نكرة واسماً معرفاً بالاضافة )",
+      "unitId": "p1-u4",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p1-133",
+      "part": "part1",
+      "category": "استخرج المطلوب",
+      "concept": "p1_ext_madi_niswa_ummahat",
+      "text": "الامهات ربين الابناء على الفضيلة والصدق . ( استخرج الفعل الماضي وبين علامة بنائه )",
+      "unitId": "p1-u9",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p1-134",
+      "part": "part1",
+      "category": "استخرج المطلوب",
+      "concept": "p1_ext_mudari_yashaa",
+      "text": "يخشى العاقلُ عاقبةَ التقصيرِ في واجبه . ( استخرج الفعل المضارع وبين علامة رفعه والسبب )",
+      "unitId": "p1-u10",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p1-135",
+      "part": "part1",
+      "category": "استخرج المطلوب",
+      "concept": "p1_ext_aqsam_harf_ism_fil",
+      "text": "سوف يزدهر الوطن بسواعد الشباب المخلصين . ( استخرج حرف استقبال وفعلاً مضارعاً ومعرفاً بالاضافة )",
+      "unitId": "p1-u1",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p1-136",
+      "part": "part1",
+      "category": "استخرج المطلوب",
+      "concept": "p1_ext_mawsul_allati",
+      "text": "الشجرة التي غرسناها اثمرت ظلاً وجمالاً . ( استخرج الاسم الموصول وصلته )",
+      "unitId": "p1-u7",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p1-137",
+      "part": "part1",
+      "category": "استخرج المطلوب",
+      "concept": "p1_ext_alam_isnadi",
+      "text": "زارت سرى مدينة سر من رأى التاريخية . ( استخرج الاعلام وبين المفرد منها والمركب )",
+      "unitId": "p1-u3",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p1-138",
+      "part": "part1",
+      "category": "استخرج المطلوب",
+      "concept": "p1_ext_murab_mabni_pair",
+      "text": "هؤلاء الاطباء يسهرون على راحة المرضى . ( استخرج اسماً مبنياً واسماً معرباً وفعلاً معرباً )",
+      "unitId": "p1-u2",
+      "style": "extract"
     },
     {
       "id": "gr-p1-12",
       "part": "part1",
       "category": "معرب ومبني",
+      "concept": "p1_mm_ali_lisan",
       "text": "قال الامام علي (ع) : ( تكلموا تَعرفوا فان _المرء_ مخبوء تحت لسانه ، و_هذا_ _اللسان_ مرآة _العقل_ )",
-      "unitId": "p1-u2"
+      "unitId": "p1-u2",
+      "style": "murab_mabni"
     },
     {
       "id": "gr-p1-13",
       "part": "part1",
       "category": "معرب ومبني",
+      "concept": "p1_mm_fatiha",
       "text": "( اهد_نا_ _الصراط المستقيم_ صراط _الذين_ انعمت عليهم غير _المغضوب_ عليهم )",
-      "unitId": "p1-u2"
+      "unitId": "p1-u2",
+      "style": "murab_mabni"
     },
     {
       "id": "gr-p1-34",
       "part": "part1",
       "category": "معرب ومبني",
+      "concept": "p1_mm_aqil",
       "text": "قيل للامام علي (ع) صف لنا _العاقل_ فقال : ( _هو_ _الذي_ يضع _الشيء_ مواضعه )",
-      "unitId": "p1-u2"
+      "unitId": "p1-u2",
+      "style": "murab_mabni"
     },
     {
       "id": "gr-p1-35",
       "part": "part1",
       "category": "معرب ومبني",
+      "concept": "p1_mm_ulama",
       "text": "( _هؤلاء_ _العلماء_ هم _الذين_ رفعوا راية _العلم_ في وطننا )",
-      "unitId": "p1-u2"
+      "unitId": "p1-u2",
+      "style": "murab_mabni"
+    },
+    {
+      "id": "gr-p1-54",
+      "part": "part1",
+      "category": "معرب ومبني",
+      "concept": "p1_mm_ard_tayyiba",
+      "text": "( _هذه_ _الارض_ طيبة ، و_نحن_ نحب _الوطن_ ونحمي ترابه )",
+      "unitId": "p1-u2",
+      "style": "murab_mabni"
+    },
+    {
+      "id": "gr-p1-55",
+      "part": "part1",
+      "category": "معرب ومبني",
+      "concept": "p1_mm_man_yatlub",
+      "text": "( _من_ يطلب _العلا_ يسهر _الليالي_ ، و_أنت_ جدير بـ_النجاح_ )",
+      "unitId": "p1-u2",
+      "style": "murab_mabni"
+    },
+    {
+      "id": "gr-p1-139",
+      "part": "part1",
+      "category": "معرب ومبني",
+      "concept": "p1_mm_tilka_hikma",
+      "text": "( _تلك_ _الحكمة_ خالدة ، ويعمل بـ_ها_ _المؤمنون_ الصادقون في _حياتهم_ )",
+      "unitId": "p1-u2",
+      "style": "murab_mabni"
+    },
+    {
+      "id": "gr-p1-140",
+      "part": "part1",
+      "category": "معرب ومبني",
+      "concept": "p1_mm_allati_umm",
+      "text": "( _الأم_ _هي_ _التي_ تنشئ _الأجيال_ على مكارم _الأخلاق_ )",
+      "unitId": "p1-u2",
+      "style": "murab_mabni"
     },
     {
       "id": "gr-p1-36",
       "part": "part1",
       "category": "عين أسماء الإشارة والمشار إليه",
+      "concept": "p1_ish_hadha_balad",
       "text": "اذ قال ابراهيم رب اجعل هذا البلد آمنا",
-      "unitId": "p1-u6"
+      "unitId": "p1-u6",
+      "style": "ishara"
     },
     {
       "id": "gr-p1-37",
       "part": "part1",
       "category": "عين أسماء الإشارة والمشار إليه",
+      "concept": "p1_ish_tilka_athar",
       "text": "تلك الآثار الشامخة هي حضارة بلادنا",
-      "unitId": "p1-u6"
+      "unitId": "p1-u6",
+      "style": "ishara"
     },
     {
       "id": "gr-p1-38",
       "part": "part1",
       "category": "عين أسماء الإشارة والمشار إليه",
+      "concept": "p1_ish_hadhani_shurtiyan",
       "text": "يحرص هذان الشرطيان على تنظيم حركة المرور",
-      "unitId": "p1-u6"
+      "unitId": "p1-u6",
+      "style": "ishara"
     },
     {
       "id": "gr-p1-39",
       "part": "part1",
       "category": "عين أسماء الإشارة والمشار إليه",
+      "concept": "p1_ish_ulaika_junood",
       "text": "اولئك الجنود الابطال ابناء العراق",
-      "unitId": "p1-u6"
+      "unitId": "p1-u6",
+      "style": "ishara"
     },
     {
       "id": "gr-p1-40",
       "part": "part1",
       "category": "عين أسماء الإشارة والمشار إليه",
+      "concept": "p1_ish_hunaka_dar",
       "text": "هناك دار رائعة البناء قرب محطة القطار",
-      "unitId": "p1-u6"
+      "unitId": "p1-u6",
+      "style": "ishara"
     },
     {
       "id": "gr-p1-41",
       "part": "part1",
       "category": "عين أسماء الإشارة والمشار إليه",
+      "concept": "p1_ish_hadha_muwatin",
       "text": "هذا المواطن الصالح يحترم القانون",
-      "unitId": "p1-u6"
+      "unitId": "p1-u6",
+      "style": "ishara"
     },
     {
       "id": "gr-p1-42",
       "part": "part1",
       "category": "عين أسماء الإشارة والمشار إليه",
+      "concept": "p1_ish_haulai_suyyah",
       "text": "زار هؤلاء السياح القلعة الاثرية",
-      "unitId": "p1-u6"
+      "unitId": "p1-u6",
+      "style": "ishara"
     },
     {
       "id": "gr-p1-43",
       "part": "part1",
       "category": "عين أسماء الإشارة والمشار إليه",
+      "concept": "p1_ish_hatani_talibatan",
       "text": "هاتان الطالبتان متفوقتان في دروسهما",
-      "unitId": "p1-u6"
+      "unitId": "p1-u6",
+      "style": "ishara"
+    },
+    {
+      "id": "gr-p1-56",
+      "part": "part1",
+      "category": "عين أسماء الإشارة والمشار إليه",
+      "concept": "p1_ish_hadhihi_hadiqa",
+      "text": "هذه الحديقة زاهية الازهار في فصل الربيع",
+      "unitId": "p1-u6",
+      "style": "ishara"
+    },
+    {
+      "id": "gr-p1-57",
+      "part": "part1",
+      "category": "عين أسماء الإشارة والمشار إليه",
+      "concept": "p1_ish_dhalika_najm",
+      "text": "ذلك النجم اللامع يهتدي به المسافرون ليلا",
+      "unitId": "p1-u6",
+      "style": "ishara"
+    },
+    {
+      "id": "gr-p1-58",
+      "part": "part1",
+      "category": "عين أسماء الإشارة والمشار إليه",
+      "concept": "p1_ish_huna_maktaba",
+      "text": "هنا مكتبة المدرسة العامرة بالكتب النافعة",
+      "unitId": "p1-u6",
+      "style": "ishara"
+    },
+    {
+      "id": "gr-p1-59",
+      "part": "part1",
+      "category": "عين أسماء الإشارة والمشار إليه",
+      "concept": "p1_ish_hatayni_mutasabiqatayn",
+      "text": "كرمت المديرة هاتين المتسابقتين المبدعتين",
+      "unitId": "p1-u6",
+      "style": "ishara"
+    },
+    {
+      "id": "gr-p1-141",
+      "part": "part1",
+      "category": "عين أسماء الإشارة والمشار إليه",
+      "concept": "p1_ish_hadhayni_nahrayn",
+      "text": "ما اعذب ماء هذين النهرين الخالدين في بلادنا",
+      "unitId": "p1-u6",
+      "style": "ishara"
+    },
+    {
+      "id": "gr-p1-142",
+      "part": "part1",
+      "category": "عين أسماء الإشارة والمشار إليه",
+      "concept": "p1_ish_hunalika_jabal",
+      "text": "هنالك جبل شامخ تكلله الثلوج شتاءً",
+      "unitId": "p1-u6",
+      "style": "ishara"
+    },
+    {
+      "id": "gr-p1-143",
+      "part": "part1",
+      "category": "عين أسماء الإشارة والمشار إليه",
+      "concept": "p1_ish_dhalika_kitab",
+      "text": "قال تعالى ( ذلك الكتاب لا ريب فيه هدى للمتقين )",
+      "unitId": "p1-u6",
+      "style": "ishara"
+    },
+    {
+      "id": "gr-p1-144",
+      "part": "part1",
+      "category": "عين أسماء الإشارة والمشار إليه",
+      "concept": "p1_ish_ulaika_mubdioon",
+      "text": "اولئك الباحثات اسهمن في تقدم المختبرات العلمية",
+      "unitId": "p1-u6",
+      "style": "ishara"
     },
     {
       "id": "gr-p1-14",
       "part": "part1",
       "category": "اختيارات",
+      "concept": "p1_mcq_amr_mabni",
       "text": "الفعل الامر دائماً ما يكون ( معرباً – مبنياً – مرفوعاً )",
-      "unitId": "p1-u2"
+      "unitId": "p1-u2",
+      "style": "mcq"
     },
     {
       "id": "gr-p1-15",
       "part": "part1",
       "category": "اختيارات",
+      "concept": "p1_mcq_jad_alhaqq",
       "text": "( جاد الحق ) علم مركب تركيباً ( مزجياً – اضافياً – اسنادياً )",
-      "unitId": "p1-u3"
+      "unitId": "p1-u3",
+      "style": "mcq"
     },
     {
       "id": "gr-p1-16",
       "part": "part1",
       "category": "اختيارات",
+      "concept": "p1_mcq_mudari_sawfa",
       "text": "من علامات الفعل المضارع هي قبول ( سوف – التنوين – ال التعريف )",
-      "unitId": "p1-u10"
+      "unitId": "p1-u1",
+      "style": "mcq"
     },
     {
       "id": "gr-p1-17",
       "part": "part1",
       "category": "اختيارات",
+      "concept": "p1_mcq_alam_mufrad",
       "text": "العلم المفرد معرب بعلامات الاعراب الاصلية ( الضمة – الكسرة – جميعها )",
-      "unitId": "p1-u3"
+      "unitId": "p1-u3",
+      "style": "mcq"
     },
     {
       "id": "gr-p1-18",
       "part": "part1",
       "category": "اختيارات",
+      "concept": "p1_mcq_alladhani_muthanna",
       "text": "( اللذان ) اسم موصول يستعمل للمثنى ( المذكر – المؤنث – المفرد )",
-      "unitId": "p1-u7"
+      "unitId": "p1-u7",
+      "style": "mcq"
     },
     {
       "id": "gr-p1-19",
       "part": "part1",
       "category": "اختيارات",
+      "concept": "p1_mcq_noon_wiqaya",
       "text": "تسبق ياء المتكلم نون تسمى نون ( النسوة – التوكيد – الوقاية )",
-      "unitId": "p1-u5"
+      "unitId": "p1-u5",
+      "style": "mcq"
     },
     {
       "id": "gr-p1-20",
       "part": "part1",
       "category": "اختيارات",
+      "concept": "p1_mcq_ulaika_baeed",
       "text": "يستعمل اسم الاشارة للبعيد المذكر والمؤنث ( هؤلاء – أولئك – تلك )",
-      "unitId": "p1-u6"
+      "unitId": "p1-u6",
+      "style": "mcq"
     },
     {
       "id": "gr-p1-44",
       "part": "part1",
       "category": "اختيارات",
+      "concept": "p1_mcq_madi_sukoon",
       "text": "يبنى الفعل الماضي على السكون اذا اتصلت به ( واو الجماعة – نون النسوة – تاء التأنيث الساكنة )",
-      "unitId": "p1-u9"
+      "unitId": "p1-u9",
+      "style": "mcq"
     },
     {
       "id": "gr-p1-45",
       "part": "part1",
       "category": "اختيارات",
+      "concept": "p1_mcq_mudari_dhahira",
       "text": "يرفع الفعل المضارع بالحركات الظاهرة اذا كان ( معتل الاخر – صحيح الاخر – مجزوماً )",
-      "unitId": "p1-u10"
+      "unitId": "p1-u10",
+      "style": "mcq"
     },
     {
       "id": "gr-p1-46",
       "part": "part1",
       "category": "اختيارات",
+      "concept": "p1_mcq_al_ism",
       "text": "تدخل ( ال التعريف ) على ( الحرف – الاسم – الفعل )",
-      "unitId": "p1-u4"
+      "unitId": "p1-u4",
+      "style": "mcq"
     },
     {
       "id": "gr-p1-47",
       "part": "part1",
       "category": "اختيارات",
+      "concept": "p1_mcq_muarraf_idafa_def",
       "text": "اسم نكرة اكتسب التعريف من اضافته الى احدى المعارف ( الضمير – المعرف بالاضافة – العلم )",
-      "unitId": "p1-u8"
+      "unitId": "p1-u8",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p1-60",
+      "part": "part1",
+      "category": "اختيارات",
+      "concept": "p1_mcq_na_mushtarak",
+      "text": "الضمير المشترك بين الرفع والنصب والجر هو ( هاء الغيبة – كاف الخطاب – نا المتكلمين )",
+      "unitId": "p1-u5",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p1-61",
+      "part": "part1",
+      "category": "اختيارات",
+      "concept": "p1_mcq_wayh_kasr",
+      "text": "الاسماء المركبة المختومة بـ ( ويه ) تبنى دائماً على ( الفتح – السكون – الكسر )",
+      "unitId": "p1-u2",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p1-62",
+      "part": "part1",
+      "category": "اختيارات",
+      "concept": "p1_mcq_mawsul_allati",
+      "text": "الاسم الموصول الذي يستعمل للمفردة المؤنثة هو ( الذي – التي – اللائي )",
+      "unitId": "p1-u7",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p1-63",
+      "part": "part1",
+      "category": "اختيارات",
+      "concept": "p1_mcq_madi_damm",
+      "text": "يبنى الفعل الماضي على الضم اذا اتصلت به ( الف الاثنين – واو الجماعة – تاء الفاعل )",
+      "unitId": "p1-u9",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p1-64",
+      "part": "part1",
+      "category": "اختيارات",
+      "concept": "p1_mcq_mudari_yasaa_taadhur",
+      "text": "علامة رفع الفعل المضارع المعتل الاخر بالالف مثل ( يسعى ) الضمة ( الظاهرة – المقدرة للتعذر – المقدرة للثقل )",
+      "unitId": "p1-u10",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p1-65",
+      "part": "part1",
+      "category": "اختيارات",
+      "concept": "p1_mcq_ism_tanween",
+      "text": "من العلامات المميزة للاسم قبوله ( قد – التنوين – لم )",
+      "unitId": "p1-u1",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p1-66",
+      "part": "part1",
+      "category": "اختيارات",
+      "concept": "p1_mcq_ishara_muthanna",
+      "text": "اسم الاشارة الذي يعرب اعراب المثنى بالالف رفعاً وبالياء نصباً وجراً هو ( هؤلاء – هذان – ذلك )",
+      "unitId": "p1-u6",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p1-145",
+      "part": "part1",
+      "category": "اختيارات",
+      "concept": "p1_mcq_shared_mudari_amr",
+      "text": "العلامة المشتركة بين الفعل المضارع وفعل الامر هي قبولهما ( تاء الفاعل – ياء المخاطبة – سوف )",
+      "unitId": "p1-u1",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p1-146",
+      "part": "part1",
+      "category": "اختيارات",
+      "concept": "p1_mcq_fil_murab_only",
+      "text": "الفعل المعرب من بين الافعال الاتية هو الفعل ( الماضي – المضارع – الامر )",
+      "unitId": "p1-u2",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p1-147",
+      "part": "part1",
+      "category": "اختيارات",
+      "concept": "p1_mcq_alam_kunya_abu",
+      "text": "كل علم مبدوء بـ ( أب ) او ( أم ) مثل ( ابو الفضل ، ام البنين ) يسمى ( لقباً – كنيةً – مركباً مزجياً )",
+      "unitId": "p1-u3",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p1-148",
+      "part": "part1",
+      "category": "اختيارات",
+      "concept": "p1_mcq_nakira_indefinite",
+      "text": "الاسم الذي يدل على شيء غير معين مثل ( رجل ، كتاب ) يسمى ( علماً – نكرةً – ضميراً )",
+      "unitId": "p1-u4",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p1-149",
+      "part": "part1",
+      "category": "اختيارات",
+      "concept": "p1_mcq_dameer_mustatir_wujoob",
+      "text": "الضمير المستتر في فعل الامر للمفرد المذكر مثل ( اكتبْ درسك ) تقديره ( هو – أنتَ – أنا )",
+      "unitId": "p1-u5",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p1-150",
+      "part": "part1",
+      "category": "اختيارات",
+      "concept": "p1_mcq_ishara_makan_qareeb",
+      "text": "اسم الاشارة الموضوع للمكان القريب هو ( هنا – هناك – أولئك )",
+      "unitId": "p1-u6",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p1-151",
+      "part": "part1",
+      "category": "اختيارات",
+      "concept": "p1_mcq_mawsul_man_aqil",
+      "text": "الاسم الموصول المشترك الذي يستعمل للعاقل بلفظ واحد هو ( ما – مَنْ – الألى )",
+      "unitId": "p1-u7",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p1-152",
+      "part": "part1",
+      "category": "اختيارات",
+      "concept": "p1_mcq_mudaf_ilayh_majroor",
+      "text": "حكم الاسم المضاف اليه في الجملة العربية ان يكون دائماً ( مرفوعاً – منصوباً – مجروراً )",
+      "unitId": "p1-u8",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p1-153",
+      "part": "part1",
+      "category": "اختيارات",
+      "concept": "p1_mcq_madi_alif_ithnayn",
+      "text": "يبنى الفعل الماضي اذا اتصلت به الف الاثنين مثل ( الطالبان نجحا ) على ( الضم – الفتح – السكون )",
+      "unitId": "p1-u9",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p1-154",
+      "part": "part1",
+      "category": "اختيارات",
+      "concept": "p1_mcq_mudari_yarmi_thiqal",
+      "text": "علامة رفع الفعل المضارع المعتل الاخر بالياء مثل ( يهدي ) الضمة ( الظاهرة – المقدرة للثقل – المقدرة للتعذر )",
+      "unitId": "p1-u10",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p1-155",
+      "part": "part1",
+      "category": "اختيارات",
+      "concept": "p1_mcq_ta_taneeth_no_mahal",
+      "text": "تاء التأنيث الساكنة المتصلة بالفعل الماضي هي ( ضمير رفع – حرف لا محل له من الاعراب – اسم مبني )",
+      "unitId": "p1-u9",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p1-156",
+      "part": "part1",
+      "category": "اختيارات",
+      "concept": "p1_mcq_bina_sukun_harf",
+      "text": "الحرفان ( مَنْ ، في ) مبنيان على ( الفتح – السكون – الضم )",
+      "unitId": "p1-u2",
+      "style": "mcq"
     },
     {
       "id": "gr-p1-21",
       "part": "part1",
       "category": "أعرب ما تحته خط",
-      "text": "قال تعالى ( _والله_ _يعلم_ وانتم لا تعلمون )"
+      "concept": "p1_irab_wallahu_yaalamu",
+      "text": "قال تعالى ( _والله_ _يعلم_ وانتم لا تعلمون )",
+      "unitId": "",
+      "style": "irab"
     },
     {
       "id": "gr-p1-22",
       "part": "part1",
       "category": "أعرب ما تحته خط",
+      "concept": "p1_irab_hadhani_talibani",
       "text": "_هذان_ _طالبان_ مجتهدان",
-      "unitId": "p1-u6"
+      "unitId": "p1-u6",
+      "style": "irab"
     },
     {
       "id": "gr-p1-23",
       "part": "part1",
       "category": "أعرب ما تحته خط",
-      "text": "_قرأت_ فاطمةُ _القصيدة_"
+      "concept": "p1_irab_qaraat_fatima",
+      "text": "_قرأت_ فاطمةُ _القصيدة_",
+      "unitId": "",
+      "style": "irab"
     },
     {
       "id": "gr-p1-24",
       "part": "part1",
       "category": "أعرب ما تحته خط",
-      "text": "_حضر_ _الطلاب_ الى المدرسة"
+      "concept": "p1_irab_hadara_tullab",
+      "text": "_حضر_ _الطلاب_ الى المدرسة",
+      "unitId": "",
+      "style": "irab"
     },
     {
       "id": "gr-p1-25",
       "part": "part1",
       "category": "أعرب ما تحته خط",
+      "concept": "p1_irab_allafa_sibawayh",
       "text": "_ألّف_ _سيبويه_ كتاباً في اللغة العربية",
-      "unitId": "p1-u3"
+      "unitId": "p1-u3",
+      "style": "irab"
     },
     {
       "id": "gr-p1-48",
       "part": "part1",
       "category": "أعرب ما تحته خط",
-      "text": "_سيبويه_ _عالم_ نحوي",
-      "unitId": "p1-u3"
+      "concept": "p1_irab_abu_alfadl",
+      "text": "سافر _عبدُ_ _الرحمنِ_ لطلب العلم",
+      "unitId": "p1-u3",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p1-67",
+      "part": "part1",
+      "category": "أعرب ما تحته خط",
+      "concept": "p1_irab_yudafiu_jundi",
+      "text": "_يدافعُ_ الجنديُّ _عن_ الوطنِ",
+      "unitId": "p1-u10",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p1-68",
+      "part": "part1",
+      "category": "أعرب ما تحته خط",
+      "concept": "p1_irab_najaha_alladhani",
+      "text": "نجحَ _اللذان_ _ثابرا_ في دروسهما",
+      "unitId": "p1-u7",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p1-69",
+      "part": "part1",
+      "category": "أعرب ما تحته خط",
+      "concept": "p1_irab_kataboo_dars",
+      "text": "_كتبوا_ _الدرسَ_ بخط واضح",
+      "unitId": "p1-u9",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p1-70",
+      "part": "part1",
+      "category": "أعرب ما تحته خط",
+      "concept": "p1_irab_miyahu_dijla",
+      "text": "مياهُ _دجلةَ_ _عذبةٌ_",
+      "unitId": "p1-u8",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p1-157",
+      "part": "part1",
+      "category": "أعرب ما تحته خط",
+      "concept": "p1_irab_alhamdu_lillah",
+      "text": "_الحمدُ_ للهِ _في_ كلِّ حالٍ",
+      "unitId": "p1-u4",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p1-158",
+      "part": "part1",
+      "category": "أعرب ما تحته خط",
+      "concept": "p1_irab_nahnu_mukhlasoon",
+      "text": "_نحنُ_ _حماةُ_ الحضارةِ",
+      "unitId": "p1-u5",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p1-159",
+      "part": "part1",
+      "category": "أعرب ما تحته خط",
+      "concept": "p1_irab_karramtu_alladhayni",
+      "text": "كرّمتُ _اللذَينِ_ _تفوّقا_ في المسابقة",
+      "unitId": "p1-u7",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p1-160",
+      "part": "part1",
+      "category": "أعرب ما تحته خط",
+      "concept": "p1_irab_yasaa_mumin",
+      "text": "_يسعى_ العاقلُ _الى_ الاصلاحِ",
+      "unitId": "p1-u10",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p1-161",
+      "part": "part1",
+      "category": "أعرب ما تحته خط",
+      "concept": "p1_irab_haulai_muallimoon",
+      "text": "_هؤلاءِ_ _معلمونَ_ مخلصونَ",
+      "unitId": "p1-u6",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p1-162",
+      "part": "part1",
+      "category": "أعرب ما تحته خط",
+      "concept": "p1_irab_banat_baghdad",
+      "text": "_بنى_ المنصورُ _مدينةَ_ السلامِ",
+      "unitId": "p1-u9",
+      "style": "irab"
     },
     {
       "id": "gr-p1-26",
       "part": "part1",
       "category": "ما الفرق بين الجملتين",
+      "concept": "p1_diff_nakira_vs_al",
       "text": "_قرأت كتاباً_     و     _قرأت الكتاب_",
-      "unitId": "p1-u4"
+      "unitId": "p1-u4",
+      "style": "difference"
     },
     {
       "id": "gr-p1-27",
       "part": "part1",
       "category": "ما الفرق بين الجملتين",
-      "text": "درست _فاطمة_ الدرس     و     _درست_ الدرس",
-      "unitId": "p1-u9"
+      "concept": "p1_diff_ta_taneeth_vs_fail",
+      "text": "درستْ _فاطمةُ_ الدرسَ     و     _درستُ_ الدرسَ",
+      "unitId": "p1-u1",
+      "style": "difference"
     },
     {
       "id": "gr-p1-28",
       "part": "part1",
       "category": "ما الفرق بين الجملتين",
-      "text": "ذهب _أحمد_ الى المدرسة     و     قرأت كتاب _سيبويه_",
-      "unitId": "p1-u3"
+      "concept": "p1_diff_alam_murab_vs_mabni",
+      "text": "ذهب _أحمدُ_ الى المدرسة     و     قرأت كتاب _خالويهِ_",
+      "unitId": "p1-u2",
+      "style": "difference"
     },
     {
       "id": "gr-p1-29",
       "part": "part1",
       "category": "ما الفرق بين الجملتين",
-      "text": "جاء _طالب_     و     جاء _طالب العلم_",
-      "unitId": "p1-u8"
+      "concept": "p1_diff_nakira_vs_idafa",
+      "text": "جاء _طالبٌ_     و     جاء _طالبُ العلمِ_",
+      "unitId": "p1-u8",
+      "style": "difference"
     },
     {
       "id": "gr-p1-49",
       "part": "part1",
       "category": "ما الفرق بين الجملتين",
-      "text": "_يكتب_ محمد الدرس     و     _كتب_ محمد الدرس",
-      "unitId": "p1-u10"
+      "concept": "p1_diff_mudari_vs_madi",
+      "text": "_يكتبُ_ محمد الدرس     و     _كتبَ_ محمد الدرس",
+      "unitId": "p1-u2",
+      "style": "difference"
     },
     {
       "id": "gr-p1-50",
       "part": "part1",
       "category": "ما الفرق بين الجملتين",
-      "text": "كسر _المصباح_     و     كسر _مصباح_",
-      "unitId": "p1-u4"
+      "concept": "p1_diff_huna_vs_hunalika",
+      "text": "_هنا_ روضةٌ غناءُ     و     _هنالك_ قلعةٌ شامخةٌ",
+      "unitId": "p1-u6",
+      "style": "difference"
+    },
+    {
+      "id": "gr-p1-71",
+      "part": "part1",
+      "category": "ما الفرق بين الجملتين",
+      "concept": "p1_diff_man_vs_ma",
+      "text": "حضر _مَنْ_ فاز بالسباق     و     اعجبني _ما_ اشتريته",
+      "unitId": "p1-u7",
+      "style": "difference"
+    },
+    {
+      "id": "gr-p1-72",
+      "part": "part1",
+      "category": "ما الفرق بين الجملتين",
+      "concept": "p1_diff_mawsul_vs_ishara",
+      "text": "جاء الطالب _الذي_ يبر والديه     و     سلمت على _هذا_ الطالب",
+      "unitId": "p1-u7",
+      "style": "difference"
+    },
+    {
+      "id": "gr-p1-73",
+      "part": "part1",
+      "category": "ما الفرق بين الجملتين",
+      "concept": "p1_diff_idafi_vs_isnadi",
+      "text": "جاء _عبدُ اللهِ_ مبكراً     و     تألق _شابَ قرناها_ في الرواية",
+      "unitId": "p1-u3",
+      "style": "difference"
+    },
+    {
+      "id": "gr-p1-74",
+      "part": "part1",
+      "category": "ما الفرق بين الجملتين",
+      "concept": "p1_diff_thiqal_vs_taadhur",
+      "text": "_يرمي_ اللاعبُ الكرةَ     و     _يسعى_ المؤمنُ في الخير",
+      "unitId": "p1-u10",
+      "style": "difference"
+    },
+    {
+      "id": "gr-p1-163",
+      "part": "part1",
+      "category": "ما الفرق بين الجملتين",
+      "concept": "p1_diff_qad_madi_vs_mudari",
+      "text": "_قد افلحَ_ الصادقُ     و     _قد يجودُ_ البخيلُ",
+      "unitId": "p1-u1",
+      "style": "difference"
+    },
+    {
+      "id": "gr-p1-164",
+      "part": "part1",
+      "category": "ما الفرق بين الجملتين",
+      "concept": "p1_diff_ya_mutakallim_vs_mukhataba",
+      "text": "_يرشدُني_ المعلمُ للخير     و     _احفظي_ العهدَ يا اختاه",
+      "unitId": "p1-u5",
+      "style": "difference"
+    },
+    {
+      "id": "gr-p1-165",
+      "part": "part1",
+      "category": "ما الفرق بين الجملتين",
+      "concept": "p1_diff_na_raf_vs_jar",
+      "text": "_كتبْنا_ التمرينَ بوضوح     و     مدرستُ_نا_ نظيفةُ الساحات",
+      "unitId": "p1-u5",
+      "style": "difference"
+    },
+    {
+      "id": "gr-p1-166",
+      "part": "part1",
+      "category": "ما الفرق بين الجملتين",
+      "concept": "p1_diff_sin_vs_sawfa",
+      "text": "_سأنجزُ_ الواجبَ الان     و     _سوفَ اسافرُ_ في العطلة الصيفية",
+      "unitId": "p1-u10",
+      "style": "difference"
     },
     {
       "id": "gr-p2-1",
       "part": "part2",
       "category": "تطبيق واستخراج",
-      "text": "قال تعالى (سيقول لك المخلفون من الاعراب شغلتنا اموالنا واهلونا ) استخرج الفاعل وبين علامة رفعه ؟",
-      "unitId": "p2-u5"
+      "concept": "p2_nasb_muatal_vs_sahih",
+      "text": "قال تعالى ( كي نسبحك كثيرا ونذكرك كثيرا ) وقوله تعالى ( لن ندعو من دونه إلها ) ما الفرق بين الفعلين المنصوبين في الآيتين الكريمتين ومم يظهر على اخرهما ؟",
+      "unitId": "p2-u1",
+      "style": "apply"
     },
     {
       "id": "gr-p2-2",
       "part": "part2",
       "category": "تطبيق واستخراج",
-      "text": "صغ فعل امر من الفعل ( يرمي ) ثم بين علامة بنائه ؟",
-      "unitId": "p2-u4"
+      "concept": "p2_kana_enter_nominal",
+      "text": "ادخل كان او احدى اخواتها على الجملة التالية وغير ما يلزم : ( الحارس يقظان في المعمل )",
+      "unitId": "p2-u8",
+      "style": "apply"
     },
     {
       "id": "gr-p2-3",
       "part": "part2",
       "category": "تطبيق واستخراج",
-      "text": "قال الشاعر ( هذا ابو الصقر فرداً في محاسنه ) عين اسم الاشارة والمشار اليه ؟"
+      "concept": "p2_inna_enter_nominal",
+      "text": "ادخل إنّ او احدى اخواتها على الجملة التالية وغير ما يلزم : ( العراقيون مخلصون لوطنهم )",
+      "unitId": "p2-u9",
+      "style": "apply"
     },
     {
       "id": "gr-p2-4",
       "part": "part2",
       "category": "تطبيق واستخراج",
-      "text": "قال تعالى (قل لو انتم تملكون خزائن رحمة ربي ) استخرج الضمير وبين نوعه"
+      "concept": "p2_amr_bina_states",
+      "text": "اذكر حالات بناء فعل الامر مع التمثيل لكل حالة بجملة مفيدة .",
+      "unitId": "p2-u4",
+      "style": "apply"
     },
     {
       "id": "gr-p2-5",
       "part": "part2",
       "category": "تطبيق واستخراج",
-      "text": "ادخل كان او احدى اخواتها على الجملة التالية وغير ما يلزم تغييره ( الحارسون يقظون في المعمل )",
-      "unitId": "p2-u8"
+      "concept": "p2_jazm_tools_meanings",
+      "text": "عدد ادوات جزم الفعل المضارع وبين معانيها مع التمثيل .",
+      "unitId": "p2-u2",
+      "style": "apply"
     },
     {
       "id": "gr-p2-6",
       "part": "part2",
       "category": "تطبيق واستخراج",
-      "text": "قال تعالى (يريد الله ان يخفف عنكم ) عين حرف النصب والفعل المضارع المنصوب ؟",
-      "unitId": "p2-u1"
+      "concept": "p2_mafool_bih_types",
+      "text": "استخرج المفعول به وبين علامة نصبه في الجملة : ( كرم المدير المتفوقين في الامتحان )",
+      "unitId": "p2-u6",
+      "style": "apply"
     },
     {
-      "id": "gr-p2-7",
+      "id": "gr-p2-29",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_jazm_hadhf_illa_extract",
+      "text": "قال تعالى ( ولا تقف ما ليس لك به علم ) . استخرج الفعل المضارع المجزوم وبين علامة جزمه والسبب .",
+      "unitId": "p2-u2",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-30",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_fail_types_extract",
+      "text": "يحترم المخلصون دستور البلاد . عين الفاعل وبين علامة رفعه والسبب .",
+      "unitId": "p2-u5",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-31",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_kana_remove_restore",
+      "text": "احذف الفعل الناقص من الجملة الاتية واكتبها صحيحة مضبوطة بالشكل : ( امسى الممرضان ساهرين على راحة المرضى ) .",
+      "unitId": "p2-u8",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-50",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_nasb_lam_taleel_extract",
+      "text": "يجتهد المتعلم لينال التفوق . استخرج اداة النصب والفعل المنصوب وبين علامة نصبه .",
+      "unitId": "p2-u1",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-51",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_five_verbs_noon_deletion",
+      "text": "المهندسون لم يقصروا في البناء ، ولن يتأخروا عن الموعد . عين الافعال الخمسة وبين علامة اعرابها والسبب .",
+      "unitId": "p2-u3",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-52",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_inna_meanings_apply",
+      "text": "بين معنى الحرف المشبه بالفعل واسمه وخبره في قولنا : ( لعلّ الفرجَ قريبٌ ) .",
+      "unitId": "p2-u9",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-53",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_mubtada_khabar_match",
+      "text": "ثنّ واجمع المبتدأ في الجملة الاتية وغير ما يلزم : ( الفلاحُ نشيطٌ في حقله ) .",
+      "unitId": "p2-u7",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-75",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_nasb_an_kay_meanings",
+      "text": "اذكر اربعة من احرف نصب الفعل المضارع وبين الفائدة المعنوية لـ ( لن ) و ( لام التعليل ) مع التمثيل .",
+      "unitId": "p2-u1",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-76",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_jazm_lamma_vs_lam",
+      "text": "ما الفرق في المعنى بين اداتي الجزم ( لم ) و ( لمّا ) عند دخولهما على الفعل المضارع ؟ مثل لكل منهما .",
+      "unitId": "p2-u2",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-77",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_five_verbs_five_forms",
+      "text": "لماذا سميت الافعال الخمسة بهذا الاسم ؟ وما علامة رفعها وعلامة نصبها وجزمها ؟",
+      "unitId": "p2-u3",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-78",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_amr_muatal_three",
+      "text": "صغ فعل الامر من الافعال ( دعا ، رمى ، سعى ) وبين علامة بنائه في كل منها .",
+      "unitId": "p2-u4",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-79",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_fail_dameer_vs_dhahir",
+      "text": "ميز الفاعل الاسم الظاهر من الفاعل الضمير المتصل في الجملتين : ( فازَ السباحُ بالسباق ، وحفظتُ العهدَ ) .",
+      "unitId": "p2-u5",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-80",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_mafool_bih_jam_muannath",
+      "text": "شجعت المديرةُ المشاركاتِ في المعرض العلمي . استخرج المفعول به وبين علامة نصبه والسبب .",
+      "unitId": "p2-u6",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-81",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_khabar_types_three",
+      "text": "ما انواع الخبر في الجملة الاسمية ؟ مثل لكل نوع بجملة مفيدة مضبوطة بالشكل .",
+      "unitId": "p2-u7",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-82",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_kana_sisters_meanings",
+      "text": "بين المعنى الذي يفيده كل فعل ناقص من الافعال الاتية ثم ادخل اثنين منها في جملتين : ( اصبح ، بات ، ليس ، ما دام ) .",
+      "unitId": "p2-u8",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-83",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_inna_remove_restore",
+      "text": "احذف الحرف المشبه بالفعل من الجملة الاتية واعد كتابتها صحيحة مضبوطة : ( ليتَ المتخاصمَينِ متصالحانِ ) .",
+      "unitId": "p2-u9",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-162",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_nasb_muatal_alif_sentence",
+      "text": "اجعل الفعل المضارع ( يسعى ) منصوباً في جملة مفيدة وبين علامة نصبه والسبب .",
+      "unitId": "p2-u1",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-163",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_jazm_nahiya_addressing",
+      "text": "انْهَ زميلك عن السهر المتأخر مستعملاً ( لا الناهية ) وبين علامة جزم الفعل المضارع بعدها .",
+      "unitId": "p2-u2",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-164",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_five_verbs_pronouns_three",
+      "text": "ما الضمائر الثلاثة التي تتصل بالفعل المضارع فتجعله من الافعال الخمسة ؟ مثل لكل ضمير بجملة مفيدة .",
+      "unitId": "p2-u3",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-165",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_amr_dameer_mustatir_vs_bariz",
+      "text": "متى يكون الفاعل في فعل الامر ضميراً مستتراً وجوباً ومتى يكون ضميراً بارزاً متصلاً ؟ وضح بالمثال .",
+      "unitId": "p2-u4",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-166",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_fail_jam_muannath_takseer",
+      "text": "بين علامة رفع الفاعل في الجملتين : ( حضرتِ الطبيباتُ المناوباتُ ، واجتمعَ الحكماءُ في المجلس ) .",
+      "unitId": "p2-u5",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-167",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_mafool_bih_pronouns_four",
+      "text": "اذكر ثلاثة من الضمائر المتصلة التي تقع في محل نصب مفعول به عند اتصالها بالفعل مع التمثيل .",
+      "unitId": "p2-u6",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-168",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_mubtada_dameer_munfasil",
+      "text": "اجعل الضميرين المنفصلين ( أنتم ، هما ) مبتدأين في جملتين اسميتين وبين نوع الخبر في كل منهما .",
+      "unitId": "p2-u7",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-169",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "concept": "p2_kana_dameer_ism_extract",
+      "text": "كنْ صادقاً في وعدك ، وكونوا اوفياء لوطنكم . دل على اسم الفعل الناقص وخبره في الجملتين .",
+      "unitId": "p2-u8",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-84",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p2_taqwim_qatt_abadan",
+      "text": "لن اكذب قط في قولي",
+      "unitId": "p2-u1",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-85",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p2_taqwim_kullama_takrar",
+      "text": "كلما اجتهدت كلما تفوقت في دراستك",
+      "unitId": "p2-u2",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-86",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p2_taqwim_siwa_ghayr",
+      "text": "حضر المدعوون السواك الى الندوة",
+      "unitId": "p2-u2",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-87",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p2_taqwim_amara_bi",
+      "text": "امره والده بالاجتهاد والمثابرة",
+      "unitId": "p2-u3",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-88",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p2_taqwim_istabadda_bi",
+      "text": "استبد القلق على المتسابق قبل النتيجة",
+      "unitId": "p2-u4",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-89",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p2_taqwim_ansata_ila",
+      "text": "انصت المستمعون لتلاوة القارئ بخشوع",
+      "unitId": "p2-u5",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-90",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p2_taqwim_adhina_li",
+      "text": "اذن الحكم الى اللاعب بدخول الملعب",
+      "unitId": "p2-u5",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-91",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p2_taqwim_anshaba",
+      "text": "نشب الصقر مخالبه في الفريسة",
+      "unitId": "p2-u6",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-92",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p2_taqwim_yuhtadhar",
+      "text": "زار الطبيب مريضاً يحتضر للموت",
+      "unitId": "p2-u7",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-93",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p2_taqwim_raeesa_p2",
+      "text": "حدد الكاتب النقطة الرئيسية في المقالة",
+      "unitId": "p2-u7",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-94",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p2_taqwim_tamm_tatimm",
+      "text": "تم تكريم الفائزين في المهرجان السنوي",
+      "unitId": "p2-u8",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-95",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "taqwim",
+      "concept": "p2_taqwim_mudaraa",
+      "text": "يتميز الحكيم بالمداراة والمداهنة للناس",
+      "unitId": "p2-u9",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-96",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p2_tam_mudari_mansub_muqaddara",
+      "text": "فعل مضارع منصوب بفتحة مقدرة للتعذر",
+      "unitId": "p2-u1",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-97",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p2_tam_mudari_mansub_dhahira_ya",
+      "text": "فعل مضارع معتل بالياء منصوب بفتحة ظاهرة",
+      "unitId": "p2-u1",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-98",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p2_tam_mudari_majzum_lam_amr",
+      "text": "فعل مضارع مجزوم بلام الامر",
+      "unitId": "p2-u2",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-99",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p2_tam_mudari_majzum_hadhf_illa",
+      "text": "فعل مضارع مجزوم بحذف حرف العلة",
+      "unitId": "p2-u2",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-100",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p2_tam_five_verbs_marfoo",
+      "text": "فعل من الافعال الخمسة مرفوع بثبوت النون",
+      "unitId": "p2-u3",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-101",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p2_tam_five_verbs_mansub",
+      "text": "فعل من الافعال الخمسة منصوب بحذف النون",
+      "unitId": "p2-u3",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-102",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p2_tam_amr_hadhf_noon",
+      "text": "فعل امر مبني على حذف النون",
+      "unitId": "p2-u4",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-103",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p2_tam_amr_hadhf_illa",
+      "text": "فعل امر مبني على حذف حرف العلة",
+      "unitId": "p2-u4",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-104",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p2_tam_fail_asma_khamsa",
+      "text": "فاعل من الاسماء الخمسة مرفوع بالواو",
+      "unitId": "p2-u5",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-105",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p2_tam_fail_muthanna",
+      "text": "فاعل مثنى مرفوع بالالف",
+      "unitId": "p2-u5",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-106",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p2_tam_mafool_bih_dameer",
+      "text": "مفعول به ضمير متصل في محل نصب",
+      "unitId": "p2-u6",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-107",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p2_tam_mafool_bih_kasra",
+      "text": "مفعول به منصوب بالكسرة بدل الفتحة",
+      "unitId": "p2-u6",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-108",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p2_tam_khabar_shibh_zarf",
+      "text": "خبر شبه جملة ظرفية",
+      "unitId": "p2-u7",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-109",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p2_tam_khabar_jumla_filiya",
+      "text": "خبر جملة فعلية لمبتدأ جمع مذكر سالم",
+      "unitId": "p2-u7",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-110",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p2_tam_kana_nafi",
+      "text": "فعل ماض ناقص يفيد النفي",
+      "unitId": "p2-u8",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-111",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p2_tam_kana_tahweel",
+      "text": "فعل ماض ناقص يفيد التحويل",
+      "unitId": "p2-u8",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-112",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p2_tam_inna_tashbeeh",
+      "text": "حرف مشبه بالفعل يفيد التشبيه",
+      "unitId": "p2-u9",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-113",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "tamtheel",
+      "concept": "p2_tam_inna_istidrak",
+      "text": "حرف مشبه بالفعل يفيد الاستدراك",
+      "unitId": "p2-u9",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-114",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "prose_p2",
+      "concept": "p2_prose_kana_vs_inna",
+      "text": "ادخل ( امسى ) مرة و ( إنّ ) مرة اخرى على الجملة الاسمية الاتية وغير ما يلزم مع الضبط بالشكل : ( الباحثان متميزان في تجربتهما ) .",
+      "unitId": "p2-u8",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-115",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "prose_p2",
+      "concept": "p2_prose_mudari_three_cases",
+      "text": "وظف الفعل المضارع ( يدعو ) في ثلاث جمل مفيدة بحيث يكون مرفوعاً في الاولى ، ومنصوباً في الثانية ، ومجزوماً في الثالثة مع بيان علامة الاعراب .",
+      "unitId": "p2-u1",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-116",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "prose_p2",
+      "concept": "p2_prose_amr_addressing",
+      "text": "خاطب بالعبارة الاتية المفردة المؤنثة والمثنى المذكر وجمع الذكور وغير ما يلزم : ( اتقنْ عملكَ واحرصْ على وقتكَ ) .",
+      "unitId": "p2-u4",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-117",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "prose_p2",
+      "concept": "p2_prose_khabar_convert",
+      "text": "اجعل الخبر المفرد في قولنا ( الحديقةُ مثمرةٌ ) خبراً جملة فعلية مرة ، وخبراً جملة اسمية مرة ثانية في جملتين مفيدتين .",
+      "unitId": "p2-u7",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-118",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "prose_p2",
+      "concept": "p2_prose_five_verbs_cases",
+      "text": "ضع الفعل ( تشاركون ) في جملتين مفيدتين بحيث يكون في الاولى مرفوعاً وفي الثانية مجزوماً بـ ( لا الناهية ) مع بيان علامة الاعراب .",
+      "unitId": "p2-u3",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-119",
+      "part": "part2",
+      "category": "تطبيق واستخراج",
+      "subKind": "prose_p2",
+      "concept": "p2_prose_fail_mafool_plural",
+      "text": "حول الفاعل والمفعول به في الجملة الاتية من المفرد الى المثنى ثم الى جمع المذكر السالم وغير ما يلزم : ( يكرمُ المحسنُ المحتاجَ ) .",
+      "unitId": "p2-u6",
+      "style": "apply"
+    },
+    {
+      "id": "gr-p2-32",
       "part": "part2",
       "category": "الأفعال الخمسة",
-      "text": "هات الافعال الخمسة للفعل (يكتب )",
-      "unitId": "p2-u3"
+      "concept": "p2_5v_yaktub",
+      "text": "هات الافعال الخمسة للفعل ( يكتب )",
+      "unitId": "p2-u3",
+      "style": "five_verbs"
     },
     {
-      "id": "gr-p2-8",
+      "id": "gr-p2-33",
       "part": "part2",
-      "category": "تطبيق واستخراج",
-      "text": "ضع مفعولاً به مناسباً في الفراغ الاتي ( يحترم الأبناءُ ......... )",
-      "unitId": "p2-u6"
+      "category": "الأفعال الخمسة",
+      "concept": "p2_5v_yazra",
+      "text": "هات الافعال الخمسة للفعل ( يزرع )",
+      "unitId": "p2-u3",
+      "style": "five_verbs"
     },
     {
-      "id": "gr-p2-9",
+      "id": "gr-p2-54",
       "part": "part2",
-      "category": "تطبيق واستخراج",
-      "text": "قال تعالى (ان الأبرار يشربون من كأس كان مزاجها كافورا ) استخرج ان او احدى اخواتها وبين اسمها وخبرها ونوع الخبر",
-      "unitId": "p2-u9"
+      "category": "الأفعال الخمسة",
+      "concept": "p2_5v_yahfadh",
+      "text": "هات الافعال الخمسة للفعل ( يحفظ )",
+      "unitId": "p2-u3",
+      "style": "five_verbs"
     },
     {
-      "id": "gr-p2-10",
+      "id": "gr-p2-55",
       "part": "part2",
-      "category": "تطبيق واستخراج",
-      "text": "حول الاسم النكرة الى معرف بالاضافة وادخله في جملة مفيدة ( وطن )"
+      "category": "الأفعال الخمسة",
+      "concept": "p2_5v_yashkur",
+      "text": "هات الافعال الخمسة للفعل ( يشكر )",
+      "unitId": "p2-u3",
+      "style": "five_verbs"
     },
     {
-      "id": "gr-p2-11",
+      "id": "gr-p2-120",
       "part": "part2",
-      "category": "تطبيق واستخراج",
-      "text": "قال تعالى (اولئك يجزون الغرفة بما صبروا ) استخرج الفعل المضارع واعربه ؟",
-      "unitId": "p2-u3"
+      "category": "الأفعال الخمسة",
+      "concept": "p2_5v_yarsum",
+      "text": "هات الافعال الخمسة للفعل ( يرسم ) في الصيغ الخمس كاملة .",
+      "unitId": "p2-u3",
+      "style": "five_verbs"
     },
     {
-      "id": "gr-p2-12",
+      "id": "gr-p2-121",
       "part": "part2",
-      "category": "تطبيق واستخراج",
-      "text": "مثل في جملة مفيدة لفعل مضارع مجزوم بـ (لم ) ؟",
-      "unitId": "p2-u2"
+      "category": "الأفعال الخمسة",
+      "concept": "p2_5v_yasma",
+      "text": "صغ الافعال الخمسة المسندة الى الف الاثنين وواو الجماعة وياء المخاطبة من الفعل ( يسمع ) .",
+      "unitId": "p2-u3",
+      "style": "five_verbs"
     },
     {
-      "id": "gr-p2-13",
+      "id": "gr-p2-34",
       "part": "part2",
-      "category": "تطبيق واستخراج",
-      "text": "هات جملة مفيدة لـ (لعل ) تفيد الترجي ؟",
-      "unitId": "p2-u9"
+      "category": "استخرج الخبر وبين نوعه",
+      "subKind": "khabar",
+      "concept": "p2_kh_adl_asas",
+      "text": "العدل اساس الملك",
+      "unitId": "p2-u7",
+      "style": "extract"
     },
     {
-      "id": "gr-p2-14",
+      "id": "gr-p2-35",
       "part": "part2",
-      "category": "تطبيق واستخراج",
-      "text": "تعد (بعلبك ) من الأعلام فما نوعه ؟"
-    },
-    {
-      "id": "gr-p2-15",
-      "part": "part2",
-      "category": "معرب ومبني",
-      "text": "( اشتريت _هاتين_ السيارتين من _هؤلاء_ التجار )",
-      "unitId": "p1-u2"
+      "category": "استخرج الخبر وبين نوعه",
+      "subKind": "khabar",
+      "concept": "p2_kh_iraq_khayrat",
+      "text": "العراق خيراته كثيرة",
+      "unitId": "p2-u7",
+      "style": "extract"
     },
     {
       "id": "gr-p2-36",
       "part": "part2",
-      "category": "تطبيق واستخراج",
-      "text": "خدم الجنديان وطنهما بإخلاص . استخرج الفاعل وبين علامة اعرابه .",
-      "unitId": "p2-u5"
+      "category": "استخرج الخبر وبين نوعه",
+      "subKind": "khabar",
+      "concept": "p2_kh_jundi_yahmi",
+      "text": "الجندي يحمي الوطن",
+      "unitId": "p2-u7",
+      "style": "extract"
     },
     {
       "id": "gr-p2-37",
       "part": "part2",
-      "category": "تطبيق واستخراج",
-      "text": "اسمُ بنفسك عن صغائر الامور . استخرج فعل الامر وبين علامة بنائه .",
-      "unitId": "p2-u4"
+      "category": "استخرج الخبر وبين نوعه",
+      "subKind": "khabar",
+      "concept": "p2_kh_najat_fil_sidq",
+      "text": "النجاة في الصدق",
+      "unitId": "p2-u7",
+      "style": "extract"
     },
     {
       "id": "gr-p2-38",
       "part": "part2",
-      "category": "تطبيق واستخراج",
-      "text": "قال تعالى ( واعتصموا بحبل الله جميعاً ولا تفرقوا ) . لماذا حذفت النون من الفعل (تفرقوا) ؟",
-      "unitId": "p2-u3"
+      "category": "استخرج الخبر وبين نوعه",
+      "subKind": "khabar",
+      "concept": "p2_kh_janna_tahta",
+      "text": "الجنة تحت اقدام الامهات",
+      "unitId": "p2-u7",
+      "style": "extract"
     },
     {
       "id": "gr-p2-39",
       "part": "part2",
-      "category": "الأفعال الخمسة",
-      "text": "هات الافعال الخمسة للفعل (يكره)",
-      "unitId": "p2-u3"
+      "category": "استخرج الخبر وبين نوعه",
+      "subKind": "khabar",
+      "concept": "p2_kh_ilm_yarfa",
+      "text": "العلم يرفع بيوتاً لا عماد لها",
+      "unitId": "p2-u7",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-56",
+      "part": "part2",
+      "category": "استخرج الخبر وبين نوعه",
+      "subKind": "khabar",
+      "concept": "p2_kh_shajara_aghsan",
+      "text": "الشجرة اغصانها مورقة",
+      "unitId": "p2-u7",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-57",
+      "part": "part2",
+      "category": "استخرج الخبر وبين نوعه",
+      "subKind": "khabar",
+      "concept": "p2_kh_usfoor_fawqa",
+      "text": "العصفور فوق الشجرة",
+      "unitId": "p2-u7",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-58",
+      "part": "part2",
+      "category": "استخرج الخبر وبين نوعه",
+      "subKind": "khabar",
+      "concept": "p2_kh_muminat_sadiqat",
+      "text": "المؤمنات صادقات في اقوالهن",
+      "unitId": "p2-u7",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-59",
+      "part": "part2",
+      "category": "استخرج الخبر وبين نوعه",
+      "subKind": "khabar",
+      "concept": "p2_kh_kitab_fil_haqeeba",
+      "text": "المصباح في القاعة المضيئة",
+      "unitId": "p2-u7",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-122",
+      "part": "part2",
+      "category": "استخرج الخبر وبين نوعه",
+      "subKind": "khabar",
+      "concept": "p2_kh_rafidan_azban",
+      "text": "الرافدان عذبان في ارض العراق",
+      "unitId": "p2-u7",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-123",
+      "part": "part2",
+      "category": "استخرج الخبر وبين نوعه",
+      "subKind": "khabar",
+      "concept": "p2_kh_shams_ashiaa",
+      "text": "الشمس اشعتها دافئة في الشتاء",
+      "unitId": "p2-u7",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-124",
+      "part": "part2",
+      "category": "استخرج الخبر وبين نوعه",
+      "subKind": "khabar",
+      "concept": "p2_kh_atibba_yasfuna",
+      "text": "الاطباء يسعفون المصابين بمهارة",
+      "unitId": "p2-u7",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-125",
+      "part": "part2",
+      "category": "استخرج الخبر وبين نوعه",
+      "subKind": "khabar",
+      "concept": "p2_kh_safar_ghadan",
+      "text": "الاجتماع العلمي غداً صباحاً",
+      "unitId": "p2-u7",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-126",
+      "part": "part2",
+      "category": "استخرج الخبر وبين نوعه",
+      "subKind": "khabar",
+      "concept": "p2_kh_muhandisoon_mahiroon",
+      "text": "الباحثون مبدعون في مختبراتهم",
+      "unitId": "p2-u7",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-127",
+      "part": "part2",
+      "category": "استخرج الخبر وبين نوعه",
+      "subKind": "khabar",
+      "concept": "p2_kh_maktaba_kutub",
+      "text": "المتحف قاعاته منظمة بعناية",
+      "unitId": "p2-u7",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-128",
+      "part": "part2",
+      "category": "استخرج المطلوب",
+      "subKind": "role_extract",
+      "concept": "p2_rext_kana_sara_thelj",
+      "text": "صار الماءُ ثلجاً في قمم الجبال . ( استخرج الفعل الناقص واسمه وخبره )",
+      "unitId": "p2-u8",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-129",
+      "part": "part2",
+      "category": "استخرج المطلوب",
+      "subKind": "role_extract",
+      "concept": "p2_rext_inna_kaanna_jundi",
+      "text": "كأنّ الجنديَّ اسدٌ في ساحة الوغى . ( استخرج الحرف المشبه بالفعل واسمه وخبره )",
+      "unitId": "p2-u9",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-130",
+      "part": "part2",
+      "category": "استخرج المطلوب",
+      "subKind": "role_extract",
+      "concept": "p2_rext_nasb_kay_tanjah",
+      "text": "واظب على المراجعة كي تتفوقَ في الاختبار . ( استخرج اداة النصب والفعل المنصوب وعلامة نصبه )",
+      "unitId": "p2-u1",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-131",
+      "part": "part2",
+      "category": "استخرج المطلوب",
+      "subKind": "role_extract",
+      "concept": "p2_rext_jazm_lam_yakhsha",
+      "text": "المؤمن الشجاع لم يخشَ في الحق لومة لائم . ( استخرج الفعل المجزوم وبين علامة جزمه )",
+      "unitId": "p2-u2",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-132",
+      "part": "part2",
+      "category": "استخرج المطلوب",
+      "subKind": "role_extract",
+      "concept": "p2_rext_five_verbs_yuhafidhoon",
+      "text": "العقلاء يحافظون على نظافة مدينتهم . ( استخرج فعلاً من الافعال الخمسة وبين علامة اعرابه والفاعل )",
+      "unitId": "p2-u3",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-133",
+      "part": "part2",
+      "category": "استخرج المطلوب",
+      "subKind": "role_extract",
+      "concept": "p2_rext_amr_iqdhi_bilhaqq",
+      "text": "اقضِ بالعدل بين المتخاصمين يا قاضي . ( استخرج فعل الامر وبين علامة بنائه والسبب )",
+      "unitId": "p2-u4",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-134",
+      "part": "part2",
+      "category": "استخرج المطلوب",
+      "subKind": "role_extract",
+      "concept": "p2_rext_fail_abuka_kareem",
+      "text": "شارك ابوك في ندوة الحفاظ على التراث . ( استخرج الفاعل وبين علامة رفعه والسبب )",
+      "unitId": "p2-u5",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-135",
+      "part": "part2",
+      "category": "استخرج المطلوب",
+      "subKind": "role_extract",
+      "concept": "p2_rext_mafool_akhaka",
+      "text": "نصحَ الحكيمُ اخاكَ بالكلمة الطيبة . ( استخرج المفعول به وبين علامة نصبه والسبب )",
+      "unitId": "p2-u6",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-136",
+      "part": "part2",
+      "category": "استخرج المطلوب",
+      "subKind": "role_extract",
+      "concept": "p2_rext_kana_laysa_ghish",
+      "text": "ليس الغشُّ مقبولاً عند اهل المروءة . ( استخرج اسم ليس وخبرها وبين علامتي اعرابهما )",
+      "unitId": "p2-u8",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-137",
+      "part": "part2",
+      "category": "استخرج المطلوب",
+      "subKind": "role_extract",
+      "concept": "p2_rext_inna_lakinna_shari",
+      "text": "المطرُ غزيرٌ لكنّ الشارعَ سالكٌ . ( استخرج الحرف المشبه بالفعل ومعناه واسمه وخبره )",
+      "unitId": "p2-u9",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-138",
+      "part": "part2",
+      "category": "استخرج المطلوب",
+      "subKind": "role_extract",
+      "concept": "p2_rext_jazm_lam_amr",
+      "text": "لينفقْ ذو سعةٍ من سعته في الخير . ( استخرج اداة الجزم والفعل المجزوم وعلامة جزمه )",
+      "unitId": "p2-u2",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-139",
+      "part": "part2",
+      "category": "استخرج المطلوب",
+      "subKind": "role_extract",
+      "concept": "p2_rext_five_verbs_lan_tanaloo",
+      "text": "قال تعالى ( لن تنالوا البر حتى تنفقوا مما تحبون ) . ( استخرج فعلين منصوبين من الافعال الخمسة وبين علامة نصبهما )",
+      "unitId": "p2-u3",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-140",
+      "part": "part2",
+      "category": "استخرج المطلوب",
+      "subKind": "role_extract",
+      "concept": "p2_rext_amr_isaa_lilkhayr",
+      "text": "اسعَ الى الاصلاح بين الزملاء وتجنبْ الجدال . ( استخرج فعلي الامر وبين علامة بناء كل منهما )",
+      "unitId": "p2-u4",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-141",
+      "part": "part2",
+      "category": "استخرج المطلوب",
+      "subKind": "role_extract",
+      "concept": "p2_rext_mafool_qasidatayn",
+      "text": "انشدَ الشاعرُ قصيدتَينِ في حب العراق . ( استخرج الفاعل والمفعول به وبين علامة اعرابهما )",
+      "unitId": "p2-u6",
+      "style": "extract"
+    },
+    {
+      "id": "gr-p2-7",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_amr_muatal_hadhf",
+      "text": "علامة بناء فعل الامر المعتل الاخر هي ( السكون – حذف النون – حذف حرف العلة )",
+      "unitId": "p2-u4",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-8",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_lan_nasb_nafi",
+      "text": "( لن ) حرف نصب ونفي يفيد ( الماضي – الاستقبال – الحال )",
+      "unitId": "p2-u1",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-9",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_five_verbs_raf",
+      "text": "ترفع الافعال الخمسة وعلامة رفعها ( الضمة – ثبوت النون – حذف النون )",
+      "unitId": "p2-u3",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-10",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_mafool_jam_muannath",
+      "text": "ينصب جمع المؤنث السالم اذا وقع مفعولاً به بـ ( الفتحة – الكسرة بدل الفتحة – الياء )",
+      "unitId": "p2-u6",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-11",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_kana_amal",
+      "text": "( كان واخواتها ) ترفع المبتدأ اسماً لها وتنصب الخبر ( فاعلاً – خبراً لها – مفعولاً به )",
+      "unitId": "p2-u8",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-12",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_inna_kaanna",
+      "text": "من الاحرف المشبهة بالفعل وتفيد التشبيه ( لعلّ – كأنّ – ليتَ )",
+      "unitId": "p2-u9",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-13",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_lam_jazm_qalb",
+      "text": "اداة جزم ونفي وقلب هي ( لا الناهية – لم – لام التعليل )",
+      "unitId": "p2-u2",
+      "style": "mcq"
     },
     {
       "id": "gr-p2-40",
       "part": "part2",
-      "category": "الأفعال الخمسة",
-      "text": "هات الافعال الخمسة للفعل (يدرس)",
-      "unitId": "p2-u3"
+      "category": "اختيارات",
+      "concept": "p2_mcq_nasb_alif_taadhur",
+      "text": "ينصب الفعل المضارع المعتل الاخر بالالف بـ ( الفتحة الظاهرة – الفتحة المقدرة للتعذر – حذف النون )",
+      "unitId": "p2-u1",
+      "style": "mcq"
     },
     {
       "id": "gr-p2-41",
       "part": "part2",
-      "category": "الأفعال الخمسة",
-      "text": "هات الافعال الخمسة للفعل (يعمل)",
-      "unitId": "p2-u3"
+      "category": "اختيارات",
+      "concept": "p2_mcq_five_verbs_jazm",
+      "text": "تجزم الافعال الخمسة وتنصب بـ ( السكون – حذف النون – حذف حرف العلة )",
+      "unitId": "p2-u3",
+      "style": "mcq"
     },
     {
       "id": "gr-p2-42",
       "part": "part2",
-      "category": "الأفعال الخمسة",
-      "text": "هات الافعال الخمسة للفعل (يشارك)",
-      "unitId": "p2-u3"
+      "category": "اختيارات",
+      "concept": "p2_mcq_fail_jam_mudhakkar",
+      "text": "يرفع جمع المذكر السالم اذا وقع فاعلاً بـ ( الضمة – الالف – الواو )",
+      "unitId": "p2-u5",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-43",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_laysa_nafi",
+      "text": "من اخوات كان ويفيد النفي ( امسى – ليس – صار )",
+      "unitId": "p2-u8",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-44",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_laalla_tarajji",
+      "text": "الحرف المشبه بالفعل الذي يفيد الترجي هو ( ليت – لعلّ – لكنّ )",
+      "unitId": "p2-u9",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-60",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_amr_noon_niswa",
+      "text": "يبنى فعل الامر على السكون اذا اتصلت به ( واو الجماعة – نون النسوة – الف الاثنين )",
+      "unitId": "p2-u4",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-61",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_sara_tahweel",
+      "text": "الفعل الناقص الذي يفيد التحويل من حال الى حال هو ( بات – صار – ظل )",
+      "unitId": "p2-u8",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-62",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_mafool_asma_khamsa",
+      "text": "علامة نصب المفعول به اذا كان من الاسماء الخمسة هي ( الياء – الالف – الفتحة )",
+      "unitId": "p2-u6",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-63",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_jazm_sahih_sukoon",
+      "text": "يجزم الفعل المضارع الصحيح الاخر وعلامة جزمه ( حذف النون – السكون – الفتحة )",
+      "unitId": "p2-u2",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-64",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_khabar_fawqa",
+      "text": "نوع الخبر في جملة ( الطائر فوق الغصن ) هو ( مفرد – شبه جملة ظرفية – جملة فعلية )",
+      "unitId": "p2-u7",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-65",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_layta_tamanni",
+      "text": "الحرف المشبه بالفعل الذي يفيد التمني لما يصعب حصوله هو ( إنّ – ليت – كأنّ )",
+      "unitId": "p2-u9",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-142",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_nasb_lam_taleel",
+      "text": "الحرف الناصب الذي يفيد ان ما بعده سبب وعلة لما قبله هو ( أنْ – لن – لام التعليل )",
+      "unitId": "p2-u1",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-143",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_nasb_waw_dhahira",
+      "text": "علامة نصب الفعل المضارع المعتل الاخر بالواو مثل ( لن يدعوَ ) هي الفتحة ( الظاهرة – المقدرة – السكون )",
+      "unitId": "p2-u1",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-144",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_jazm_la_nahiya",
+      "text": "اداة الجزم التي تفيد طلب ترك احداث الفعل هي ( لم – لا الناهية – لام الامر )",
+      "unitId": "p2-u2",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-145",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_five_verbs_damair",
+      "text": "عدد الصيغ التي تأتي عليها الافعال الخمسة في العربية هو ( ثلاث صيغ – اربع صيغ – خمس صيغ )",
+      "unitId": "p2-u3",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-146",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_amr_waw_jamaa_hadhf",
+      "text": "يبنى فعل الامر عند اتصاله بواو الجماعة مثل ( احفظوا ) على ( الضم – حذف النون – السكون )",
+      "unitId": "p2-u4",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-147",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_fail_taneeth_verb",
+      "text": "اذا كان الفاعل مؤنثاً تلحق اول الفعل المضارع تاء وفي اخر الماضي ( نون الوقاية – تاء التأنيث الساكنة – الف الاثنين )",
+      "unitId": "p2-u5",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-148",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_mafool_muthanna_ya",
+      "text": "علامة نصب المفعول به اذا كان مثنى مثل ( قرأتُ كتابَينِ ) هي ( الالف – الياء – الكسرة )",
+      "unitId": "p2-u6",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-149",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_mubtada_marfoo",
+      "text": "الاسم المعرفة المرفوع الذي يقع في اول الجملة ويحتاج الى خبر يسمى ( فاعلاً – مبتدأً – مضافاً اليه )",
+      "unitId": "p2-u7",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-150",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_kana_madama_mudda",
+      "text": "الفعل الماضي الناقص الذي يفيد بيان المدة هو ( ما زال – ما دام – اضحى )",
+      "unitId": "p2-u8",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-151",
+      "part": "part2",
+      "category": "اختيارات",
+      "concept": "p2_mcq_inna_tawkeed",
+      "text": "الحرفان المشبهان بالفعل اللذان يفيدان التوكيد هما ( ليت ولعل – إنّ وأنّ – كأنّ ولكنّ )",
+      "unitId": "p2-u9",
+      "style": "mcq"
+    },
+    {
+      "id": "gr-p2-14",
+      "part": "part2",
+      "category": "أعرب ما تحته خط",
+      "concept": "p2_irab_lan_tanaloo",
+      "text": "قال تعالى ( _لن_ _تنالوا_ البر حتى تنفقوا مما تحبون )",
+      "unitId": "p2-u3",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p2-15",
+      "part": "part2",
+      "category": "أعرب ما تحته خط",
+      "concept": "p2_irab_lam_yalid",
+      "text": "قال تعالى ( _لم_ _يلد_ ولم يولد )",
+      "unitId": "p2-u2",
+      "style": "irab"
     },
     {
       "id": "gr-p2-16",
       "part": "part2",
       "category": "أعرب ما تحته خط",
-      "text": "زار _الطالبُ_ _العالمَ_"
+      "concept": "p2_irab_udoo_ila_sabeel",
+      "text": "قال تعالى ( _ادع_ الى _سبيل_ ربك بالحكمة )",
+      "unitId": "",
+      "style": "irab"
     },
     {
       "id": "gr-p2-17",
       "part": "part2",
       "category": "أعرب ما تحته خط",
-      "text": "_لا تأكلْ_ الفاكهة قبل غسلها",
-      "unitId": "p2-u2"
+      "concept": "p2_irab_kana_allahu_aleeman",
+      "text": "_كان_ _الله_ عليماً حكيماً",
+      "unitId": "p2-u8",
+      "style": "irab"
     },
     {
       "id": "gr-p2-18",
       "part": "part2",
       "category": "أعرب ما تحته خط",
-      "text": "صار _العنبُ_ _زبيباً_",
-      "unitId": "p2-u8"
+      "concept": "p2_irab_inna_allaha_ghafurun",
+      "text": "_إنّ_ _اللهَ_ _غفورٌ_ رحيمٌ",
+      "unitId": "p2-u9",
+      "style": "irab"
     },
     {
       "id": "gr-p2-19",
       "part": "part2",
       "category": "أعرب ما تحته خط",
-      "text": "ان _البر_ _يرفع_ صاحبه",
-      "unitId": "p2-u9"
+      "concept": "p2_irab_almuallimoon_mahiroon",
+      "text": "_المعلمون_ _ماهرون_ في عملهم",
+      "unitId": "p2-u7",
+      "style": "irab"
     },
     {
       "id": "gr-p2-20",
       "part": "part2",
       "category": "أعرب ما تحته خط",
-      "text": "حارب _العراقيون_ _الارهاب_",
-      "unitId": "p2-u6"
+      "concept": "p2_irab_yaktubu_muhammad",
+      "text": "يكتبُ _محمدٌ_ _الدرسَ_",
+      "unitId": "p2-u5",
+      "style": "irab"
     },
     {
       "id": "gr-p2-21",
       "part": "part2",
       "category": "أعرب ما تحته خط",
-      "text": "قال تعالى ( _ولا_ _تنس_ نصيبك من الدنيا )",
-      "unitId": "p2-u2"
+      "concept": "p2_irab_la_tuhmil",
+      "text": "_لا_ _تهملْ_ واجبَكَ",
+      "unitId": "p2-u2",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p2-45",
+      "part": "part2",
+      "category": "أعرب ما تحته خط",
+      "concept": "p2_irab_uridu_an_ataallama",
+      "text": "أريدُ _أن_ _أتعلمَ_ السباحةَ",
+      "unitId": "p2-u1",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p2-46",
+      "part": "part2",
+      "category": "أعرب ما تحته خط",
+      "concept": "p2_irab_altullab_yaktuboon",
+      "text": "الطلابُ _يكتبونَ_ _الواجبَ_",
+      "unitId": "p2-u3",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p2-47",
+      "part": "part2",
+      "category": "أعرب ما تحته خط",
+      "concept": "p2_irab_hadara_akhuka",
+      "text": "حضرَ _أخوكَ_ الحفلَ",
+      "unitId": "p2-u5",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p2-66",
+      "part": "part2",
+      "category": "أعرب ما تحته خط",
+      "concept": "p2_irab_asbaha_jawwu",
+      "text": "_أصبحَ_ الجوُّ _معتدلاً_",
+      "unitId": "p2-u8",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p2-67",
+      "part": "part2",
+      "category": "أعرب ما تحته خط",
+      "concept": "p2_irab_laalla_nasra",
+      "text": "_لعلّ_ _النصرَ_ قريبٌ",
+      "unitId": "p2-u9",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p2-68",
+      "part": "part2",
+      "category": "أعرب ما تحته خط",
+      "concept": "p2_irab_ihfadh_lisanaka",
+      "text": "_احفظْ_ _لسانَكَ_ عن الأذى",
+      "unitId": "p2-u4",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p2-69",
+      "part": "part2",
+      "category": "أعرب ما تحته خط",
+      "concept": "p2_irab_karramat_mutafawwiqat",
+      "text": "كرّمتِ المدرسةُ _المتفوقاتِ_",
+      "unitId": "p2-u6",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p2-70",
+      "part": "part2",
+      "category": "أعرب ما تحته خط",
+      "concept": "p2_irab_liyaqul_khayran",
+      "text": "_ليقلْ_ المؤمنُ _خيراً_",
+      "unitId": "p2-u2",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p2-152",
+      "part": "part2",
+      "category": "أعرب ما تحته خط",
+      "concept": "p2_irab_lan_nardha",
+      "text": "_لن_ _نرضى_ بالظلمِ ابداً",
+      "unitId": "p2-u1",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p2-153",
+      "part": "part2",
+      "category": "أعرب ما تحته خط",
+      "concept": "p2_irab_la_tansaw_fadl",
+      "text": "_لا_ _تنسَوا_ فضلَ الوالدَينِ",
+      "unitId": "p2-u3",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p2-154",
+      "part": "part2",
+      "category": "أعرب ما تحته خط",
+      "concept": "p2_irab_shajara_fil_bustan",
+      "text": "_النخلةُ_ _باسقةٌ_ في البستانِ",
+      "unitId": "p2-u7",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p2-155",
+      "part": "part2",
+      "category": "أعرب ما تحته خط",
+      "concept": "p2_irab_bata_harisani",
+      "text": "_باتَ_ الحارسانِ _ساهرَينِ_",
+      "unitId": "p2-u8",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p2-156",
+      "part": "part2",
+      "category": "أعرب ما تحته خط",
+      "concept": "p2_irab_layta_shababa",
+      "text": "_ليتَ_ _السلامَ_ دائمٌ بين الشعوب",
+      "unitId": "p2-u9",
+      "style": "irab"
+    },
+    {
+      "id": "gr-p2-157",
+      "part": "part2",
+      "category": "أعرب ما تحته خط",
+      "concept": "p2_irab_raaytu_abaka",
+      "text": "_شاهدتُ_ _أباكَ_ في المكتبةِ",
+      "unitId": "p2-u6",
+      "style": "irab"
     },
     {
       "id": "gr-p2-22",
       "part": "part2",
-      "category": "أعرب ما تحته خط",
-      "text": "كان _الطالب_ _مجتهدا_",
-      "unitId": "p2-u8"
+      "category": "ما الفرق بين الجملتين",
+      "concept": "p2_diff_la_nahiya_vs_nafiya_1",
+      "text": "_لا تكذبْ_ في قولك     و     المؤمن _لا يكذبُ_ في قوله",
+      "unitId": "p2-u2",
+      "style": "difference"
     },
     {
       "id": "gr-p2-23",
       "part": "part2",
-      "category": "أعرب ما تحته خط",
-      "text": "_العدل_ _اساس_ الملك",
-      "unitId": "p2-u7"
+      "category": "ما الفرق بين الجملتين",
+      "concept": "p2_diff_lam_vs_lan",
+      "text": "_لم يذهبْ_ زيد     و     _لن يذهبَ_ زيد",
+      "unitId": "p2-u1",
+      "style": "difference"
     },
     {
       "id": "gr-p2-24",
       "part": "part2",
       "category": "ما الفرق بين الجملتين",
-      "text": "_لا يكذب_ المؤمن     و     _لا تكذب_ يا محمد",
-      "unitId": "p2-u2"
+      "concept": "p2_diff_kana_vs_inna_ilm",
+      "text": "_كان العلمُ_ نوراً     و     _إنّ العلمَ_ نورٌ",
+      "unitId": "p2-u9",
+      "style": "difference"
     },
     {
       "id": "gr-p2-25",
       "part": "part2",
       "category": "ما الفرق بين الجملتين",
-      "text": "_كان العلم_ نوراً     و     _ان العلم_ نورٌ",
-      "unitId": "p2-u8"
-    },
-    {
-      "id": "gr-p2-43",
-      "part": "part2",
-      "category": "ما الفرق بين الجملتين",
-      "text": "فازت _مدرسة_ في السباق     و     فازت _المدرسة_ في السباق"
-    },
-    {
-      "id": "gr-p2-44",
-      "part": "part2",
-      "category": "ما الفرق بين الجملتين",
-      "text": "حضر _من_ فاز بالسباق     و     اعجبني _ما_ اشتريته"
-    },
-    {
-      "id": "gr-p2-45",
-      "part": "part2",
-      "category": "ما الفرق بين الجملتين",
-      "text": "لن _يدعوَ_ المؤمن بشر     و     لن _يسعى_ الكريم في أذى",
-      "unitId": "p2-u1"
-    },
-    {
-      "id": "gr-p2-46",
-      "part": "part2",
-      "category": "ما الفرق بين الجملتين",
-      "text": "جاء الطالب _الذي_ يبر والديه     و     سلمت على _هذا_ الطالب"
+      "concept": "p2_diff_five_verbs_raf_vs_jazm",
+      "text": "الطلاب _يدرسون_     و     الطلاب _لم يدرسوا_",
+      "unitId": "p2-u3",
+      "style": "difference"
     },
     {
       "id": "gr-p2-26",
       "part": "part2",
-      "category": "استخرج الخبر ونوعه",
-      "text": "الكتاب في الحقيبة",
-      "unitId": "p2-u7"
+      "category": "ما الفرق بين الجملتين",
+      "concept": "p2_diff_amr_sahih_vs_muatal",
+      "text": "_اكتبْ_ الدرس     و     _اسعَ_ الى الخير",
+      "unitId": "p2-u4",
+      "style": "difference"
     },
     {
       "id": "gr-p2-27",
       "part": "part2",
-      "category": "استخرج الخبر ونوعه",
-      "text": "البطلان ماهران",
-      "unitId": "p2-u7"
+      "category": "ما الفرق بين الجملتين",
+      "concept": "p2_diff_khabar_mufrad_vs_filiya",
+      "text": "العلم _نورٌ_     و     العلم _ينيرُ_ العقول",
+      "unitId": "p2-u7",
+      "style": "difference"
     },
     {
       "id": "gr-p2-28",
       "part": "part2",
-      "category": "استخرج الخبر ونوعه",
-      "text": "الام ترعى أولادها",
-      "unitId": "p2-u7"
-    },
-    {
-      "id": "gr-p2-29",
-      "part": "part2",
-      "category": "استخرج الخبر ونوعه",
-      "text": "النخل في العراق كثير",
-      "unitId": "p2-u7"
-    },
-    {
-      "id": "gr-p2-30",
-      "part": "part2",
-      "category": "استخرج الخبر ونوعه",
-      "text": "الشجرتان مثمرتان",
-      "unitId": "p2-u7"
-    },
-    {
-      "id": "gr-p2-31",
-      "part": "part2",
-      "category": "استخرج الخبر ونوعه",
-      "text": "العراق ترفرف رايته في السماء",
-      "unitId": "p2-u7"
-    },
-    {
-      "id": "gr-p2-32",
-      "part": "part2",
-      "category": "اختيارات",
-      "text": "(لا) حرف نهي وجزم تدخل على الفعل المضارع وتكون جازمة وتفيد ( النفي – النهي – الأمر )",
-      "unitId": "p2-u2"
-    },
-    {
-      "id": "gr-p2-33",
-      "part": "part2",
-      "category": "اختيارات",
-      "text": "الفعل في قوله تعالى (والله يدعو الى دار السلام ) مرفوع بضمة ( مقدرة للثقل – مقدرة للتعذر – ظاهرة )"
-    },
-    {
-      "id": "gr-p2-34",
-      "part": "part2",
-      "category": "اختيارات",
-      "text": "الاسماء الموصولة جميعها مبنية عدا اللذان واللتان فهما ( معربان – مجروران – منصوبان )"
-    },
-    {
-      "id": "gr-p2-35",
-      "part": "part2",
-      "category": "اختيارات",
-      "text": "( بنى ) فعل ماض مبني على الفتح ( الظاهر – المقدر – السكون )"
-    },
-    {
-      "id": "gr-p2-47",
-      "part": "part2",
-      "category": "اختيارات",
-      "text": "اسم معرفة يقع في بداية الجملة الاسمية هو ( الخبر – الفاعل – المبتدأ )",
-      "unitId": "p2-u7"
+      "category": "ما الفرق بين الجملتين",
+      "concept": "p2_diff_mafool_dhahir_vs_dameer",
+      "text": "أكرمتُ _الضيفَ_     و     أكرمتُ_كَ_",
+      "unitId": "p2-u6",
+      "style": "difference"
     },
     {
       "id": "gr-p2-48",
       "part": "part2",
-      "category": "اختيارات",
-      "text": "علامة بناء فعل الامر ( ارمِ ) هي ( السكون – حذف حرف العلة – حذف النون )",
-      "unitId": "p2-u4"
+      "category": "ما الفرق بين الجملتين",
+      "concept": "p2_diff_lam_taleel_vs_lam_amr",
+      "text": "ندرسُ _لننجحَ_     و     _لندرسْ_ بجد",
+      "unitId": "p2-u2",
+      "style": "difference"
     },
     {
       "id": "gr-p2-49",
       "part": "part2",
-      "category": "اختيارات",
-      "text": "( اذهبا الى فرعون انه طغى ) علامة بناء الفعل ( اذهبا ) هي ( السكون – حذف حرف العلة – حذف النون )",
-      "unitId": "p2-u4"
+      "category": "ما الفرق بين الجملتين",
+      "concept": "p2_diff_la_nahiya_vs_nafiya_plural",
+      "text": "_لا تقصروا_ في الواجب     و     المجدون _لا يقصرون_ في الواجب",
+      "unitId": "p2-u3",
+      "style": "difference"
     },
     {
-      "id": "gr-p2-50",
+      "id": "gr-p2-71",
       "part": "part2",
-      "category": "اختيارات",
-      "text": "الفعل الماضي الناقص الذي يفيد التحويل من اخوات كان هو ( أمسى – صار – ليس )",
-      "unitId": "p2-u8"
+      "category": "ما الفرق بين الجملتين",
+      "concept": "p2_diff_lam_jar_vs_lam_taleel",
+      "text": "ذهبتُ _للمكتبةِ_ صباحاً     و     ذهبتُ _لأقرأَ_ كتاباً",
+      "unitId": "p2-u1",
+      "style": "difference"
     },
     {
-      "id": "gr-p2-51",
+      "id": "gr-p2-72",
       "part": "part2",
-      "category": "اختيارات",
-      "text": "الحرف المشبه بالفعل الذي يفيد الاستدراك هو ( كأنّ – لكنّ – لعلّ )",
-      "unitId": "p2-u9"
+      "category": "ما الفرق بين الجملتين",
+      "concept": "p2_diff_asma_khamsa_raf_vs_nasb",
+      "text": "جاء _أبوكَ_ من السفر     و     احترمتُ _أباكَ_",
+      "unitId": "p2-u6",
+      "style": "difference"
     },
     {
-      "id": "gr-p2-52",
+      "id": "gr-p2-73",
       "part": "part2",
-      "category": "اختيارات",
-      "text": "علامة نصب المفعول به في جمع المؤنث السالم هي ( الفتحة – الياء – الكسرة بدل الفتحة )",
-      "unitId": "p2-u6"
+      "category": "ما الفرق بين الجملتين",
+      "concept": "p2_diff_khabar_ismiya_vs_jar",
+      "text": "الحديقةُ _أزهارُها متفتحةٌ_     و     الحديقةُ _في المدرسةِ_",
+      "unitId": "p2-u7",
+      "style": "difference"
+    },
+    {
+      "id": "gr-p2-74",
+      "part": "part2",
+      "category": "ما الفرق بين الجملتين",
+      "concept": "p2_diff_amr_niswa_vs_waw",
+      "text": "_اكتبْنَ_ الواجبَ يا طالبات     و     _اكتبوا_ الواجبَ يا طلاب",
+      "unitId": "p2-u4",
+      "style": "difference"
+    },
+    {
+      "id": "gr-p2-158",
+      "part": "part2",
+      "category": "ما الفرق بين الجملتين",
+      "concept": "p2_diff_lam_vs_lamma",
+      "text": "_لم يحضرْ_ الضيفُ امسِ     و     _لمّا يقطفْ_ الفلاحُ الثمرَ",
+      "unitId": "p2-u2",
+      "style": "difference"
+    },
+    {
+      "id": "gr-p2-159",
+      "part": "part2",
+      "category": "ما الفرق بين الجملتين",
+      "concept": "p2_diff_nasb_ya_vs_alif",
+      "text": "_لن يقضيَ_ القاضي بغير الحق     و     _لن يخشى_ المؤمنُ الا الله",
+      "unitId": "p2-u1",
+      "style": "difference"
+    },
+    {
+      "id": "gr-p2-160",
+      "part": "part2",
+      "category": "ما الفرق بين الجملتين",
+      "concept": "p2_diff_jam_muannath_raf_vs_nasb",
+      "text": "تفوقتِ _المتسابقاتُ_ في المهرجان     و     شجعتُ _المتسابقاتِ_ في المهرجان",
+      "unitId": "p2-u6",
+      "style": "difference"
+    },
+    {
+      "id": "gr-p2-161",
+      "part": "part2",
+      "category": "ما الفرق بين الجملتين",
+      "concept": "p2_diff_madi_tam_vs_naqis",
+      "text": "سهرنا حتى _اصبحَ_ الصباحُ     و     _اصبحَ_ النسيمُ عليلاً",
+      "unitId": "p2-u8",
+      "style": "difference"
     }
   ],
   "orthographyItems": [
@@ -793,200 +3413,979 @@
       "id": "or-p1-1",
       "part": "part1",
       "style": "ortho_rule",
-      "title": "تعريف التنوين وصوره",
-      "prompt": "ما التنوين ؟ وما صوره ؟ اذكرها مع الامثلة .",
+      "concept": "or_p1_tanween_def_pictures",
+      "title": "تعريف التنوين وصوره الثلاث",
+      "prompt": "عرف التنوين ، واذكر صوره الثلاث مع التمثيل لكل صورة في جملة مفيدة .",
       "items": [],
+      "unitId": "orthography-expression",
       "itemLayout": "prose",
-      "defaultDegree": 5,
-      "unitId": "orthography-expression"
+      "defaultDegree": 5
     },
     {
       "id": "or-p1-2",
       "part": "part1",
-      "style": "tanween_reason",
-      "title": "أسباب عدم دخول التنوين",
-      "prompt": "لماذا لا يدخل التنوين على الكلمات التالية لاثنين فقط",
-      "items": [
-        "( 1 – عن    2- المطار   3- يعملون  )"
-      ],
+      "style": "ortho_rule",
+      "concept": "or_p1_tanween_forbidden_three",
+      "title": "موانع دخول التنوين",
+      "prompt": "متى يمتنع دخول التنوين على الكلمة في العربية ؟ اذكر ثلاث حالات مع التمثيل .",
+      "items": [],
+      "unitId": "orthography-expression",
       "itemLayout": "prose",
-      "defaultDegree": 4,
-      "unitId": "orthography-expression"
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p1-7",
+      "part": "part1",
+      "style": "ortho_rule",
+      "concept": "or_p1_alif_tanween_fath_exceptions",
+      "title": "مواضع عدم زيادة ألف تنوين الفتح",
+      "prompt": "متى يكتب تنوين الفتح على الحرف الاخير مباشرة من دون زيادة الف في اخر الاسم ؟ مثل لموضعين .",
+      "items": [],
+      "unitId": "orthography-expression",
+      "itemLayout": "prose",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p1-8",
+      "part": "part1",
+      "style": "ortho_rule",
+      "concept": "or_p1_sun_moon_compare_pronunciation",
+      "title": "الموازنة بين اللام الشمسية واللام القمرية",
+      "prompt": "قارن بين الحروف الشمسية والحروف القمرية من حيث نطق لام ( ال ) وعدد حروف كل منهما مع التمثيل .",
+      "items": [],
+      "unitId": "orthography-expression",
+      "itemLayout": "prose",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p1-9",
+      "part": "part1",
+      "style": "ortho_rule",
+      "concept": "or_p1_abgh_hajjak_formula",
+      "title": "عبارة الحروف القمرية وتطبيقها",
+      "prompt": "ما العبارة التي جمع فيها العلماء الحروف القمرية ؟ هات اربع كلمات مبدوءة بحروف منها بعد ادخال ( ال ) .",
+      "items": [],
+      "unitId": "orthography-expression",
+      "itemLayout": "prose",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p1-13",
+      "part": "part1",
+      "style": "ortho_rule",
+      "concept": "or_p1_lam_asl_entered_al",
+      "title": "دخول (ال) على الأسماء المبدوءة باللام",
+      "prompt": "كيف تكتب الكلمات المبدوءة بحرف اللام مثل ( ليل ، لغة ، ليمون ) عند دخول ( ال ) عليها ؟ وما نوع اللام فيها ؟",
+      "items": [],
+      "unitId": "orthography-expression",
+      "itemLayout": "prose",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p1-14",
+      "part": "part1",
+      "style": "ortho_rule",
+      "concept": "or_p1_tanween_mansub_rewrite",
+      "title": "تنوين الأسماء المنصوبة المتنوعة",
+      "prompt": "أعد كتابة الأسماء التي بين القوسين منونة بتنوين الفتح كتابة صحيحة : 1- تنشقتُ (هواء) نقياً   2- قطفتُ (وردة) جميلةً   3- قرأتُ (نبأ) ساراً .",
+      "items": [],
+      "unitId": "orthography-expression",
+      "itemLayout": "prose",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p1-15",
+      "part": "part1",
+      "style": "ortho_rule",
+      "concept": "or_p1_tanween_pause_rule",
+      "title": "حكم التنوين عند الوقف والوصل",
+      "prompt": "ماذا يحدث للتنوين عند الوقف على الكلمة المنونة في القراءة ؟ وضح ذلك بالمثال في حالتي الرفع والنصب .",
+      "items": [],
+      "unitId": "orthography-expression",
+      "itemLayout": "prose",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p1-21",
+      "part": "part1",
+      "style": "ortho_rule",
+      "concept": "or_p1_maqsur_tanween_rule",
+      "title": "تنوين الاسم المقصور (هدى وفتى)",
+      "prompt": "بين كيفية كتابة التنوين على الاسم المنتهي بالالف المقصورة مثل ( هدى ، فتى ، مستشفى ) ووظف اثنين منها في جملتين .",
+      "items": [],
+      "unitId": "orthography-expression",
+      "itemLayout": "prose",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p1-22",
+      "part": "part1",
+      "style": "ortho_rule",
+      "concept": "or_p1_shadda_with_sun_letters",
+      "title": "سبب وضع الشدة بعد اللام الشمسية",
+      "prompt": "علل وضع علامة الشدة على الحرف الواقع بعد ( ال ) في الكلمات ( الصباح ، النور ، التسامح ) وعدم وضعها في ( القمر ، العلم ) .",
+      "items": [],
+      "unitId": "orthography-expression",
+      "itemLayout": "prose",
+      "defaultDegree": 5
     },
     {
       "id": "or-p1-3",
       "part": "part1",
       "style": "sun_moon",
-      "title": "تمييز اللام الشمسية والقمرية",
-      "prompt": "ميز بين اللام الشمسية واللام القمرية لثلاث فقط",
+      "concept": "or_p1_sm_set_1",
+      "title": "تمييز الكلمات الشمسية والقمرية (١)",
+      "prompt": "ميز الكلمات المبدوءة بحرف شمسي من المبدوءة بحرف قمري لثلاث فقط :",
       "items": [
         "الصديق",
         "الكتاب",
-        "الثور",
-        "العظيم"
+        "الشمس",
+        "القمر"
       ],
+      "unitId": "orthography-expression",
       "itemLayout": "inline",
-      "defaultDegree": 6,
-      "unitId": "orthography-expression"
+      "defaultDegree": 6
     },
     {
       "id": "or-p1-4",
       "part": "part1",
-      "style": "ortho_rule",
-      "title": "نوع التنوين في الآية",
-      "prompt": "عين التنوين وبين نوعه في النص الشريف قال تعالى ( تلك أمة قد خلت لها ما كسبت ولكم ما كسبتم ولا تسألون عما كانوا يعملون )",
-      "items": [],
-      "itemLayout": "prose",
-      "defaultDegree": 5,
-      "unitId": "orthography-expression"
+      "style": "sun_moon",
+      "concept": "or_p1_sm_set_2",
+      "title": "نوع اللام في الكلمات المعرفة (٢)",
+      "prompt": "بين نوع اللام (شمسية ام قمرية) في ثلاث من الكلمات الاتية مع ذكر السبب :",
+      "items": [
+        "التسامح",
+        "العراق",
+        "النهر",
+        "المدرسة"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "inline",
+      "defaultDegree": 6
+    },
+    {
+      "id": "or-p1-10",
+      "part": "part1",
+      "style": "sun_moon",
+      "concept": "or_p1_sm_set_3",
+      "title": "إدخال (ال) وبيان نوع اللام (٣)",
+      "prompt": "ادخل ( ال ) على ثلاث من الكلمات الاتية ثم بين هل لامها شمسية ام قمرية :",
+      "items": [
+        "سفينة",
+        "حكمة",
+        "طائر",
+        "فانوس"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "inline",
+      "defaultDegree": 6
+    },
+    {
+      "id": "or-p1-16",
+      "part": "part1",
+      "style": "sun_moon",
+      "concept": "or_p1_sm_set_4",
+      "title": "تصنيف اللام من حيث اللفظ والإدغام (٤)",
+      "prompt": "صنف ثلاثاً من الكلمات الاتية الى ما تلفظ لامه وما تدغم لامه :",
+      "items": [
+        "الربيع",
+        "البستان",
+        "الذهب",
+        "الورود"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "inline",
+      "defaultDegree": 6
+    },
+    {
+      "id": "or-p1-17",
+      "part": "part1",
+      "style": "sun_moon",
+      "concept": "or_p1_sm_set_5",
+      "title": "استخراج الحرف الشمسي والقمري (٥)",
+      "prompt": "عين الحرف الواقع بعد ( ال ) وبين انوعه شمسي ام قمري لثلاث فقط :",
+      "items": [
+        "الشتاء",
+        "الغمام",
+        "الضياء",
+        "الهواء"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "inline",
+      "defaultDegree": 6
+    },
+    {
+      "id": "or-p1-23",
+      "part": "part1",
+      "style": "sun_moon",
+      "concept": "or_p1_sm_set_6",
+      "title": "ضبط اللام والحرف التالي لها (٦)",
+      "prompt": "اضبط بالشكل حرف اللام والحرف الذي يليه في ثلاث من الكلمات الاتية مبيناً نوع اللام :",
+      "items": [
+        "الثريا",
+        "الجبل",
+        "الزيتون",
+        "الكرم"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "inline",
+      "defaultDegree": 6
+    },
+    {
+      "id": "or-p1-24",
+      "part": "part1",
+      "style": "sun_moon",
+      "concept": "or_p1_sm_set_7",
+      "title": "تمييز الإظهار والإدغام في (ال) (٧)",
+      "prompt": "اي الكلمات الاتية تظهر فيها لام ( ال ) نطقاً وايها تدغم ؟ اجب عن ثلاث :",
+      "items": [
+        "الدستور",
+        "المتحف",
+        "الصوم",
+        "اليقين"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "inline",
+      "defaultDegree": 6
+    },
+    {
+      "id": "or-p1-25",
+      "part": "part1",
+      "style": "sun_moon",
+      "concept": "or_p1_sm_set_8",
+      "title": "تحليل نوع اللام في مفردات الطبيعة (٨)",
+      "prompt": "اذكر حكم لام ( ال ) في ثلاث من الكلمات الاتية مع بيان الحرف الذي تلاها :",
+      "items": [
+        "الظلال",
+        "الخريف",
+        "اللبن",
+        "العندليب"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "inline",
+      "defaultDegree": 6
     },
     {
       "id": "or-p1-5",
       "part": "part1",
-      "style": "ortho_rule",
-      "title": "جمع الحروف القمرية وأمثلتها",
-      "prompt": "ما العبارة التي جمعت الحروف القمرية ؟ هات ثلاث كلمات فيها لام قمرية وثلاث كلمات فيها لام شمسية .",
-      "items": [],
-      "itemLayout": "prose",
-      "defaultDegree": 5,
-      "unitId": "orthography-expression"
+      "style": "tanween_reason",
+      "concept": "or_p1_tr_set_1",
+      "title": "تعليل امتناع التنوين (١)",
+      "prompt": "بين سبب عدم دخول التنوين على ثلاث من الكلمات التي تحتها خط :",
+      "items": [
+        "_الطالب_ مجتهد",
+        "حضرَ الطالبُ _إلى_ الصف",
+        "_يدرسُ_ زيد بجد",
+        "قرأت _كتابَ_ القواعد"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "vertical",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p1-11",
+      "part": "part1",
+      "style": "tanween_reason",
+      "concept": "or_p1_tr_set_2",
+      "title": "تعليل رسم التنوين أو منعه (٢)",
+      "prompt": "علل كتابة التنوين او امتناعه في ثلاث من الكلمات الاتية :",
+      "items": [
+        "_الوطن_",
+        "_مساءً_",
+        "_يكتبُ_",
+        "_مكتبةً_"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "inline",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p1-18",
+      "part": "part1",
+      "style": "tanween_reason",
+      "concept": "or_p1_tr_set_3",
+      "title": "بيان حكم التنوين والسبب (٣)",
+      "prompt": "لماذا نونت بعض الكلمات الاتية وامتنع تنوين بعضها الاخر ؟ اجب عن ثلاث :",
+      "items": [
+        "_هدىً_",
+        "_في_ المكتبة",
+        "_نورُ_ الشمس",
+        "_مدرسةٌ_"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "inline",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p1-19",
+      "part": "part1",
+      "style": "tanween_reason",
+      "concept": "or_p1_tr_set_4",
+      "title": "تعليل صورة تنوين النصب (٤)",
+      "prompt": "بين سبب رسم تنوين الفتح بهذه الصورة في ثلاث من الكلمات الاتية :",
+      "items": [
+        "_جبلًا_",
+        "_حديقةً_",
+        "_سماءً_",
+        "_ملجأً_"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "inline",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p1-26",
+      "part": "part1",
+      "style": "tanween_reason",
+      "concept": "or_p1_tr_set_5",
+      "title": "موانع التنوين في الجمل (٥)",
+      "prompt": "اذكر المانع الصرفي او النحوي من دخول التنوين على ثلاث مما تحته خط :",
+      "items": [
+        "_احفظْ_ لسانك",
+        "سرتُ _على_ الرصيف",
+        "ازدهرت _بغدادُ_ بالعلوم",
+        "_بابُ_ القاعة مفتوح"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "vertical",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p1-27",
+      "part": "part1",
+      "style": "tanween_reason",
+      "concept": "or_p1_tr_set_6",
+      "title": "تمييز الكلمات القابلة للتنوين (٦)",
+      "prompt": "اي الكلمات الاتية تقبل التنوين وايها لا تقبله مع بيان السبب لثلاث فقط :",
+      "items": [
+        "_شجرة_",
+        "_سوف_",
+        "_العلماء_",
+        "_ينطلق_"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "inline",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p1-28",
+      "part": "part1",
+      "style": "tanween_reason",
+      "concept": "or_p1_tr_set_7",
+      "title": "تعليل رسم التنوين على الأواخر (٧)",
+      "prompt": "وضح علة رسم التنوين من دون الف زائدة في ثلاث من الكلمات الاتية :",
+      "items": [
+        "_قصةً_",
+        "_فتىً_",
+        "_ماءً_",
+        "_مبتدأً_"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "inline",
+      "defaultDegree": 5
     },
     {
       "id": "or-p1-6",
       "part": "part1",
-      "style": "sun_moon",
-      "title": "اللام الشمسية والقمرية (أربعة أمثلة)",
-      "prompt": "ميز بين اللام الشمسية واللام القمرية لثلاث فقط",
+      "style": "ortho_correct",
+      "concept": "or_p1_cor_set_1",
+      "title": "تصويب أخطاء التنوين (١)",
+      "prompt": "صحح الخطأ الاملائي في ثلاث من الكلمات الاتية مع بيان السبب :",
       "items": [
-        "الكتاب",
-        "السائر",
-        "الطائرة",
-        "الجليس"
+        "شكراً -> شكراَ / شكرن",
+        "مدرسةً -> مدرستان",
+        "ماءً -> ماءاً",
+        "قلمٌ -> قلمن"
       ],
-      "itemLayout": "inline",
-      "defaultDegree": 6,
-      "unitId": "orthography-expression"
+      "unitId": "orthography-expression",
+      "itemLayout": "vertical",
+      "defaultDegree": 5
     },
     {
-      "id": "or-p1-7",
+      "id": "or-p1-12",
       "part": "part1",
-      "style": "tanween_reason",
-      "title": "امتناع التنوين (على، الطالب، يذهب)",
-      "prompt": "لماذا لا يدخل التنوين على الكلمات التالية لاثنين فقط",
+      "style": "ortho_correct",
+      "concept": "or_p1_cor_set_2",
+      "title": "تصحيح النون الكاذبة وألف التنوين (٢)",
+      "prompt": "اكتب الصورة الاملائية الصحيحة لثلاث من العبارات الاتية :",
       "items": [
-        "( 1 – على    2- الطالب    3- يذهب  )"
+        "اشتريت كتابن جديدن",
+        "شاهدت سماءاً صافية",
+        "دخلت الى المدرسةٍ",
+        "قرأت قصتاً مفيدة"
       ],
-      "itemLayout": "prose",
-      "defaultDegree": 4,
-      "unitId": "orthography-expression"
+      "unitId": "orthography-expression",
+      "itemLayout": "inline",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p1-20",
+      "part": "part1",
+      "style": "ortho_correct",
+      "concept": "or_p1_cor_set_3",
+      "title": "تصحيح دخول (ال) والتنوين معاً (٣)",
+      "prompt": "عين الخطأ الاملائي وصححه في ثلاث من الجمل الاتية :",
+      "items": [
+        "حفظت قصيدتن رائعة",
+        "المؤمن يرجو جزاءاً حسناً",
+        "الكتابٌ خير جليس",
+        "سلمت على صديقن مخلص"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "vertical",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p1-29",
+      "part": "part1",
+      "style": "ortho_correct",
+      "concept": "or_p1_cor_set_4",
+      "title": "تصويب رسم الكلمات المبدوءة باللام (٤)",
+      "prompt": "صحح رسم الكلمات التي تحتها خط في ثلاث من الجمل الاتية :",
+      "items": [
+        "_اليل_ هادئ في القرية",
+        "قرأت _نبأاً_ مفرحاً",
+        "تذوقت _العسلن_ الطبيعي",
+        "نعتز _بالغة_ العربية"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "vertical",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p1-30",
+      "part": "part1",
+      "style": "ortho_correct",
+      "concept": "or_p1_cor_set_5",
+      "title": "تصحيح أخطاء التنوين على التاء والهمزة (٥)",
+      "prompt": "أعد كتابة ثلاث من الجمل الاتية بعد تصحيح ما فيها من خطأ املائي :",
+      "items": [
+        "تنسمنا هواءاً عليلاً",
+        "غرسنا شجرتاً مثمرة",
+        "التقيت بفتن مهذب",
+        "الصدقٌ فضيلة كبرى"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "vertical",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p1-31",
+      "part": "part1",
+      "style": "ortho_correct",
+      "concept": "or_p1_cor_set_6",
+      "title": "معالجة إبدال التنوين نوناً ساكنة (٦)",
+      "prompt": "صوب الخطأ الكتابي في ثلاث من المفردات الواردة في التراكيب الاتية :",
+      "items": [
+        "سمعت خبرن ساراً",
+        "استظل المسافر بفيءٍ وارفن",
+        "حمل الفائز لواءاً خفاقاً",
+        "في الحديقة وردتن عطرة"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "vertical",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p1-32",
+      "part": "part1",
+      "style": "ortho_correct",
+      "concept": "or_p1_cor_set_7",
+      "title": "تصويب أخطاء إملائية في التنوين واللام (٧)",
+      "prompt": "استخرج الكلمة المكتوبة خطأً واكتب صوابها في ثلاث من الجمل الاتية :",
+      "items": [
+        "شرب الضيف ماءاً زلالاً",
+        "يحب الناس التاجر الأمينن",
+        "أضاء المصباح الغرفتا",
+        "اتبع السالك هدن واضحاً"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "vertical",
+      "defaultDegree": 5
     },
     {
       "id": "or-p2-1",
       "part": "part2",
       "style": "ortho_rule",
-      "title": "التاء المبسوطة والتاء المربوطة",
-      "prompt": "كيف تميز بين التاء المبسوطة والتاء المربوطة مع الامثلة ؟",
+      "concept": "or_p2_ta_marbuta_vs_mabsuta",
+      "title": "التمييز بين التاء المربوطة والتاء المبسوطة",
+      "prompt": "كيف نميز بين التاء المربوطة والتاء المبسوطة في اواخر الكلمات عند النطق وعند الوصل ؟ مثل لكل منهما .",
       "items": [],
+      "unitId": "orthography-expression",
       "itemLayout": "prose",
-      "defaultDegree": 5,
-      "unitId": "orthography-expression"
+      "defaultDegree": 5
     },
     {
       "id": "or-p2-2",
       "part": "part2",
-      "style": "ortho_correct",
-      "title": "تصحيح الخطأ الإملائي (القراءة الحرة)",
-      "prompt": "صحح الاخطاء الاملائية بكتابة رسم التاء في العبارة التالية :",
-      "items": [
-        "( فالقراءات الحرت نافذت يتزود من خلالها القارئ بالمعلوماة المختلفت )"
-      ],
+      "style": "ortho_rule",
+      "concept": "or_p2_alif_tafreeq_purpose",
+      "title": "تعريف ألف التفريق ومواضع زيادتها",
+      "prompt": "ما المقصود بـ ( الف التفريق ) ؟ وما الافعال الثلاثة التي تلحقها بعد واو الجماعة مع التمثيل ؟",
+      "items": [],
+      "unitId": "orthography-expression",
       "itemLayout": "prose",
-      "defaultDegree": 5,
-      "unitId": "orthography-expression"
+      "defaultDegree": 5
     },
     {
       "id": "or-p2-3",
       "part": "part2",
-      "style": "ortho_correct",
-      "title": "تصحيح الخطأ الإملائي (المكتبة المنزلية)",
-      "prompt": "صحح الاخطاء الاملائية بكتابة رسم التاء في العبارة التالية :",
-      "items": [
-        "( المكتبة المنزليت صارة من ضرورياة الحيات في البية )"
-      ],
+      "style": "ortho_rule",
+      "concept": "or_p2_zaa_vs_dhad_distinction",
+      "title": "التفريق بين حرفي الضاد والظاء",
+      "prompt": "وضح الفرق المخرجي بين حرفي ( الضاد ) و ( الظاء ) ، وهات كلمتين بحرف الضاد وكلمتين بحرف الظاء في جمل مفيدة .",
+      "items": [],
+      "unitId": "orthography-expression",
       "itemLayout": "prose",
-      "defaultDegree": 5,
-      "unitId": "orthography-expression"
+      "defaultDegree": 5
     },
     {
       "id": "or-p2-4",
       "part": "part2",
       "style": "ortho_rule",
-      "title": "ألف التفريق ومواضعها",
-      "prompt": "ما ألف التفريق ؟ ولماذا حذفت من الكلمتين ( يدعو ، مهندسو المشروع ) وكتبت في ( كتبوا ، اكتبوا ) ؟",
+      "concept": "or_p2_ta_mabsuta_verbs_nouns",
+      "title": "مواضع التاء المبسوطة في الأفعال والأسماء",
+      "prompt": "اذكر ثلاثة مواضع تكتب فيها التاء مبسوطة ( طويلة ) في الاسماء والافعال مع التمثيل لكل موضع .",
       "items": [],
+      "unitId": "orthography-expression",
       "itemLayout": "prose",
-      "defaultDegree": 5,
-      "unitId": "orthography-expression"
+      "defaultDegree": 5
     },
     {
       "id": "or-p2-5",
       "part": "part2",
-      "style": "tanween_reason",
-      "title": "سبب عدم دخول التنوين (نهاية السنة)",
-      "prompt": "بين سبب عدم دخول التنوين في اخر الكلمات الاتية :",
-      "items": [
-        "( الطالب ، يصلي ، ارض الرافدين )"
-      ],
+      "style": "ortho_rule",
+      "concept": "or_p2_waw_without_alif_tafreeq",
+      "title": "الكلمات المختومة بالواو من دون ألف التفريق",
+      "prompt": "متى لا تزاد الف التفريق بعد الواو في اخر الكلمة ؟ وضح ذلك في الافعال المعتلة بالواو وجمع المذكر السالم المضاف .",
+      "items": [],
+      "unitId": "orthography-expression",
       "itemLayout": "prose",
-      "defaultDegree": 5,
-      "unitId": "orthography-expression"
+      "defaultDegree": 5
     },
     {
       "id": "or-p2-6",
       "part": "part2",
       "style": "ortho_rule",
-      "title": "تعداد صور التنوين",
-      "prompt": "عرف التنوين واذكر انواعه مع الامثلة .",
+      "concept": "or_p2_ta_marbuta_places",
+      "title": "مواضع كتابة التاء المربوطة",
+      "prompt": "عدد المواضع القياسية التي تكتب فيها التاء مربوطة ( ة ) في اواخر الاسماء مع التمثيل لكل موضع .",
       "items": [],
+      "unitId": "orthography-expression",
       "itemLayout": "prose",
-      "defaultDegree": 5,
-      "unitId": "orthography-expression"
+      "defaultDegree": 5
     },
     {
       "id": "or-p2-7",
       "part": "part2",
-      "style": "sun_moon",
-      "title": "تمييز اللام الشمسية والقمرية (نهاية السنة)",
-      "prompt": "ميز بين اللام الشمسية واللام القمرية لخمس فقط",
-      "items": [
-        "الشمس",
-        "الضوء",
-        "المدرسة",
-        "الكتاب",
-        "الرجل",
-        "الجمال"
-      ],
-      "itemLayout": "inline",
-      "defaultDegree": 5,
-      "unitId": "orthography-expression"
+      "style": "ortho_rule",
+      "concept": "or_p2_laam_huruf_jar_entering_al",
+      "title": "دخول حروف الجر واللام على المعرف بـ(ال)",
+      "prompt": "ما التغيير الاملائي الذي يطرأ على همزة ( ال ) عند دخول لام الجر عليها مقارنة بدخول الباء والكاف ؟ مثل لذلك .",
+      "items": [],
+      "unitId": "orthography-expression",
+      "itemLayout": "prose",
+      "defaultDegree": 5
     },
     {
       "id": "or-p2-8",
       "part": "part2",
-      "style": "sun_moon",
-      "title": "اللام الشمسية والقمرية (ست كلمات)",
-      "prompt": "ميز بين اللام الشمسية واللام القمرية لخمس فقط",
+      "style": "ortho_rule",
+      "concept": "or_p2_alif_layyina_tri_verbs",
+      "title": "الألف الممدودة والمقصورة في الأفعال الثلاثية",
+      "prompt": "متى تكتب الالف المتطرفة في الفعل الماضي الثلاثي طويلة ( ا ) ومتى تكتب مقصورة ( ى ) ؟ وكيف نعرف اصلها ؟",
+      "items": [],
+      "unitId": "orthography-expression",
+      "itemLayout": "prose",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-9",
+      "part": "part2",
+      "style": "ortho_rule",
+      "concept": "or_p2_ta_marbuta_vs_ha_pronoun",
+      "title": "التفريق بين التاء المربوطة وهاء الضمير",
+      "prompt": "كيف تفرق املائياً ونطقاً بين التاء المربوطة في مثل ( مكتبة ) وهاء الغيبة في مثل ( كتابه ) ؟ وضح بالمثال .",
+      "items": [],
+      "unitId": "orthography-expression",
+      "itemLayout": "prose",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-10",
+      "part": "part2",
+      "style": "ortho_rule",
+      "concept": "or_p2_alif_above_three_preceded_ya",
+      "title": "الألف المتطرفة في الكلمات فوق الثلاثية",
+      "prompt": "كيف ترسم الالف اللينة في اخر الاسماء والافعال الزائدة على ثلاثة احرف مثل ( مستشفى ، اهتدى ، دنيا ، استحيا ) ؟ ولماذا ؟",
+      "items": [],
+      "unitId": "orthography-expression",
+      "itemLayout": "prose",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-11",
+      "part": "part2",
+      "style": "ortho_rule",
+      "concept": "or_p2_zaa_dhad_minimal_pairs",
+      "title": "أثر الضاد والظاء في تغير المعنى",
+      "prompt": "بين الفرق في المعنى بين كل كلمتين متقابلتين مما يأتي ثم ضع احداهما في جملة : ( حضر / حظر ) ، ( ضلّ / ظلّ ) .",
+      "items": [],
+      "unitId": "orthography-expression",
+      "itemLayout": "prose",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-12",
+      "part": "part2",
+      "style": "ortho_rule",
+      "concept": "or_p2_lam_entering_lam_noun",
+      "title": "دخول لام الجر على المحلى بـ(ال) المبدوء بلام",
+      "prompt": "كيف تكتب الكلمات المبدوءة باللام المحلاة بـ ( ال ) مثل ( اللغة ، الليل ، اللبن ) عند دخول لام الجر عليها ؟ ولماذا حذفت اللام ؟",
+      "items": [],
+      "unitId": "orthography-expression",
+      "itemLayout": "prose",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-13",
+      "part": "part2",
+      "style": "ortho_rule",
+      "concept": "or_p2_reason_ta_shapes_list",
+      "title": "تعليل رسم التاء المبسوطة والمربوطة",
+      "prompt": "بين سبب كتابة التاء مبسوطة او مربوطة في ثلاث من الكلمات الاتية :",
       "items": [
-        "الضابط",
-        "الدرس",
-        "العلم",
-        "الحديد",
-        "الصديق",
-        "البستان"
+        "معلمات",
+        "قضاة",
+        "بيت",
+        "فاطمة"
       ],
+      "unitId": "orthography-expression",
       "itemLayout": "inline",
-      "defaultDegree": 5,
-      "unitId": "orthography-expression"
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-14",
+      "part": "part2",
+      "style": "ortho_rule",
+      "concept": "or_p2_reason_waw_endings_list",
+      "title": "تعليل زيادة ألف التفريق أو تركها",
+      "prompt": "علل زيادة الف التفريق او عدم زيادتها في ثلاث من الكلمات الاتية :",
+      "items": [
+        "احفظوا",
+        "يدعو",
+        "مهندسو المشروع",
+        "لم يقصروا"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "inline",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-15",
+      "part": "part2",
+      "style": "ortho_rule",
+      "concept": "or_p2_reason_alif_endings_list",
+      "title": "تعليل رسم الألف الطويلة والمقصورة",
+      "prompt": "علل رسم الالف المتطرفة ممدودة او مقصورة في ثلاث من الكلمات الاتية :",
+      "items": [
+        "دعا",
+        "رمى",
+        "هدايا",
+        "مرتضى"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "inline",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-16",
+      "part": "part2",
+      "style": "ortho_rule",
+      "concept": "or_p2_connect_prepositions_list",
+      "title": "وصل حروف الجر بـ(ال) التعريف",
+      "prompt": "ادخل حرف الجر المذكور على ثلاث من الكلمات الاتية واكتبها مضبوطة في جملة مفيدة :",
+      "items": [
+        "اللام + العلم",
+        "الباء + القلم",
+        "اللام + اللسان",
+        "الكاف + البدر"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "inline",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-17",
+      "part": "part2",
+      "style": "ortho_rule",
+      "concept": "or_p2_choose_zaa_or_dhad_list",
+      "title": "اختيار الضاد أو الظاء في السياق",
+      "prompt": "اختر الكلمة الصحيحة املائياً مما بين القوسين في ثلاث من الجمل الاتية :",
+      "items": [
+        "حافظ الطالب على ( نضافة / نظافة ) صفه",
+        "نقف احتراماً لـ ( عضماء / عظماء ) تاريخنا",
+        "( نهض / نهظ ) الشباب لبناء الوطن",
+        "الكتاب خير ( جليسٍ وواعظ / جليسٍ وواعض )"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "vertical",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-18",
+      "part": "part2",
+      "style": "ortho_rule",
+      "concept": "or_p2_plural_broken_ta_marbuta",
+      "title": "جمع التكسير المنتهي بتاء مربوطة أو مبسوطة",
+      "prompt": "هات جمع التكسير لثلاث من المفردات الاتية وبين نوع التاء في اخر الجمع مع ذكر السبب :",
+      "items": [
+        "داعٍ",
+        "صوت",
+        "راعٍ",
+        "وقت"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "inline",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-19",
+      "part": "part2",
+      "style": "ortho_correct",
+      "concept": "or_p2_cor_alif_tafreeq_1",
+      "title": "تصويب أخطاء ألف التفريق (١)",
+      "prompt": "صحح الخطأ الاملائي في ثلاث من الجمل الاتية مع بيان السبب :",
+      "items": [
+        "يدعوا المؤمن ربه باخلاص",
+        "معلموا المدرسة مخلصون في رسالتهم",
+        "الجنود دافعو عن الوطن ببسالة",
+        "نحن نسموا بأخلاقنا الكريمة"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "vertical",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-20",
+      "part": "part2",
+      "style": "ortho_correct",
+      "concept": "or_p2_cor_ta_shapes_2",
+      "title": "تصويب أخطاء التاء المربوطة والمبسوطة (٢)",
+      "prompt": "أعد كتابة ثلاث من الكلمات التي تحتها خط كتابة املائية صحيحة :",
+      "items": [
+        "شاركنا في _ندوت_ علمية نافعة",
+        "انجزت _المهندساة_ تصميم الجسر",
+        "ارتفع _صوة_ الحق في الميدان",
+        "_حفظة_ سعاد القصيدة كاملة"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "vertical",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-21",
+      "part": "part2",
+      "style": "ortho_correct",
+      "concept": "or_p2_cor_zaa_dhad_3",
+      "title": "تصويب أخطاء الضاد والظاء (٣)",
+      "prompt": "استخرج الكلمة الخاطئة املائياً وصححها في ثلاث من الجمل الاتية :",
+      "items": [
+        "استيقض الفلاح عند الفجر الباكر",
+        "تتميز بغداد بـ حظارتها العريقة",
+        "وضعت الكتاب في المحفضة الجلدية",
+        "يضهر الهلال في اول الشهر القمري"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "vertical",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-22",
+      "part": "part2",
+      "style": "ortho_correct",
+      "concept": "or_p2_cor_huruf_jar_al_4",
+      "title": "تصويب دخول اللام والباء على (ال) (٤)",
+      "prompt": "صحح رسم الجار والمجرور في ثلاث من العبارات الاتية :",
+      "items": [
+        "لالعلمِ مكانة رفيعة في المجتمع",
+        "يتحلى العراقي بلصبر والشجاعة",
+        "نسعى لللخير والاصلاح دائماً",
+        "الحكمة ضالة المؤمن كلنور الساطع"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "vertical",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-23",
+      "part": "part2",
+      "style": "ortho_correct",
+      "concept": "or_p2_cor_alif_layyina_5",
+      "title": "تصويب رسم الألف اللينة المتطرفة (٥)",
+      "prompt": "صوب رسم الالف المتطرفة في ثلاث من الجمل الاتية مع التعليل :",
+      "items": [
+        "دعى المؤمن ربه بقلب خاشع",
+        "مشا السائح في اروقة المتحف",
+        "بنينا مستشفاً حديثاً في المحافظة",
+        "تسمو النفوس بـ التقوا والعمل الصالح"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "vertical",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-24",
+      "part": "part2",
+      "style": "ortho_correct",
+      "concept": "or_p2_cor_mixed_u1_u3_6",
+      "title": "تصويب أخطاء التاء وألف التفريق (٦)",
+      "prompt": "عين الخطأ الاملائي واكتب الصواب لثلاث من الجمل الاتية :",
+      "items": [
+        "حافظو على نظافة مدينتكم",
+        "في المزرعة شجرات باسقاة",
+        "تقدم مهندسوا الكهرباء لانجاز المشروع",
+        "قرأ التلميذ قصه ممتعة"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "vertical",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-25",
+      "part": "part2",
+      "style": "ortho_correct",
+      "concept": "or_p2_cor_mixed_u5_u7_7",
+      "title": "تصويب الضاد والظاء وحروف الجر (٧)",
+      "prompt": "صحح ما تحته خط املائياً في ثلاث من الجمل الاتية :",
+      "items": [
+        "أوصى الحكيم ابنه _بلتواضع_ للناس",
+        "وقف الجندي _نضرة_ الواثق بالنصر",
+        "نعتز _بللغة_ العربية الفصيحة",
+        "أشرقت _أظواء_ المدينة ليلاً"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "vertical",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-26",
+      "part": "part2",
+      "style": "ortho_correct",
+      "concept": "or_p2_cor_mixed_u3_u9_8",
+      "title": "تصويب ألف التفريق والألف المقصورة (٨)",
+      "prompt": "صحح الكلمات الخاطئة املائياً في ثلاث من التراكيب الاتية :",
+      "items": [
+        "المسلم يرجوا رحمة الله تعالى",
+        "اهتدا المسافر بنجوم السماء",
+        "اصطف حارسوا المرمى في التدريب",
+        "على شأن المخلص باجتهاده ومثابرته"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "vertical",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-27",
+      "part": "part2",
+      "style": "ortho_correct",
+      "concept": "or_p2_cor_ha_vs_ta_9",
+      "title": "تصويب الخلط بين الهاء والتاء المربوطة (٩)",
+      "prompt": "ميز الخطأ في رسم التاء المربوطة او الهاء وصححه لثلاث فقط :",
+      "items": [
+        "المدرسه منارة للتربية والمعرفه",
+        "احترم الطالب معلمةُ المخلص في عملة",
+        "الحريه مسؤوليـه اخلاقية واجتماعية",
+        "سرتني مياهُ الفرات العذبه"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "vertical",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-28",
+      "part": "part2",
+      "style": "ortho_correct",
+      "concept": "or_p2_cor_alif_above_three_10",
+      "title": "تصويب الألف في الأسماء والأفعال غير الثلاثية (١٠)",
+      "prompt": "أعد كتابة ثلاث من الكلمات التي بين القوسين رسماً املائياً صحيحاً :",
+      "items": [
+        "تفوقت ( صغرا ) الاخوات في الرسم",
+        "ازدانت الحديقة بـ ( الهدايى ) والزهور",
+        "( استدعا ) المدرب اللاعبين للتمرين",
+        "نال العالم ( منتها ) التقدير والاحترام"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "vertical",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-29",
+      "part": "part2",
+      "style": "ortho_correct",
+      "concept": "or_p2_cor_five_verbs_waw_11",
+      "title": "تصويب واو الجماعة والواو الأصلية (١١)",
+      "prompt": "صوب الخطأ في رسم الواو والالف في ثلاث من الجمل الاتية :",
+      "items": [
+        "الأطباء لم يدخرو جهداً في اسعاف المرضى",
+        "يصفوا الجو في فصل الربيع",
+        "كونو عوناً للضعيف والمحتاج",
+        "فلاحوا القرية يحصدون القمح"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "vertical",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-30",
+      "part": "part2",
+      "style": "ortho_correct",
+      "concept": "or_p2_cor_ta_mabsuta_verbs_12",
+      "title": "تصويب تاء الفاعل وتاء التأنيث (١٢)",
+      "prompt": "صحح كتابة التاء المتطرفة في ثلاث من الجمل الاتية مع بيان نوعها :",
+      "items": [
+        "أثمرة الشجرة في البستان",
+        "حفظةُ سورة الفاتحة باتقان",
+        "جمعنا المعلوماة من المصادر الموثوقة",
+        "سكتة شهرزاد عن الكلام المباح"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "vertical",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-31",
+      "part": "part2",
+      "style": "ortho_correct",
+      "concept": "or_p2_cor_zaa_roots_13",
+      "title": "تصويب كلمات الظاء القياسية (١٣)",
+      "prompt": "أصلح الخطأ الاملائي في حرفي الضاد والظاء لثلاث من الجمل الاتية :",
+      "items": [
+        "حفض التلميذ الأبيات الشعرية",
+        "انتضر المسافر القطار في المحطة",
+        "استضللنا بـ ضل الشجرة الوارفة",
+        "المواضبة على المراجعة سر التفوق"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "vertical",
+      "defaultDegree": 5
+    },
+    {
+      "id": "or-p2-32",
+      "part": "part2",
+      "style": "ortho_correct",
+      "concept": "or_p2_cor_comprehensive_p2_14",
+      "title": "تصويب إملائي شامل لموضوعات الجزء الثاني (١٤)",
+      "prompt": "صحح خطأً املائياً واحداً في كل جملة لثلاث من الجمل الاتية :",
+      "items": [
+        "للمطالعه أثر كبير في تنمية الفكر",
+        "المجدون لن يتكاسلو عن اداء الواجب",
+        "سمى العراقي باخلاقه وكرمه",
+        "تقدم لالوطن بخدمتك المخلصة"
+      ],
+      "unitId": "orthography-expression",
+      "itemLayout": "vertical",
+      "defaultDegree": 5
     }
   ],
   "officialTemplates": [

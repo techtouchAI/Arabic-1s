@@ -582,6 +582,7 @@ class CompositionBankItem {
     required this.text,
     this.title = '',
     this.unitId = '',
+    this.concept = '',
   });
 
   factory CompositionBankItem.fromJson(Map<String, dynamic> json) =>
@@ -591,6 +592,7 @@ class CompositionBankItem {
         text: json['text'] as String,
         title: (json['title'] as String?) ?? '',
         unitId: (json['unitId'] as String?) ?? '',
+        concept: (json['concept'] as String?) ?? '',
       );
 
   final String id;
@@ -603,6 +605,10 @@ class CompositionBankItem {
 
   /// Owning curriculum unit (`p1-u1` … `p2-u9`); empty for general topics.
   final String unitId;
+
+  /// Semantic concept identifier used to prevent thematic/idea repetition
+  /// across generated exam models even when item IDs differ.
+  final String concept;
 }
 
 class GrammarBankItem {
@@ -614,6 +620,8 @@ class GrammarBankItem {
     required this.promptGroup,
     required this.text,
     this.defaultDegree = 5,
+    this.concept = '',
+    this.subKind = '',
   });
 
   factory GrammarBankItem.fromJson(Map<String, dynamic> json) {
@@ -630,6 +638,8 @@ class GrammarBankItem {
       promptGroup: category,
       text: json['text'] as String,
       defaultDegree: (json['defaultDegree'] as int?) ?? 5,
+      concept: (json['concept'] as String?) ?? '',
+      subKind: (json['subKind'] as String?) ?? '',
     );
   }
 
@@ -657,7 +667,10 @@ class GrammarBankItem {
         text.contains('اعرب')) {
       return 'irab';
     }
-    if (text.contains('اختر') || text.contains('اختيارات')) {
+    if (text.contains('اختر') ||
+        text.contains('تخيّر') ||
+        text.contains('الأقواس') ||
+        text.contains('اختيارات')) {
       return 'mcq';
     }
     if (text.contains('الفرق')) {
@@ -679,6 +692,13 @@ class GrammarBankItem {
   /// Suggested degree when this item replaces a whole branch; the teacher
   /// can still adjust it with the branch stepper afterwards.
   final int defaultDegree;
+
+  /// Semantic concept identifier preventing idea/rule cloning across models.
+  final String concept;
+
+  /// Optional sub-archetype (`taqwim`, `tamtheel`, `prose_p1`, `prose_p2`,
+  /// `khabar`, `role_extract`) enabling structural variety within a style.
+  final String subKind;
 }
 
 class OrthographyBankItem {
@@ -692,6 +712,7 @@ class OrthographyBankItem {
     required this.itemLayout,
     this.title = '',
     this.style = 'ortho_rule',
+    this.concept = '',
   });
 
   factory OrthographyBankItem.fromJson(Map<String, dynamic> json) {
@@ -713,6 +734,7 @@ class OrthographyBankItem {
       style: explicitStyle.isNotEmpty
           ? explicitStyle
           : OrthographyBankItem.styleFromText(prompt),
+      concept: (json['concept'] as String?) ?? '',
     );
   }
 
@@ -749,6 +771,9 @@ class OrthographyBankItem {
   /// Official orthography exam style (`ortho_rule`, `sun_moon`,
   /// `tanween_reason`, `ortho_correct`).
   final String style;
+
+  /// Semantic concept identifier preventing rule/exercise cloning across models.
+  final String concept;
 }
 
 class OfficialExamTemplate {

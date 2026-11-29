@@ -198,13 +198,86 @@ def main() -> int:
     expect((ROOT / "windows/runner/resources/app_icon.ico").exists(), "missing app_icon.ico")
 
     # 6. Verify Exam Bank & all 4 official Word exam templates
-    expect(len(exam_bank["compositionTopics"]) >= 12, "expected >= 12 composition topics")
-    expect(len(exam_bank["grammarItems"]) >= 55, "expected >= 55 grammar bank items")
-    expect(len(exam_bank["orthographyItems"]) >= 10, "expected >= 10 orthography bank items")
+    expect(len(exam_bank["compositionTopics"]) >= 36, "expected >= 36 composition topics")
+    expect(len(exam_bank["grammarItems"]) >= 330, "expected >= 330 grammar bank items")
+    expect(len(exam_bank["orthographyItems"]) >= 60, "expected >= 60 orthography bank items")
     expect(len(exam_bank["officialTemplates"]) == 4, "expected all 4 official Word exam templates")
 
+    valid_grammar_bank_styles = {
+        "apply",
+        "irab",
+        "mcq",
+        "difference",
+        "murab_mabni",
+        "ishara",
+        "extract",
+        "five_verbs",
+    }
+    valid_ortho_bank_styles = {
+        "ortho_rule",
+        "sun_moon",
+        "tanween_reason",
+        "ortho_correct",
+    }
+    seen_concepts: set[str] = set()
+
+    comp_ids = [ci["id"] for ci in exam_bank["compositionTopics"]]
+    expect(len(set(comp_ids)) == len(comp_ids), "duplicate compositionTopics ids")
+    for ci in exam_bank["compositionTopics"]:
+        expect(ci["part"] in ("part1", "part2"), f"[{ci['id']}] invalid part {ci['part']}")
+        concept = ci.get("concept", "").strip()
+        expect(bool(concept), f"[{ci['id']}] missing concept")
+        expect(concept not in seen_concepts, f"[{ci['id']}] duplicate concept {concept}")
+        seen_concepts.add(concept)
+        check_clean_arabic(ci["title"] + " " + ci["text"], ci["id"])
+        uid = ci.get("unitId", "")
+        if uid:
+            expect(uid in unit_map, f"[{ci['id']}] unknown unitId {uid}")
+            expect(uid.startswith(f"p{ci['part'][-1]}-"), f"[{ci['id']}] cross-part unitId {uid}")
+
+    gr_ids = [gi["id"] for gi in exam_bank["grammarItems"]]
+    expect(len(set(gr_ids)) == len(gr_ids), "duplicate grammarItems ids")
+    seen_gr_texts: set[str] = set()
     for gi in exam_bank["grammarItems"]:
+        expect(gi["part"] in ("part1", "part2"), f"[{gi['id']}] invalid part {gi['part']}")
+        expect(gi.get("style") in valid_grammar_bank_styles, f"[{gi['id']}] invalid grammar bank style {gi.get('style')}")
+        concept = gi.get("concept", "").strip()
+        expect(bool(concept), f"[{gi['id']}] missing concept")
+        expect(concept not in seen_concepts, f"[{gi['id']}] duplicate concept {concept}")
+        seen_concepts.add(concept)
+        norm_txt = re.sub(r"\s+", " ", gi["text"].replace("_", "")).strip()
+        expect(norm_txt not in seen_gr_texts, f"[{gi['id']}] duplicate grammar text")
+        seen_gr_texts.add(norm_txt)
         expect(gi["text"].count("_") % 2 == 0, f"[{gi['id']}] unbalanced '_' underline marker")
+        check_clean_arabic(gi["text"], gi["id"])
+        uid = gi.get("unitId", "")
+        if uid:
+            expect(uid in unit_map, f"[{gi['id']}] unknown unitId {uid}")
+            expect(uid.startswith(f"p{gi['part'][-1]}-"), f"[{gi['id']}] cross-part unitId {uid}")
+
+    or_ids = [oi["id"] for oi in exam_bank["orthographyItems"]]
+    expect(len(set(or_ids)) == len(or_ids), "duplicate orthographyItems ids")
+    for oi in exam_bank["orthographyItems"]:
+        expect(oi["part"] in ("part1", "part2"), f"[{oi['id']}] invalid part {oi['part']}")
+        expect(oi.get("style") in valid_ortho_bank_styles, f"[{oi['id']}] invalid orthography bank style {oi.get('style')}")
+        concept = oi.get("concept", "").strip()
+        expect(bool(concept), f"[{oi['id']}] missing concept")
+        expect(concept not in seen_concepts, f"[{oi['id']}] duplicate concept {concept}")
+        seen_concepts.add(concept)
+        expect(oi.get("unitId") == "orthography-expression", f"[{oi['id']}] missing orthography-expression unitId")
+        expect(oi.get("itemLayout") in ("prose", "inline", "vertical"), f"[{oi['id']}] missing or invalid itemLayout")
+        if not oi.get("items"):
+            expect(oi.get("itemLayout") == "prose", f"[{oi['id']}] empty items must use prose itemLayout")
+        expect(oi["prompt"].count("_") % 2 == 0, f"[{oi['id']}] unbalanced '_' in prompt")
+        check_clean_arabic(oi["title"] + " " + oi["prompt"], oi["id"])
+        for it in oi.get("items", []):
+            expect(it.count("_") % 2 == 0, f"[{oi['id']}] unbalanced '_' in item")
+            check_clean_arabic(it, f"{oi['id']}/item")
+        if oi["part"] == "part2":
+            expect(
+                oi["style"] not in ("sun_moon", "tanween_reason"),
+                f"[{oi['id']}] Part 1 orthography style {oi['style']} leaked into part2",
+            )
 
     for tpl in exam_bank["officialTemplates"]:
         tid = tpl["id"]
