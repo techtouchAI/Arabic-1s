@@ -116,7 +116,7 @@ void main() {
         content: 'محتوى محفوظ.',
       );
       await tester.pumpWidget(
-        MaterialApp(
+        const MaterialApp(
           home: Scaffold(
             body: SingleChildScrollView(
               child: DailyTopicPage(
