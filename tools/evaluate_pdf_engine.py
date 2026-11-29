@@ -19,6 +19,7 @@ for name, result in results.items():
     font_file = project / 'assets' / 'fonts' / name
     font = hb.Font(hb.Face(font_file.read_bytes()))
     mismatches = []
+    mismatch_example = None
     for case in result['cases']:
         buffer = hb.Buffer()
         buffer.add_str(case['text'])
@@ -29,8 +30,11 @@ for name, result in results.items():
                     for i, p in zip(buffer.glyph_infos, buffer.glyph_positions)]
         if expected != case['glyphs']:
             mismatches.append(case['text'])
+            if mismatch_example is None:
+                first = next((i for i, (a, b) in enumerate(zip(expected, case['glyphs'])) if a != b), 0)
+                mismatch_example = (first, expected[first:first + 1], case['glyphs'][first:first + 1])
     if mismatches:
-        problems.append(f'{name}: HarfBuzz mismatch {len(mismatches)}/{len(result["cases"])}; example {mismatches[0]}')
+        problems.append(f'{name}: HarfBuzz mismatch {len(mismatches)}/{len(result["cases"])}; first difference {mismatch_example}')
     pdf = root / f'{name}.pdf'
     with pymupdf.open(pdf) as doc:
         if any(page.get_images() for page in doc):
@@ -52,10 +56,14 @@ for name, result in results.items():
         count = cleaned.count(target)
         missing = [f'L{i:03d}' for i in range(100) if cleaned.count(f'L{i:03d}') != 1]
         if count != 100 or missing:
-            problems.append(f'{name}: {extractor} Arabic={count}/100 markers_missing_or_duplicate={len(missing)}')
+            excerpt = cleaned[cleaned.find('L000'):cleaned.find('L000') + 160]
+            problems.append(f'{name}: {extractor} Arabic={count}/100 markers_missing_or_duplicate={len(missing)}; sample={excerpt!r}')
 (root / 'evaluation.json').write_text(json.dumps({'problems': problems, 'fonts': len(results)}, ensure_ascii=False, indent=2), encoding='utf-8')
 print(f'Candidate evaluated on {len(results)} font faces; {len(problems)} issues')
 for issue in problems:
-    print(f'::warning::{issue}')
+    print(issue)
+if problems:
+    summary = ' | '.join(problems)
+    print(f'::warning::{summary.replace(chr(10), " ")[:60000]}')
 # A candidate failure is reported, not hidden. It is not an application test:
 # this separate research job does not select a production implementation.
