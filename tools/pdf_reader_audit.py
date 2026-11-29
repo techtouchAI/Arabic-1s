@@ -20,9 +20,23 @@ from pathlib import Path
 BIDI_CONTROLS = frozenset('\u200e\u200f\u061c\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069')
 
 
-def normalize(text):
-    """Only canonical equivalence, reader-inserted direction marks and edge whitespace."""
-    return unicodedata.normalize('NFC', ''.join(c for c in text if c not in BIDI_CONTROLS)).strip(' \t\r\n\f')
+def normalize(text, *, strip_controls=True):
+    """Canonical equivalence and edge whitespace; optionally drop direction controls."""
+    if strip_controls:
+        text = ''.join(c for c in text if c not in BIDI_CONTROLS)
+    return unicodedata.normalize('NFC', text).strip(' \t\r\n\f')
+
+
+def matches_source(source, extracted):
+    # When the source contains an explicit direction control, it must survive;
+    # otherwise readers may insert their own formatting marks around RTL text.
+    strip_controls = not any(c in BIDI_CONTROLS for c in source)
+    return normalize(extracted, strip_controls=strip_controls) == normalize(source, strip_controls=strip_controls)
+
+
+def visible_text_trace(trace):
+    """MuPDF uses text trace type 3 for invisible PDF text rendering mode."""
+    return trace.get('type') != 3 and trace.get('opacity', 1) > 0
 
 
 def validate_manifest(manifest):
@@ -65,6 +79,8 @@ def audit(pdf_path, manifest, require_poppler=True):
                     results['structural_errors'].append(f'page {page.number + 1}: not A4')
                 if page.get_images():
                     results['structural_errors'].append(f'page {page.number + 1}: raster image present')
+                if any(not visible_text_trace(trace) for trace in page.get_texttrace()):
+                    results['structural_errors'].append(f'page {page.number + 1}: invisible text present')
                 fonts = page.get_fonts(full=True)
                 if not fonts:
                     results['structural_errors'].append(f'page {page.number + 1}: no PDF font')
@@ -108,9 +124,10 @@ def audit(pdf_path, manifest, require_poppler=True):
                                           check=True, capture_output=True, text=True).stdout
                     # Poppler's CLI has no interactive search API; report only
                     # whether its extracted text contains the original query.
-                    readers['poppler'] = {'text': text, 'extracted_query': normalize(query) in normalize(text)}
+                    strip_controls = not any(c in BIDI_CONTROLS for c in source)
+                    readers['poppler'] = {'text': text, 'extracted_query': normalize(query, strip_controls=strip_controls) in normalize(text, strip_controls=strip_controls)}
                 for reader in readers.values():
-                    reader['exact'] = normalize(reader['text']) == normalize(source)
+                    reader['exact'] = matches_source(source, reader['text'])
                 results['cases'].append({'page': number, 'source': source, 'query': query, 'readers': readers})
             if manifest.get('markers'):
                 # Marker accounting is a loss/duplication check, not proof of

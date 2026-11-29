@@ -58,10 +58,11 @@ This is a candidate, not an approved dependency.
 
 `tools/probe_typst_pdf.py` generates actual Typst PDFs using each isolated
 project font, with Arabic diacritics, ligatures, mixed Arabic/Latin text,
-Arabic-Indic and Western digits, and a 100-marker automatically paginated
-section. It calls `tools/pdf_reader_audit.py`, which checks embedding,
-ToUnicode, A4, absence of raster images, exact one-line extraction and native
-search APIs in MuPDF and PDFium, plus Poppler extraction when available.
+Arabic-Indic and Western digits, explicit bidi isolates, and a 100-marker
+automatically paginated section. It calls `tools/pdf_reader_audit.py`, which checks embedding,
+ToUnicode, A4, absence of raster images and invisible text, exact one-line
+extraction and native search APIs in MuPDF and PDFium, plus Poppler extraction
+when available.
 `pdf_reader_audit.py` returns a failing process status for a failed candidate;
 `--allow-missing-poppler` permits exploratory reporting but cannot pass it.
 The larger document's markers are checked for loss/duplication, not as proof
@@ -74,7 +75,9 @@ Locally, `typst` Python package 0.15.2 produced vector A4 files with the
 expected embedded font and all 100 markers for each face, but failed the
 extraction/search screen in MuPDF and PDFium for every face. This Python probe
 is not the Flutter bridge, and does not prove the exact bridge binary's
-behavior; Poppler was unavailable locally and is evaluated separately in CI.
+behavior. In CI run 46317306764, before the explicit-isolate case was added, Poppler's
+exact extraction was 0/8 for 12 faces and 1/8 for each Amiri face; all faces
+failed the overall screen.
 
 A finished replacement must incorporate a reliable bidi and shaping pipeline,
 proper glyph-to-Unicode/cluster mapping, line breaking and pagination, and
