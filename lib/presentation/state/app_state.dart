@@ -242,6 +242,7 @@ class AppState extends ChangeNotifier {
       _planService ??= StudyPlanService(
         library: library,
         repository: _planRepository,
+        defaultPart: activePart,
       );
 
   StudyPlanService? _planService;
@@ -257,14 +258,14 @@ class AppState extends ChangeNotifier {
 
   /// Resets the plan content back to the generated defaults.
   Future<void> resetStudyPlans() async {
-    await studyPlans.resetToDefaults();
+    await studyPlans.resetToDefaults(part: activePart);
     notifyListeners();
   }
 
   /// Regenerates the plan set, resetting daily entries to the standard
   /// sequence for [mode].
   void regeneratePlans(StudyPlanMode mode) {
-    studyPlans.regenerateFor(mode);
+    studyPlans.regenerateFor(mode, part: activePart);
     notifyListeners();
   }
 

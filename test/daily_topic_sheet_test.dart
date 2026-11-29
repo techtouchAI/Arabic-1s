@@ -106,6 +106,29 @@ void main() {
     },
   );
 
+  testWidgets('topic preview reflects configured line spacing',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: DailyTopicPage(
+              entry: entry,
+              visible: StudyPlanColumns.allDailyIds,
+              headingSize: 14,
+              bodySize: 10,
+              lineSpacing: 4,
+              paper: Colors.white,
+              border: Colors.black12,
+            ),
+          ),
+        ),
+      ),
+    );
+    final body = tester.widget<Text>(find.text(entry.content));
+    expect(body.style?.height, closeTo(1.6, 0.001));
+  });
+
   testWidgets(
     'empty sheet fields fall back to focus-derived lines',
     (WidgetTester tester) async {
@@ -184,11 +207,10 @@ void main() {
       final topic = find.byKey(ValueKey<String>('daily-topic-${first.id}'));
       await tester.ensureVisible(topic);
       await _settle(tester);
-      // Tap the page title (top of the page) so the gesture definitely
-      // lands inside the topic InkWell regardless of page height.
+      // Tap the topic title to open its complete sheet.
       final title = find.descendant(
         of: topic,
-        matching: find.text(DailyPlanSheetDefaults.title),
+        matching: find.text(first.topicTitle),
       );
       await tester.ensureVisible(title);
       await _settle(tester);

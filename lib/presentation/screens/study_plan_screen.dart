@@ -25,7 +25,6 @@ import '../../data/study_plan_pdf.dart';
 import '../../domain/models/question_print_settings.dart';
 import '../../domain/models/study_plan.dart';
 import '../state/app_state.dart';
-import '../widgets/daily_topic_page.dart';
 import 'daily_topic_sheet_screen.dart';
 
 class StudyPlanScreen extends StatefulWidget {
@@ -614,33 +613,55 @@ class _PlanSheet extends StatelessWidget {
     required void Function(DailyPlanEntry entry) onEditDaily,
     required void Function(String entryId) onOpenDaily,
   }) {
-    final settings = plans.settings;
-    final visible = settings.visibleDailyColumns;
-    final headingSize = settings.headingFontSize.toDouble();
-
     if (plans.dailyEntries.isEmpty) {
       return <Widget>[
         _emptyHint('لا توجد أيام — اضغط «يوم» لإضافة يوم جديد', border),
       ];
     }
 
-    // Topics in order: each one is a file-style A4 page inside the sheet;
-    // tapping it opens the full-screen topic sheet, and its edit button
-    // opens the day editor.
+    // Keep the index compact; the complete editable A4 sheet is opened on tap.
     return <Widget>[
       for (final entry in plans.dailyEntries)
-        InkWell(
-          key: ValueKey<String>('daily-topic-${entry.id}'),
-          borderRadius: BorderRadius.circular(AppRadii.md),
-          onTap: () => onOpenDaily(entry.id),
-          child: DailyTopicPage(
-            entry: entry,
-            visible: visible,
-            headingSize: headingSize,
-            bodySize: bodySize,
-            paper: Colors.transparent,
-            border: border,
-            onEdit: () => onEditDaily(entry),
+        Container(
+          margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+          decoration: BoxDecoration(
+            border: Border.all(color: border),
+            borderRadius: BorderRadius.circular(AppRadii.md),
+          ),
+          child: InkWell(
+            key: ValueKey<String>('daily-topic-${entry.id}'),
+            borderRadius: BorderRadius.circular(AppRadii.md),
+            onTap: () => onOpenDaily(entry.id),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(entry.dayLabel, style: TextStyle(fontSize: bodySize)),
+                          Text(
+                            entry.topicTitle.isEmpty ? entry.focus : entry.topicTitle,
+                            style: TextStyle(fontSize: bodySize * 1.1, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (plans.settings.visibleDailyColumns.contains('done') && entry.done)
+                    const Icon(Icons.check_circle_outline),
+                  IconButton(
+                    tooltip: 'تعديل',
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: () => onEditDaily(entry),
+                  ),
+                  const Icon(Icons.chevron_left),
+                ],
+              ),
+            ),
           ),
         ),
     ];
@@ -1078,6 +1099,32 @@ class _PrintOptions extends StatelessWidget {
             value: settings.headingFontSize,
             onChanged: (int value) =>
                 onChanged(settings.copyWith(headingFontSize: value)),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: <Widget>[
+              SizedBox(
+                width: 120,
+                child: Text('تباعد الأسطر',
+                    style: Theme.of(context).textTheme.labelMedium),
+              ),
+              Expanded(
+                child: Slider(
+                  key: const ValueKey<String>('plan-line-spacing'),
+                  value: settings.lineSpacing,
+                  min: StudyPlanSettings.minLineSpacing,
+                  max: StudyPlanSettings.maxLineSpacing,
+                  divisions: 24,
+                  label: settings.lineSpacing.toStringAsFixed(1),
+                  onChanged: (double value) =>
+                      onChanged(settings.copyWith(lineSpacing: value)),
+                ),
+              ),
+              SizedBox(
+                width: 40,
+                child: Text(settings.lineSpacing.toStringAsFixed(1)),
+              ),
+            ],
           ),
           const SizedBox(height: AppSpacing.md),
           const Text('أعمدة ال sheet',

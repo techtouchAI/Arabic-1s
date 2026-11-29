@@ -139,17 +139,23 @@ class StudyPlanSettings {
     this.bodyFontSize = 11,
     this.headingFontSize = 14,
     this.compactLines = false,
+    this.lineSpacing = 0,
     this.visibleAnnualColumns = StudyPlanColumns.allAnnualIds,
     this.visibleDailyColumns = StudyPlanColumns.allDailyIds,
   });
 
   static const int minFontSize = 9;
   static const int maxFontSize = 20;
+  static const double minLineSpacing = 0;
+  static const double maxLineSpacing = 12;
 
   final QuestionPrintFont font;
   final int bodyFontSize;
   final int headingFontSize;
   final bool compactLines;
+
+  /// Additional spacing between lines, in PDF points.
+  final double lineSpacing;
   final Set<String> visibleAnnualColumns;
   final Set<String> visibleDailyColumns;
 
@@ -157,13 +163,18 @@ class StudyPlanSettings {
       value != null && value >= minFontSize && value <= maxFontSize;
 
   bool get isValid =>
-      isValidFontSize(bodyFontSize) && isValidFontSize(headingFontSize);
+      isValidFontSize(bodyFontSize) &&
+      isValidFontSize(headingFontSize) &&
+      lineSpacing.isFinite &&
+      lineSpacing >= minLineSpacing &&
+      lineSpacing <= maxLineSpacing;
 
   StudyPlanSettings copyWith({
     QuestionPrintFont? font,
     int? bodyFontSize,
     int? headingFontSize,
     bool? compactLines,
+    double? lineSpacing,
     Set<String>? visibleAnnualColumns,
     Set<String>? visibleDailyColumns,
   }) =>
@@ -172,6 +183,7 @@ class StudyPlanSettings {
         bodyFontSize: bodyFontSize ?? this.bodyFontSize,
         headingFontSize: headingFontSize ?? this.headingFontSize,
         compactLines: compactLines ?? this.compactLines,
+        lineSpacing: lineSpacing ?? this.lineSpacing,
         visibleAnnualColumns:
             visibleAnnualColumns ?? this.visibleAnnualColumns,
         visibleDailyColumns: visibleDailyColumns ?? this.visibleDailyColumns,
@@ -184,6 +196,13 @@ class StudyPlanSettings {
     final heading = ((json['headingFontSize'] as int?) ?? d.headingFontSize)
         .clamp(minFontSize, maxFontSize);
     final fontName = json['font'] as String?;
+    final rawLineSpacing = json['lineSpacing'];
+    final parsedLineSpacing = rawLineSpacing is num
+        ? rawLineSpacing.toDouble()
+        : d.lineSpacing;
+    final lineSpacing = parsedLineSpacing.isFinite
+        ? parsedLineSpacing.clamp(minLineSpacing, maxLineSpacing).toDouble()
+        : d.lineSpacing;
     return StudyPlanSettings(
       font: QuestionPrintFont.values.firstWhere(
         (f) => f.name == fontName,
@@ -192,6 +211,7 @@ class StudyPlanSettings {
       bodyFontSize: body,
       headingFontSize: heading,
       compactLines: (json['compactLines'] as bool?) ?? d.compactLines,
+      lineSpacing: lineSpacing,
       visibleAnnualColumns: ((json['visibleAnnualColumns'] as List<dynamic>?) ??
               const <dynamic>[])
           .map((e) => e as String)
@@ -208,6 +228,7 @@ class StudyPlanSettings {
         'bodyFontSize': bodyFontSize,
         'headingFontSize': headingFontSize,
         'compactLines': compactLines,
+        'lineSpacing': lineSpacing,
         'visibleAnnualColumns': visibleAnnualColumns.toList(growable: false),
         'visibleDailyColumns': visibleDailyColumns.toList(growable: false),
       };
@@ -778,8 +799,8 @@ String composeDailyContent(List<Topic> topics) {
     final listTitle = topic.listTitle;
     if (listTitle != null && listTitle.trim().isNotEmpty) {
       parts.add(listTitle);
-      parts.addAll(topic.listItems);
     }
+    parts.addAll(topic.listItems.where((item) => item.trim().isNotEmpty));
     for (final pair in topic.taqwim) {
       if (pair.say.trim().isNotEmpty) {
         parts.add('قُلْ: ${pair.say}');
@@ -853,34 +874,49 @@ String warmupForFocus(String focus, Unit unit) {
   }
 }
 
-/// Builds a default daily plan for [part]: every unit of the part gets the
-/// official six-day teaching sequence (تمهيد، تحليل، قواعد ١، قواعد ٢،
-/// إملاء وتعبير، تقويم وتمرينات). Each entry carries the file-style sheet
-/// fields (المادة، الموضوع، الهدف الخاص، التمهيد، الوسائل) and its العرض
-/// section holds the complete composed content of the day's curriculum
-/// topics — deterministically, so regenerating never churns the plan.
+/// Focus used for an individual curriculum topic. Existing focus labels remain
+/// supported for plans saved before topic-by-topic generation.
+String focusForTopic(Topic topic) {
+  switch (topic.category) {
+    case 'opener':
+      return 'تمهيد وقراءة';
+    case 'reading':
+      return topic.kind == 'exercises' || topic.title.contains('التحليل')
+          ? 'تحليل النص والاستيعاب'
+          : 'تمهيد وقراءة';
+    case 'grammar':
+      return topic.kind == 'rules' || topic.kind == 'exercises'
+          ? 'القواعد (٢)'
+          : 'القواعد (١)';
+    case 'orthography':
+    case 'expression':
+      return 'الإملاء والتعبير';
+    case 'evaluative':
+      return 'التقويم والتمرينات';
+    default:
+      return topic.category;
+  }
+}
+
+/// Builds one editable sheet per curriculum topic, in unit and topic order.
+/// Existing persisted plans are not silently regenerated or overwritten.
 List<DailyPlanEntry> buildDefaultDailyPlan(
   StudyLibrary library,
   CurriculumPart part,
 ) {
   final entries = <DailyPlanEntry>[];
-  var counter = 0;
   for (final unit in library.unitsForPart(part)) {
-    for (final focus in StudyPlanFocus.defaultSequence) {
-      counter++;
-      final topics = topicsForFocus(unit, focus);
-      final content = topics.isNotEmpty
-          ? composeDailyContent(topics)
-          : '${unit.displayTitle} — ${activityForFocus(focus, unit)}';
-      final topicTitle = topicTitleForFocus(unit, focus);
+    for (final topic in unit.topics) {
+      final focus = focusForTopic(topic);
+      final content = composeDailyContent(<Topic>[topic]);
       entries.add(
         DailyPlanEntry(
-          id: 'daily-$counter',
-          dayLabel: dayLabelFor(counter),
+          id: 'daily-${unit.id}-${topic.id}',
+          dayLabel: dayLabelFor(entries.length + 1),
           focus: focus,
           subject: subjectForFocus(focus),
-          topicTitle: topicTitle,
-          specificGoal: specificGoalForFocus(focus, topicTitle),
+          topicTitle: topic.title,
+          specificGoal: specificGoalForFocus(focus, topic.title),
           warmup: warmupForFocus(focus, unit),
           content: content,
           homework: '${unit.displayTitle} — ${activityForFocus(focus, unit)}',

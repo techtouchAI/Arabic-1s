@@ -73,8 +73,10 @@ class StudyPlanPdf {
       throw ArgumentError.value(
         settings,
         'settings',
-        'bodyFontSize and headingFontSize must be within '
-            '${StudyPlanSettings.minFontSize}..${StudyPlanSettings.maxFontSize}',
+        'Font sizes must be within '
+            '${StudyPlanSettings.minFontSize}..${StudyPlanSettings.maxFontSize}; '
+            'line spacing must be within '
+            '${StudyPlanSettings.minLineSpacing}..${StudyPlanSettings.maxLineSpacing}',
       );
     }
 
@@ -85,11 +87,13 @@ class StudyPlanPdf {
     final bodyStyle = pw.TextStyle(
       font: regular,
       fontSize: bodySize,
+      lineSpacing: plans.settings.lineSpacing,
       color: _ink,
     );
     final boldBody = pw.TextStyle(
       font: bold,
       fontSize: bodySize,
+      lineSpacing: settings.lineSpacing,
       fontWeight: pw.FontWeight.bold,
       color: _ink,
     );
@@ -225,8 +229,10 @@ class StudyPlanPdf {
       throw ArgumentError.value(
         settings,
         'settings',
-        'bodyFontSize and headingFontSize must be within '
-            '${StudyPlanSettings.minFontSize}..${StudyPlanSettings.maxFontSize}',
+        'Font sizes must be within '
+            '${StudyPlanSettings.minFontSize}..${StudyPlanSettings.maxFontSize}; '
+            'line spacing must be within '
+            '${StudyPlanSettings.minLineSpacing}..${StudyPlanSettings.maxLineSpacing}',
       );
     }
 
@@ -349,17 +355,20 @@ class StudyPlanPdf {
     final bodyStyle = pw.TextStyle(
       font: regular,
       fontSize: bodySize,
+      lineSpacing: plans.settings.lineSpacing,
       color: _ink,
     );
     final headingStyle = pw.TextStyle(
       font: bold,
       fontSize: bodySize * 1.05,
+      lineSpacing: plans.settings.lineSpacing,
       fontWeight: pw.FontWeight.bold,
       color: _red,
     );
     final labelStyle = pw.TextStyle(
       font: bold,
       fontSize: bodySize * 0.95,
+      lineSpacing: plans.settings.lineSpacing,
       fontWeight: pw.FontWeight.bold,
       color: _red,
     );
@@ -431,14 +440,16 @@ class StudyPlanPdf {
       build: (pw.Context ctx) => <pw.Widget>[
         pw.Padding(
           padding: const pw.EdgeInsets.only(top: 6, bottom: 10),
-          child: pw.Text(
-            DailyPlanSheetDefaults.title,
-            textAlign: pw.TextAlign.center,
-            style: pw.TextStyle(
-              font: bold,
-              fontSize: headingSize * 1.7,
-              fontWeight: pw.FontWeight.bold,
-              color: _ink,
+          child: pw.Center(
+            child: pw.Text(
+              DailyPlanSheetDefaults.title,
+              textAlign: pw.TextAlign.center,
+              style: pw.TextStyle(
+                font: bold,
+                fontSize: headingSize * 1.7,
+                fontWeight: pw.FontWeight.bold,
+                color: _ink,
+              ),
             ),
           ),
         ),

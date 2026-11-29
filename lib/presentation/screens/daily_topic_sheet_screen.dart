@@ -132,6 +132,7 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> {
                   visible: settings.visibleDailyColumns,
                   headingSize: settings.headingFontSize.toDouble(),
                   bodySize: settings.bodyFontSize.toDouble(),
+                  lineSpacing: settings.lineSpacing,
                   paper: paper,
                   border: border,
                 ),

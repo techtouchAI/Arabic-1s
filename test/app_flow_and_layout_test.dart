@@ -325,16 +325,16 @@ void main() {
           reason: 'plan content must be present inside the sheet',
         );
 
-        // Daily topics are shown in full inside the sheet.
+        // The index shows the topic title; the full content opens on tap.
         if (mode.tab == 'الخطة اليومية') {
-          final firstContent = state.studyPlans.plans.dailyEntries.first.content;
+          final firstTitle = state.studyPlans.plans.dailyEntries.first.topicTitle;
           expect(
             find.descendant(
               of: find.byKey(sheetKey),
-              matching: find.text(firstContent),
+              matching: find.text(firstTitle),
             ),
             findsOneWidget,
-            reason: 'the daily topic content must be shown in full',
+            reason: 'the daily topic index must show the topic title',
           );
         }
 

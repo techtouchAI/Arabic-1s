@@ -23,6 +23,7 @@ class StudyPlanService {
   StudyPlanService({
     required StudyLibrary library,
     required StudyPlanRepository repository,
+    this.defaultPart = CurriculumPart.part1,
   })  : _library = library,
         _repository = repository;
 
@@ -30,6 +31,7 @@ class StudyPlanService {
 
   final StudyLibrary _library;
   final StudyPlanRepository _repository;
+  final CurriculumPart defaultPart;
   StudyPlans? _plans;
 
   bool get isLoaded => _plans != null;
@@ -45,12 +47,11 @@ class StudyPlanService {
         annualRows: buildDefaultAnnualPlan(_library),
         dailyEntries: buildDefaultDailyPlan(
           _library,
-          CurriculumPart.part1,
+          defaultPart,
         ),
       );
 
-  /// Builds the default daily plan for [part] (each unit gets the official
-  /// six-day teaching sequence).
+  /// Builds an editable daily sheet for each topic in [part], in order.
   StudyPlans buildDefaultDaily(CurriculumPart part) => StudyPlans(
         annualRows: buildDefaultAnnualPlan(_library),
         dailyEntries: buildDefaultDailyPlan(_library, part),
@@ -58,9 +59,9 @@ class StudyPlanService {
 
   /// Regenerates the current plan set, resetting daily entries to the
   /// standard sequence for [mode].
-  StudyPlans regenerateFor(StudyPlanMode mode) {
+  StudyPlans regenerateFor(StudyPlanMode mode, {CurriculumPart? part}) {
     final generated = mode == StudyPlanMode.daily
-        ? buildDefaultDaily(CurriculumPart.part1)
+        ? buildDefaultDaily(part ?? defaultPart)
         : buildDefaultAnnual();
     _plans = generated;
     unawaited(persist(generated));
@@ -215,8 +216,8 @@ class StudyPlanService {
     unawaited(persist(_plans!));
   }
 
-  Future<void> resetToDefaults() async {
-    _plans = buildDefaultAnnual();
+  Future<void> resetToDefaults({CurriculumPart? part}) async {
+    _plans = part == null ? buildDefaultAnnual() : buildDefaultDaily(part);
     await persist(_plans!);
   }
 }

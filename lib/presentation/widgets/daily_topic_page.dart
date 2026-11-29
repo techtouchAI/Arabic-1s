@@ -26,6 +26,7 @@ class DailyTopicPage extends StatelessWidget {
     required this.bodySize,
     required this.paper,
     required this.border,
+    this.lineSpacing = 0,
     this.onEdit,
   });
 
@@ -33,6 +34,7 @@ class DailyTopicPage extends StatelessWidget {
   final Set<String> visible;
   final double headingSize;
   final double bodySize;
+  final double lineSpacing;
   final Color paper;
   final Color border;
 
@@ -75,14 +77,14 @@ class DailyTopicPage extends StatelessWidget {
 
     final bodyTextStyle = TextStyle(
       fontSize: bodySize,
-      height: 1.6,
+      height: 1.2 + lineSpacing / bodySize,
       color: ink,
     );
     final headingTextStyle = TextStyle(
       fontSize: bodySize * 1.05,
       fontWeight: FontWeight.w800,
       color: heading,
-      height: 1.6,
+      height: 1.2 + lineSpacing / bodySize,
     );
 
     return Container(
