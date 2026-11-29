@@ -34,6 +34,32 @@ Future<void> _settle(WidgetTester tester) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  group('paper image capture scales', () {
+    test('keeps a tall A4 preview above 3000 pixels wide within budget', () {
+      const width = ExamDocxBuilder.pageWidthDxa / 20 * (96 / 72);
+      const size = Size(width, 2217);
+      final ratios = paperImageCaptureRatios(size);
+      expect(size.width * ratios.first, greaterThanOrEqualTo(3000));
+      expect(size.height * ratios.first, lessThanOrEqualTo(12288));
+      expect(size.width * size.height * ratios.first * ratios.first,
+          lessThanOrEqualTo(32 * 1024 * 1024));
+      for (var i = 1; i < ratios.length; i++) {
+        expect(ratios[i], lessThan(ratios[i - 1]));
+      }
+    });
+
+    test('bounds very large pages and respects the requested maximum', () {
+      const size = Size(5000, 20000);
+      final ratios = paperImageCaptureRatios(size, preferredMaxPixelRatio: 2);
+      expect(ratios.first, lessThanOrEqualTo(2));
+      expect(size.height * ratios.first, lessThanOrEqualTo(12288));
+      expect(size.width * size.height * ratios.first * ratios.first,
+          lessThanOrEqualTo(32 * 1024 * 1024 + 1));
+      expect(ratios.last, greaterThan(0));
+      expect(() => paperImageCaptureRatios(Size.zero), throwsArgumentError);
+    });
+  });
+
   group('Requirement 1 — Dynamic section and total degree calculation', () {
     test('all branch, question, and bank mutations recalculate section & total degrees', () {
       final content = loadTestContentSync();

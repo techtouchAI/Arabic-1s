@@ -1807,9 +1807,45 @@ class _BankEmptyState extends StatelessWidget {
   }
 }
 
-/// Live preview sharing question order and spacing with the Word renderer.
-///
-/// The A4 page sits in an [InteractiveViewer]: pinch with two fingers to
+/// Returns capture scales in descending order, within the raster memory and
+/// dimension budgets. Tall, overflowing pages can need more than 8192 pixels
+/// in height to preserve the A4 page's horizontal resolution.
+@visibleForTesting
+List<double> paperImageCaptureRatios(
+  Size size, {
+  double preferredMaxPixelRatio = 4.0,
+}) {
+  if (!size.width.isFinite ||
+      !size.height.isFinite ||
+      size.width <= 0 ||
+      size.height <= 0 ||
+      !preferredMaxPixelRatio.isFinite ||
+      preferredMaxPixelRatio <= 0) {
+    throw ArgumentError('Capture dimensions and pixel ratio must be positive and finite.');
+  }
+
+  // At most 128 MiB of uncompressed RGBA pixels, before PNG encoding.
+  const maxPixels = 32 * 1024 * 1024;
+  const maxDimension = 12288.0;
+  final maxDim = math.max(size.width, size.height);
+  final maxRatio = math.min(
+    preferredMaxPixelRatio,
+    math.min(maxDimension / maxDim, math.sqrt(maxPixels / (size.width * size.height))),
+  );
+  // Try the old dimension limits and progressively smaller scales if a GPU or
+  // device cannot allocate the preferred image. Never exceed the budget.
+  final candidates = <double>{
+    maxRatio,
+    math.min(maxRatio, 8192.0 / maxDim),
+    math.min(maxRatio, 4096.0 / maxDim),
+    maxRatio * 0.75,
+    maxRatio * 0.5,
+    maxRatio * 0.375,
+  }.toList()
+    ..sort((double a, double b) => b.compareTo(a));
+  return candidates;
+}
+
 @visibleForTesting
 Future<Uint8List> captureRepaintBoundaryPng(
   RenderRepaintBoundary boundary, {
@@ -1827,24 +1863,10 @@ Future<Uint8List> captureRepaintBoundaryPng(
     await WidgetsBinding.instance.endOfFrame;
   }
 
-  final size = boundary.size;
-  final maxDim = math.max(size.width, size.height);
-  final candidates = <double>{
-    if (maxDim <= 0)
-      preferredMaxPixelRatio
-    else
-      math
-          .min(preferredMaxPixelRatio, 8192.0 / maxDim)
-          .clamp(1.0, preferredMaxPixelRatio),
-    if (maxDim > 0)
-      math
-          .min(preferredMaxPixelRatio, 4096.0 / maxDim)
-          .clamp(1.0, preferredMaxPixelRatio),
-    3.0,
-    2.0,
-    1.5,
-  }.toList()
-    ..sort((double a, double b) => b.compareTo(a));
+  final candidates = paperImageCaptureRatios(
+    boundary.size,
+    preferredMaxPixelRatio: preferredMaxPixelRatio,
+  );
 
   Object? lastError;
   for (var i = 0; i < candidates.length; i++) {
