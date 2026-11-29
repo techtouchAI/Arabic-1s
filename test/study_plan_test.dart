@@ -61,8 +61,7 @@ void main() {
   group('default daily plan', () {
     test('gives each curriculum topic a complete sheet in order', () {
       final entries = buildDefaultDailyPlan(content.library, CurriculumPart.part1);
-      // ١٠ وحدات × ٦ أيام.
-      final topics = content.library.unitsForPart(CurriculumPart.part1)
+      final topics = dailyPlanUnitsForPart(content.library, CurriculumPart.part1)
           .expand((unit) => unit.topics)
           .toList();
       expect(entries, hasLength(topics.length));
@@ -74,7 +73,7 @@ void main() {
 
     test('both curriculum parts preserve topic order and full source text', () {
       for (final part in CurriculumPart.values) {
-        final units = content.library.unitsForPart(part);
+        final units = dailyPlanUnitsForPart(content.library, part);
         final topics = units.expand((unit) => unit.topics).toList();
         final entries = buildDefaultDailyPlan(content.library, part);
         expect(entries.length, topics.length);
@@ -164,7 +163,7 @@ void main() {
           const StudyPlans(annualRows: <AnnualPlanRow>[], dailyEntries: <DailyPlanEntry>[])
               .sanitize(content.library);
       expect(sanitized.annualRows, hasLength(21));
-      expect(sanitized.dailyEntries, hasLength(content.library.unitsForPart(CurriculumPart.part1)
+      expect(sanitized.dailyEntries, hasLength(dailyPlanUnitsForPart(content.library, CurriculumPart.part1)
               .expand((unit) => unit.topics).length));
     });
 
@@ -227,7 +226,7 @@ void main() {
       final plans = await service.load();
       expect(service.isLoaded, isTrue);
       expect(plans.annualRows, hasLength(21));
-      expect(plans.dailyEntries, hasLength(content.library.unitsForPart(CurriculumPart.part1)
+      expect(plans.dailyEntries, hasLength(dailyPlanUnitsForPart(content.library, CurriculumPart.part1)
               .expand((unit) => unit.topics).length));
 
       final stored = service.persist(plans);
@@ -241,7 +240,7 @@ void main() {
         defaultPart: CurriculumPart.part2,
       );
       final plans = await service.load();
-      final topics = content.library.unitsForPart(CurriculumPart.part2)
+      final topics = dailyPlanUnitsForPart(content.library, CurriculumPart.part2)
           .expand((unit) => unit.topics);
       expect(plans.dailyEntries.map((entry) => entry.topicTitle),
           topics.map((topic) => topic.title));
@@ -345,7 +344,7 @@ void main() {
 
       expect(state.studyPlans.isLoaded, isTrue);
       expect(state.studyPlans.plans.annualRows, hasLength(21));
-      expect(state.studyPlans.plans.dailyEntries, hasLength(content.library.unitsForPart(CurriculumPart.part1)
+      expect(state.studyPlans.plans.dailyEntries, hasLength(dailyPlanUnitsForPart(content.library, CurriculumPart.part1)
               .expand((unit) => unit.topics).length));
     });
 
@@ -480,7 +479,7 @@ void main() {
       final entries =
           buildDefaultDailyPlan(content.library, CurriculumPart.part1);
 
-      expect(entries, hasLength(content.library.unitsForPart(CurriculumPart.part1)
+      expect(entries, hasLength(dailyPlanUnitsForPart(content.library, CurriculumPart.part1)
               .expand((unit) => unit.topics).length));
       for (final entry in entries) {
         expect(entry.dayLabel, isNotEmpty);
@@ -500,7 +499,7 @@ void main() {
       final entries =
           buildDefaultDailyPlan(content.library, CurriculumPart.part1);
       final first = entries.first;
-      final units = content.library.unitsForPart(CurriculumPart.part1);
+      final units = dailyPlanUnitsForPart(content.library, CurriculumPart.part1);
       final topic = units.first.topics.first;
 
       // One sheet per topic retains all of its source content.

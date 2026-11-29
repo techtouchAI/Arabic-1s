@@ -901,6 +901,18 @@ String focusForTopic(Topic topic) {
   }
 }
 
+/// Units visible to a teacher for this part, including the shared introduction
+/// and the orthography reference in the same order as the rest of the app.
+List<Unit> dailyPlanUnitsForPart(StudyLibrary library, CurriculumPart part) {
+  final intro = library.unitById('intro');
+  final reference = library.unitById('orthography-expression');
+  return <Unit>[
+    if (intro != null) intro,
+    ...library.unitsForPart(part),
+    if (reference != null) reference,
+  ];
+}
+
 /// Builds one editable sheet per curriculum topic, in unit and topic order.
 /// Existing persisted plans are not silently regenerated or overwritten.
 List<DailyPlanEntry> buildDefaultDailyPlan(
@@ -908,7 +920,7 @@ List<DailyPlanEntry> buildDefaultDailyPlan(
   CurriculumPart part,
 ) {
   final entries = <DailyPlanEntry>[];
-  for (final unit in library.unitsForPart(part)) {
+  for (final unit in dailyPlanUnitsForPart(library, part)) {
     for (final topic in unit.topics) {
       final focus = focusForTopic(topic);
       final content = composeDailyContent(<Topic>[topic]);
