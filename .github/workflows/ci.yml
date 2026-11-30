@@ -58,7 +58,7 @@ jobs:
     steps:
       - name: Block until end-to-end font and reader verification exists
         run: |
-          echo '::error::Acceptance blocked: saved exam export and legacy font choices are not centrally unified; Word offline rendering and PDF visual/copy/search checks on target devices are not verified.'
+          echo '::error::Acceptance blocked: saved exam export and legacy font choices are not centrally unified; Word offline rendering and PDF visual/print checks on target devices are not verified.'
           exit 1
 
   analyze:
@@ -111,24 +111,17 @@ jobs:
         env:
           DAILY_PDF_FIXTURES: ${{ runner.temp }}/daily-pdf-review
         run: flutter test test/daily_pdf_fixture_test.dart
-      - name: Inspect extracted text and render review pages
+      - name: Record legacy text-extraction diagnostics (not an acceptance gate)
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
           python3 -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2 pypdf==5.9.0
           set +e
           python3 tools/analyze_daily_pdf_structure.py "$RUNNER_TEMP/daily-pdf-review/single.pdf" "$RUNNER_TEMP/daily-pdf-review/structure.json"
           forensic_status=$?
-          python3 tools/inspect_daily_pdf.py "$RUNNER_TEMP/daily-pdf-review" > "$RUNNER_TEMP/pdf-inspection.log" 2>&1
+          python3 tools/inspect_daily_pdf.py "$RUNNER_TEMP/daily-pdf-review" > "$RUNNER_TEMP/daily-pdf-review/text-diagnostics.log" 2>&1
           status=$?
-          if [ "$forensic_status" -ne 0 ]; then
-            echo '::error::Could not analyze the generated PDF content stream'
-            status=1
-          fi
-          cat "$RUNNER_TEMP/pdf-inspection.log"
-          if [ "$status" -ne 0 ]; then
-            python3 tools/ci_report.py log "$RUNNER_TEMP/pdf-inspection.log"
-          fi
-          exit $status
+          set -e
+          echo "Text diagnostics only: structure=$forensic_status reader=$status; neither determines visual acceptance."
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -184,7 +177,7 @@ jobs:
           if-no-files-found: ignore
 
   native-daily-pdf:
-    name: Native daily-plan PDF acceptance (candidate)
+    name: Native daily-plan PDF research (candidate, not accepted)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -228,30 +221,68 @@ jobs:
             python3 tools/ci_report.py log "$RUNNER_TEMP/native-fixture.log"
           fi
           exit $status
-      - name: Verify actual native exports with three PDF readers
+      - name: Record legacy text-extraction diagnostics (not an acceptance gate)
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
           python3 -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2
           set +e
           python3 tools/analyze_native_pdf_structure.py "$RUNNER_TEMP/native-daily-pdf/single.pdf" "$RUNNER_TEMP/native-daily-pdf/structure.json"
           forensic_status=$?
-          python3 tools/inspect_daily_pdf.py "$RUNNER_TEMP/native-daily-pdf" > "$RUNNER_TEMP/native-audit.log" 2>&1
+          python3 tools/inspect_daily_pdf.py "$RUNNER_TEMP/native-daily-pdf" > "$RUNNER_TEMP/native-daily-pdf/text-diagnostics.log" 2>&1
           status=$?
-          if [ "$forensic_status" -ne 0 ]; then
-            echo '::error::Could not analyze native PDF structure'
-            status=1
-          fi
-          cat "$RUNNER_TEMP/native-audit.log"
-          if [ "$status" -ne 0 ]; then
-            python3 tools/ci_report.py log "$RUNNER_TEMP/native-audit.log"
-          fi
-          exit $status
+          set -e
+          echo "Text diagnostics only: structure=$forensic_status reader=$status; neither determines visual acceptance."
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: native-daily-pdf-review
           path: ${{ runner.temp }}/native-daily-pdf/
           if-no-files-found: ignore
+
+  pdf-visual-acceptance:
+    name: PDF visual and physical-print acceptance
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build the existing isolated vector candidate
+        run: cargo build --locked --release --manifest-path native/daily_plan_pdf/Cargo.toml
+      - name: Restore Flutter SDK
+        id: sdk
+        uses: actions/cache@v4
+        with:
+          path: ~/flutter
+          key: flutter-sdk-linux-${{ env.FLUTTER_VERSION }}
+      - name: Install Flutter SDK on cache miss
+        if: steps.sdk.outputs.cache-hit != 'true'
+        run: |
+          curl -fL --retry 3 -o /tmp/flutter.tar.xz "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          tar xf /tmp/flutter.tar.xz -C "$HOME"
+      - name: Put Flutter on PATH
+        run: |
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+          git config --global --add safe.directory "$HOME/flutter"
+      - name: Generate actual preview, raster, vector and table fixtures
+        env:
+          PDF_VISUAL_FIXTURES: ${{ runner.temp }}/visual-pdf
+          NATIVE_DAILY_PDF_LIBRARY: ${{ github.workspace }}/native/daily_plan_pdf/target/release/libbayan_daily_plan_pdf.so
+        run: |
+          flutter pub get
+          flutter test test/pdf_visual_fixture_test.dart
+      - name: Render and screen A4 fixtures in two PDF readers
+        run: |
+          python -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2 Pillow==11.3.0
+          python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-annotations
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdf-visual-comparison
+          path: ${{ runner.temp }}/visual-pdf/
+          if-no-files-found: ignore
+      - name: Block until visual and physical print acceptance is independently verified
+        run: |
+          echo '::error::Visual and physical A4 printing acceptance is not yet verified. Passing the automated structural screen does not prove Arabic shaping, complete pagination, preview match, or printed legibility.'
+          exit 1
 
   android:
     name: Android APK

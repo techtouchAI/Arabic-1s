@@ -1,0 +1,50 @@
+import importlib.util
+import tempfile
+import unittest
+from pathlib import Path
+
+HAS_DEPS = all(importlib.util.find_spec(name) is not None for name in ('pymupdf', 'pypdfium2', 'PIL'))
+if HAS_DEPS:
+    import pymupdf as fitz
+    from inspect_pdf_visual import inspect
+
+
+@unittest.skipUnless(HAS_DEPS, 'install visual screening dependencies')
+class VisualPdfScreenTest(unittest.TestCase):
+    def test_image_page_without_font_or_text_is_not_rejected_for_semantics(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            doc = fitz.open()
+            page = doc.new_page(width=595.276, height=841.89)
+            # A visible rectangle ensures the source image is not blank.
+            source = fitz.open()
+            src_page = source.new_page(width=595.276, height=841.89)
+            src_page.draw_rect(fitz.Rect(100, 100, 300, 200), fill=(0, 0, 0))
+            image = src_page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
+            page.insert_image(page.rect, stream=image.tobytes('png'))
+            path = root / 'raster.pdf'
+            doc.save(path)
+            source.close()
+            doc.close()
+            result = inspect(path, root)
+            self.assertEqual(result['structural_errors'], [])
+            self.assertEqual(result['pages'][0]['fonts'], [])
+            self.assertGreaterEqual(result['pages'][0]['images'][0]['dpi'][0], 143)
+            self.assertEqual(result['visual_acceptance'], 'not assessed')
+
+    def test_blank_or_wrong_page_is_rejected_but_never_called_visual_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            doc = fitz.open()
+            doc.new_page(width=300, height=400)
+            path = root / 'wrong.pdf'
+            doc.save(path)
+            doc.close()
+            result = inspect(path, root)
+            self.assertTrue(any('not portrait A4' in error for error in result['structural_errors']))
+            self.assertTrue(any('blank' in error for error in result['structural_errors']))
+            self.assertEqual(result['physical_print'], 'not assessed')
+
+
+if __name__ == '__main__':
+    unittest.main()

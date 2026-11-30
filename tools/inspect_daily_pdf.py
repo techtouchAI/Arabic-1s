@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Gate actual daily-plan fixtures using MuPDF, PDFium and Poppler.
+"""Legacy text-extraction diagnostics using MuPDF, PDFium and Poppler.
 
-This is an automated screening gate, not a substitute for interactive
-selection/copy tests, visual review, or target-device performance checks.
+These diagnostics intentionally do not determine PDF visual/print acceptance.
+The user does not require copy, search, text extraction, ToUnicode or ActualText.
 """
 import re
 import shutil

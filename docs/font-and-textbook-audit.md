@@ -67,14 +67,19 @@ exporter embeds full regular and bold faces with OOXML font relationships.
 Existing Arial, Times New Roman and Simplified Arabic choices remain available
 but have no bundled licensed font file and are not embedded. Font package
 checks do not establish that Word or LibreOffice renders the embedded face on a
-machine without installed fonts. Actual Word/PDF visual, offline, copy and search
+machine without installed fonts. Actual Word/PDF visual, offline and printing
 checks and Android/Windows behavior remain unverified. Builds alone cannot
 establish these requirements.
 
+The user no longer requires PDF copy, search, extraction, ToUnicode or
+ActualText. Those results are diagnostics only, never rejection criteria.
+Visual Arabic shaping, RTL, mixed text, table geometry, A4 pagination, offline
+resources, print clarity and preview comparison are still required. A separate
+visual PDF acceptance job remains blocked until actual visual review and paper
+printing are verified; a structural screen is not proof of legibility.
+
 The CI textbook completeness job fails while classification or review is
-missing. A separate explicit blocked font/document acceptance job remains red
-until saved-exam and legacy-font conflicts are resolved and actual offline Word,
-PDF visual, copy and search evidence is checked on the target platforms. The
-existing actual-PDF acceptance jobs remain independently required; research
-jobs are not substitutes. A green structural test or build is not release
+missing. The separate font/Word acceptance job also remains blocked until
+saved-exam and legacy-font conflicts are resolved and actual offline Word
+rendering is verified. A green structural test or build is not release
 acceptance.
