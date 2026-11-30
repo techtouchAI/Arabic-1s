@@ -94,10 +94,16 @@ jobs:
       - name: Inspect extracted text and render review pages
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
-          python3 -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2
+          python3 -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2 pypdf==5.9.0
           set +e
+          python3 tools/analyze_daily_pdf_structure.py "$RUNNER_TEMP/daily-pdf-review/single.pdf" "$RUNNER_TEMP/daily-pdf-review/structure.json"
+          forensic_status=$?
           python3 tools/inspect_daily_pdf.py "$RUNNER_TEMP/daily-pdf-review" > "$RUNNER_TEMP/pdf-inspection.log" 2>&1
           status=$?
+          if [ "$forensic_status" -ne 0 ]; then
+            echo '::error::Could not analyze the generated PDF content stream'
+            status=1
+          fi
           cat "$RUNNER_TEMP/pdf-inspection.log"
           if [ "$status" -ne 0 ]; then
             python3 tools/ci_report.py log "$RUNNER_TEMP/pdf-inspection.log"
