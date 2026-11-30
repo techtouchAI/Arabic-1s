@@ -33,7 +33,7 @@ final longEntry = shortEntry.copyWith(
 );
 
 const settings = StudyPlanSettings(font: QuestionPrintFont.plex, lineSpacing: 0);
-final plans = StudyPlans(annualRows: const [], dailyEntries: [shortEntry], settings: settings);
+const plans = StudyPlans(annualRows: [], dailyEntries: [shortEntry], settings: settings);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
