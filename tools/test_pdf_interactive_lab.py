@@ -6,7 +6,7 @@ import unittest
 HAVE_PIL = importlib.util.find_spec('PIL') is not None
 if HAVE_PIL:
     from PIL import Image, ImageDraw
-    from pdf_interactive_lab import normal, page_box, point
+    from pdf_interactive_lab import clipboard_result, normal, page_box, point
 
 
 @unittest.skipUnless(HAVE_PIL, 'install Pillow for GUI lab helper tests')
@@ -16,6 +16,14 @@ class InteractiveLabTest(unittest.TestCase):
         self.assertEqual(normal('\u202bبَ أ\u202c\r\nكتب\n', source), normal(source, source))
         self.assertNotEqual(normal('ب أ\nكتب', source), normal(source, source))
         self.assertNotEqual(normal('بَ أ\nبتك', source), normal(source, source))
+
+    def test_raw_clipboard_comparison_never_hides_controls_or_normalization(self):
+        output = clipboard_result('\u202bكتب\u202c', 'كتب')
+        self.assertFalse(output['exact'])
+        self.assertTrue(output['canonical_exact_without_reader_controls_and_edge_whitespace'])
+        output = clipboard_result('كَّد', 'كَّد')
+        self.assertFalse(output['exact'])
+        self.assertTrue(output['canonical_exact_without_reader_controls_and_edge_whitespace'])
 
     def test_source_direction_controls_are_not_removed(self):
         source = 'مثال \u2066ABC\u2069'

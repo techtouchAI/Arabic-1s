@@ -79,12 +79,23 @@ def point(page, xy):
     return [round(page['left'] + xy[0] * page['scale']), round(page['top'] + xy[1] * page['scale'])]
 
 
+def raw_normal(text):
+    # A separate line-ending diagnostic, never used to claim byte equality.
+    return text.replace('\r\n', '\n').replace('\r', '\n')
+
+
 def normal(text, original):
-    # Do not remove source controls or repair marks, internal spaces, or order.
+    # Secondary diagnostic only; never remove controls present in the source.
     if not any(c in BIDI_CONTROLS for c in original):
         text = ''.join(c for c in text if c not in BIDI_CONTROLS)
-    text = text.replace('\r\n', '\n').replace('\r', '\n')
-    return unicodedata.normalize('NFC', text).strip(' \t\n\f')
+    return unicodedata.normalize('NFC', raw_normal(text)).strip(' \t\n\f')
+
+
+def clipboard_result(copied, expected):
+    return {'raw': copied, 'clipboard_updated': copied != 'PDF_LAB_SENTINEL',
+            'exact': copied == expected,
+            'line_ending_equivalent': raw_normal(copied) == raw_normal(expected),
+            'canonical_exact_without_reader_controls_and_edge_whitespace': normal(copied, expected) == normal(expected, expected)}
 
 
 def clipboard_set(text):
@@ -180,6 +191,11 @@ def viewer_info():
     viewers['chrome']['embedded_pdfium_version'] = 'not independently identified'
     p = run('pdftotext', '-v', text=True, check=False) if shutil.which('pdftotext') else None
     viewers['evince']['poppler_cli_version'] = (p.stderr or p.stdout).splitlines()[0] if p else None
+    if shutil.which('dpkg-query'):
+        packages = run('dpkg-query', '-W', '-f=${db:Status-Abbrev}\t${binary:Package}=${Version}\n',
+                       'libpoppler*', text=True, check=False)
+        viewers['evince']['installed_poppler_packages'] = [line.strip() for line in packages.stdout.splitlines()
+                                                          if line.startswith('ii ')]
     return viewers
 
 
@@ -209,8 +225,7 @@ def test_case(kind, command, case, file, out, name):
             xdo('key', 'ctrl+c')
         time.sleep(0.7)
         copied = clipboard_get()
-        result['word_copy'] = {'raw': copied, 'clipboard_updated': copied != 'PDF_LAB_SENTINEL',
-                               'exact': normal(copied, case['word']) == normal(case['word'], case['word'])}
+        result['word_copy'] = clipboard_result(copied, case['word'])
         clipboard_set('PDF_LAB_SENTINEL')
         drag(point(page, case['paragraph_drag_start']), point(page, case['paragraph_drag_end']),
              3 if kind == 'mupdf' else 1)
@@ -220,8 +235,7 @@ def test_case(kind, command, case, file, out, name):
             xdo('key', 'ctrl+c')
         time.sleep(0.7)
         copied = clipboard_get()
-        result['paragraph_copy'] = {'raw': copied, 'clipboard_updated': copied != 'PDF_LAB_SENTINEL',
-                                    'exact': normal(copied, case['source']) == normal(case['source'], case['source'])}
+        result['paragraph_copy'] = clipboard_result(copied, case['source'])
         # Search using the actual viewer UI. Screenshots permit human review;
         # extracting the result count from arbitrary viewer chrome is not
         # assumed to be robust, so no boolean search pass is fabricated.
@@ -238,8 +252,16 @@ def test_case(kind, command, case, file, out, name):
         result['status'] = 'measured'
     except Exception as error:
         result['error'] = str(error)
-        try: snapshot(out / f'{kind}-{name}-error.png')
-        except Exception: pass
+        try:
+            windows = run('xdotool', 'search', '--onlyvisible', '--name', '.', text=True, check=False)
+            result['visible_windows'] = [run('xdotool', 'getwindowname', wid, text=True, check=False).stdout.strip()
+                                         for wid in windows.stdout.splitlines()[-12:]]
+            log_path = out / f'{kind}-{name}-viewer.log'
+            if log_path.exists():
+                result['viewer_log_tail'] = log_path.read_text(encoding='utf-8', errors='replace')[-2000:]
+            snapshot(out / f'{kind}-{name}-error.png')
+        except Exception:
+            pass
     finally:
         if process is not None:
             try:
@@ -279,10 +301,16 @@ def main():
                 result = test_case(kind, detail['command'], case, file, args.out, name)
                 report['cases'][kind][name] = result
                 print(f'Interactive {kind} {name}: ' + json.dumps(result, ensure_ascii=False), flush=True)
+            def compact_copy(value):
+                if not value:
+                    return None
+                return {**value, 'raw': value['raw'][:120]}
             summary = {name: {'status': value['status'],
-                              'word': value.get('word_copy', {}).get('exact'),
-                              'paragraph': value.get('paragraph_copy', {}).get('exact'),
-                              'error': value.get('error')}
+                              'word': compact_copy(value.get('word_copy')),
+                              'paragraph': compact_copy(value.get('paragraph_copy')),
+                              'error': value.get('error'),
+                              'visible_windows': value.get('visible_windows'),
+                              'viewer_log_tail': value.get('viewer_log_tail', '')[-300:]}
                        for name, value in report['cases'][kind].items()}
             print(f'::warning::Interactive {kind}: ' + json.dumps(summary, ensure_ascii=False).replace('%', '%25'), flush=True)
     finally:

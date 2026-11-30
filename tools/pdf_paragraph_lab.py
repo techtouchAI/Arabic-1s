@@ -208,9 +208,18 @@ def main():
                     and abs(actual['origin'][1] - xy[1]) < 0.01
                     for actual, g, xy in zip(traced, expected, origins)))
                 for reader in readers.values():
-                    normalized = ''.join(c for c in reader['text'] if c not in BIDI_CONTROLS)
-                    normalized = normalized.replace('\r\n', '\n').replace('\r', '\n')
-                    reader['exact'] = unicodedata.normalize('NFC', normalized).strip(' \t\n\f') == unicodedata.normalize('NFC', source)
+                    raw = reader['text']
+                    line_normalized = raw.replace('\r\n', '\n').replace('\r', '\n').strip(' \t\n\f')
+                    without_reader_controls = ''.join(c for c in line_normalized if c not in BIDI_CONTROLS)
+                    # Report the literal source comparison independently. A
+                    # secondary diagnostic tolerates controls introduced by a
+                    # reader and canonical Unicode equivalence, not dropped
+                    # marks, punctuation, words or interior whitespace.
+                    reader['raw_exact'] = raw == source
+                    reader['source_exact_without_reader_controls'] = without_reader_controls == source
+                    reader['canonical_exact_without_reader_controls'] = (
+                        unicodedata.normalize('NFC', without_reader_controls) == unicodedata.normalize('NFC', source))
+                    reader['exact'] = reader['raw_exact']
                 with pymupdf.open(path) as doc:
                     page = doc[0]
                     word_search = bool(page.search_for(case['word']))
@@ -231,8 +240,8 @@ def main():
                     'glyph_geometry_ok': geometry_ok, 'render': render,
                     'visible_text': bool(trace) and all(t['type'] != 3 and t['opacity'] > 0 for t in trace)}
         report['cases'][name] = summary
-        compact = {key: {'mupdf': r['readers']['mupdf']['exact'], 'pdfium': r['readers']['pdfium']['exact'],
-                         'poppler': r['readers'].get('poppler', {}).get('exact'),
+        compact = {key: {'raw_exact': {n: v['raw_exact'] for n, v in r['readers'].items()},
+                         'secondary_canonical': {n: v['canonical_exact_without_reader_controls'] for n, v in r['readers'].items()},
                          'word_search': {n: v.get('word_search', v.get('word_in_extract'))
                                          for n, v in r['readers'].items()}}
                    for key, r in summary['variants'].items()}
