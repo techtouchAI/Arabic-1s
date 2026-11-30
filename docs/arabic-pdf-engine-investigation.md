@@ -141,6 +141,16 @@ Android/Windows integration and says nothing yet about Flutter preview parity,
 interactive copy or native deployment. A failed screen cannot authorize the
 stack; a passing screen would only justify further architectural evaluation.
 
+CI 46404344695 ran WeasyPrint 66.0 with IBM Plex Sans Arabic Regular: all
+three readers returned 0/9 exact case matches. Search found 4/9 queries in
+MuPDF, 3/9 in PDFium, and 4/9 in Poppler's extracted text; the 100 markers
+were found by MuPDF and no structural errors were reported. In the first
+case PDFium split combining marks onto separate lines and both PDFium and
+MuPDF returned unexpected Latin glyphs for some Arabic letters. The research
+job's green status means only that the measurements ran, not that the PDF
+passed. This screens one font and one stack configuration, not every possible
+Pango-based implementation.
+
 ## Application integration and admission
 
 `DailyPlanDocument` now supplies the same logical content, fallback values,
