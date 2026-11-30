@@ -63,8 +63,18 @@ def inspect(path, output):
                             entry['reader_image_sizes'] = [list(a.size), list(b.size)]
                     finally:
                         p.close()
-                if i == 0 or i == len(doc) - 1:
+                if i in {0, len(doc) // 2, len(doc) - 1}:
                     a.save(output / f'{path.stem}-page-{i + 1}.png')
+                if i == 0 and path.stem in ('raster-basic', 'vector-basic'):
+                    detail = page.get_pixmap(matrix=fitz.Matrix(4, 4),
+                                             clip=fitz.Rect(390, 185, 570, 260), alpha=False)
+                    Image.frombytes('RGB', (detail.width, detail.height), detail.samples).save(
+                        output / f'{path.stem}-zoom.png')
+                if i == len(doc) // 2 and len(doc) > 1 and path.stem in ('raster-long', 'vector-long'):
+                    detail = page.get_pixmap(matrix=fitz.Matrix(4, 4),
+                                             clip=fitz.Rect(270, 55, 570, 145), alpha=False)
+                    Image.frombytes('RGB', (detail.width, detail.height), detail.samples).save(
+                        output / f'{path.stem}-zoom.png')
                 pages.append(entry)
         finally:
             other.close()
@@ -103,11 +113,12 @@ def main():
     if args.emit_image:
         name = args.emit_image
         path = root / f'{name}.png'
-        if name.endswith('-last'):
-            stem = name[:-5]
+        if name.endswith(('-last', '-middle')):
+            stem = name.rsplit('-', 1)[0]
             paths = sorted(root.glob(f'{stem}-page-*.png'),
                            key=lambda p: int(p.stem.rsplit('-', 1)[1]))
-            path = paths[-1] if paths else path
+            if paths:
+                path = paths[-1] if name.endswith('-last') else paths[len(paths) // 2]
         if path.exists():
             emit_image(name, path)
         else:

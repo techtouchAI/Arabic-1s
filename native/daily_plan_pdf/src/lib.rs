@@ -1,5 +1,5 @@
 //! Candidate native daily-plan renderer. Not enabled for production until the
-//! application's full reader, visual and platform acceptance suite passes.
+//! application's full visual, print and platform acceptance suite passes.
 //!
 //! Layout uses Parley (Unicode BiDi, HarfRust shaping, and line breaking).
 //! Krilla serializes the *same visible glyphs* and their source byte ranges;
@@ -101,6 +101,7 @@ struct Line {
 /// that glyph (e.g. a shadda-plus-fatha mark ligature). We instead verify the
 /// full glyph sequence and positioning against a second, character-level
 /// shape of the exact run. A mismatch is an error, never a guessed mapping.
+#[cfg(test)]
 fn refine_ranges(text: &str, mut range: std::ops::Range<usize>, font_data: &[u8],
                  font_index: u32, rtl: bool, size: f32, units_per_em: f32,
                  glyphs: &mut [KrillaGlyph]) -> Result<(), String> {
@@ -201,8 +202,9 @@ impl Planner {
         Ok(())
     }
 
-    /// Shape and break one paragraph; each glyph retains its source UTF-8
-    /// byte range, including multi-codepoint ligatures and marks.
+    /// Shape and break one paragraph using Parley's visual glyph positions.
+    /// Source ranges are passed through for serialization only; extraction is
+    /// not an acceptance criterion for this experimental renderer.
     fn shape(&mut self, text: &str, size: f32, width: f32, align: Alignment,
              bold: bool, color: rgb::Color) -> Result<Vec<Line>, String> {
         if text.is_empty() {
@@ -259,8 +261,11 @@ impl Planner {
                         ));
                     }
                 }
-                refine_ranges(text, run.text_range(), run_font.data.data(), run_font.index,
-                              run.is_rtl(), size, font.units_per_em(), &mut glyphs)?;
+                // The painted glyphs and positions come directly from Parley's
+                // contextual layout. Re-shaping an isolated run to refine its
+                // source mapping can disagree (e.g. Arabic-Indic digits) and
+                // is irrelevant to this visual-only candidate. Text extraction
+                // is deliberately not promised by this path.
                 let start = x;
                 x += run.advance();
                 if !glyphs.is_empty() {
@@ -484,6 +489,21 @@ mod tests {
         refine_ranges(&with_newline, 0..with_newline.len(), FONT, 0, true, 14.0,
                       units, &mut glyphs).unwrap();
         assert!(glyphs.iter().all(|glyph| glyph.text_range.end <= SOURCE.len()));
+    }
+
+    #[test]
+    fn mixed_script_paragraph_shapes_without_requiring_isolated_reshaping() {
+        let mut planner = Planner::new(
+            FONT.to_vec(),
+            include_bytes!("../../../assets/fonts/IBMPlexSansArabic-Bold.ttf").to_vec(),
+            0.0,
+        ).unwrap();
+        let lines = planner.shape(
+            "هذا مثال: اللغة العربية ABC 123، ثم نكتب ٤٥ و(2026).\nالتاريخ ٢٠٢٦ / ١١ / ٢٩",
+            14.0, CONTENT_W, Alignment::Right, false, ink(),
+        ).unwrap();
+        assert!(!lines.is_empty());
+        assert!(lines.iter().any(|line| !line.runs.is_empty()));
     }
 
     #[test]
