@@ -6,6 +6,7 @@
 //! there is no bitmap page or separate invisible text overlay.
 
 use std::borrow::Cow;
+use std::collections::VecDeque;
 use std::ffi::{c_char, CStr, CString};
 use std::sync::Arc;
 
@@ -306,6 +307,50 @@ impl Planner {
         Ok(())
     }
 
+    /// Rebalance the final two pages only when trailing fields would spill.
+    /// Every shaped line is retained, and neither font size nor page count is
+    /// reduced by clipping content.
+    fn content_with_following(&mut self, text: &str, size: f32, following: f32) -> Result<(), String> {
+        let mut lines: VecDeque<Line> = self.shape(text, size, CONTENT_W, Alignment::Right, false, ink())?.into();
+        let mut continued = false;
+        let capacity = BOTTOM - MARGIN;
+        while !lines.is_empty() {
+            let available = BOTTOM - self.cursor;
+            let mut fit = 0usize;
+            let mut height = 0.0;
+            for line in &lines {
+                if !line.height.is_finite() || line.height <= 0.0 || line.height > capacity {
+                    return Err(format!("invalid or oversized line height: {}", line.height));
+                }
+                if height + line.height > available + 0.001 { break; }
+                height += line.height;
+                fit += 1;
+            }
+            if fit == 0 {
+                self.page();
+                continue;
+            }
+            if continued && fit == lines.len() && fit >= 2 && following > 0.0
+                && following + 6.0 <= capacity && height + following + 6.0 > available + 0.001 {
+                let mut retained = 0.0;
+                let mut best = f32::INFINITY;
+                for split in 1..fit {
+                    retained += lines[split - 1].height;
+                    let moved = height - retained;
+                    if moved + following + 6.0 > capacity + 0.001 { continue; }
+                    let difference = (self.cursor - MARGIN + retained - moved - following - 6.0).abs();
+                    if difference < best { best = difference; fit = split; }
+                }
+            }
+            for _ in 0..fit {
+                self.place_line(lines.pop_front().ok_or("missing content line")?, MARGIN)?;
+            }
+            if !lines.is_empty() { self.page(); continued = true; }
+        }
+        self.cursor += 6.0;
+        Ok(())
+    }
+
     fn field(&mut self, field: &Field, size: f32) -> Result<(), String> {
         let value = if field.value.is_empty() { "—" } else { &field.value };
         self.paragraph(&format!("{} :- {}", field.label, value), size,
@@ -381,14 +426,28 @@ pub fn render(request: Request) -> Result<Vec<u8>, String> {
         for row in &sheet.metadata_rows { planner.metadata(row, request.body_size)?; }
         if let Some(focus) = &sheet.focus { planner.field(focus, request.body_size)?; }
         planner.paragraph(&sheet.separator, request.body_size, Alignment::Center, false, muted(), 8.0)?;
-        for block in &sheet.blocks {
+        for (index, block) in sheet.blocks.iter().enumerate() {
             match block.kind {
                 BlockKind::Goals => planner.paragraph(&block.text, request.body_size, Alignment::Right, true, red(), 5.0)?,
                 BlockKind::Field => planner.field(&Field {
                     label: block.label.clone().ok_or("field has no label")?, value: block.text.clone(),
                 }, request.body_size)?,
                 BlockKind::DisplayHeading => planner.paragraph(&block.text, request.body_size, Alignment::Right, true, red(), 3.0)?,
-                BlockKind::Content => planner.paragraph(&block.text, request.body_size, Alignment::Right, false, ink(), 6.0)?,
+                BlockKind::Content => {
+                    let tail = &sheet.blocks[index + 1..];
+                    let mut following = 0.0;
+                    if tail.iter().all(|item| matches!(item.kind, BlockKind::Field)) {
+                        for item in tail {
+                            let label = item.label.as_ref().ok_or("field has no label")?;
+                            let value = if item.text.is_empty() { "—" } else { &item.text };
+                            let field = format!("{label} :- {value}");
+                            let lines = planner.shape(&field, request.body_size, CONTENT_W,
+                                                      Alignment::Right, false, ink())?;
+                            following += lines.iter().map(|line| line.height).sum::<f32>() + 3.0;
+                        }
+                    }
+                    planner.content_with_following(&block.text, request.body_size, following)?;
+                },
             }
         }
     }
@@ -536,6 +595,25 @@ mod tests {
             }
         }
         assert!(latin_x.unwrap() > arabic_x.unwrap(), "RTL starts on the right");
+    }
+
+    #[test]
+    fn balanced_content_preserves_all_shaped_glyphs() {
+        let mut planner = Planner::new(
+            FONT.to_vec(),
+            include_bytes!("../../../assets/fonts/IBMPlexSansArabic-Bold.ttf").to_vec(),
+            0.0,
+        ).unwrap();
+        let text = (0..100).map(|i| format!("L{i:03} العربية ABC 123، الرقم ٤٥."))
+            .collect::<Vec<_>>().join("\n");
+        let shaped = planner.shape(&text, 14.0, CONTENT_W, Alignment::Right, false, ink()).unwrap();
+        let expected: usize = shaped.iter().flat_map(|line| &line.runs).map(|run| run.glyphs.len()).sum();
+        planner.page();
+        planner.cursor += 150.0;
+        planner.content_with_following(&text, 14.0, 60.0).unwrap();
+        let actual: usize = planner.pages.iter().flatten().map(|run| run.glyphs.len()).sum();
+        assert_eq!(actual, expected);
+        assert!(planner.pages.len() >= 2);
     }
 
     #[test]

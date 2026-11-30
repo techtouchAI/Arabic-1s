@@ -2,6 +2,7 @@ import 'package:bayan/app.dart';
 import 'package:bayan/data/local/exam_document_exporter.dart';
 import 'package:bayan/data/local/saved_exam_store.dart';
 import 'package:bayan/domain/models/exam_paper.dart';
+import 'package:bayan/domain/models/question_print_settings.dart';
 import 'package:bayan/domain/models/saved_exam.dart';
 import 'package:bayan/presentation/screens/saved_exams_screen.dart';
 import 'package:flutter/material.dart';
@@ -109,9 +110,19 @@ void main() {
       await _settle(tester);
     }
 
-    // Reopen: the composer continues the same record.
+    // Direct export uses the shared font without rewriting the stored copy.
+    state.setAppFont(QuestionPrintFont.amiri);
+    await _settle(tester);
+    await chooseAction('تصدير Word (.docx)');
+    expect(exported!.typography.font, ExamFontChoice.amiri);
+    expect(state.savedExams.byId(record.id)!.paper.typography.font, record.paper.typography.font);
+    expect(state.savedExams.byId(record.id)!.revision, 1);
+
+    // Reopen also adopts the shared font without saving merely on open.
     await tester.tap(find.text(record.displayTitle));
     await _settle(tester);
+    expect(find.byKey(const ValueKey<String>('exam-font-amiri')), findsOneWidget);
+    expect(state.savedExams.byId(record.id)!.revision, 1);
     final school = _field('اسم المدرسة');
     await tester.ensureVisible(school);
     await _settle(tester);

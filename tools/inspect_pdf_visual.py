@@ -91,12 +91,12 @@ def inspect(path, output):
                 body = inverse.crop((0, 0, a.width, min(a.height, round(780 * 2))))
                 body_bbox = body.point(lambda value: 255 if value > 30 else 0).getbbox()
                 entry['body_ink_bbox_px_144dpi'] = list(body_bbox) if body_bbox else None
-                if path.stem == 'raster-long' and i == len(doc) - 1:
-                    # Fixed 100-line fixture: the former final page contained
-                    # only one note. This is a geometry regression, not proof
-                    # that every word or mark is correctly rendered.
+                if path.stem in ('raster-long', 'vector-long') and i == len(doc) - 1:
+                    # Fixed 100-line fixture: the former final pages contained
+                    # only a few fields. This is a geometry regression, not
+                    # proof that every word or mark is correctly rendered.
                     if body_bbox is None or body_bbox[3] - body_bbox[1] < a.height / 6:
-                        errors.append(f'page {i + 1}: unbalanced raster long fixture tail')
+                        errors.append(f'page {i + 1}: unbalanced {path.stem} fixture tail')
                 if bbox is None:
                     errors.append(f'page {i + 1}: blank rendering')
                 if path.stem == 'annual-table':

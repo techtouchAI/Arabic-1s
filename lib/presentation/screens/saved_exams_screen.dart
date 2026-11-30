@@ -7,6 +7,7 @@ import '../../core/widgets/empty_state.dart';
 import '../../data/local/exam_document_exporter.dart';
 import '../../data/local/saved_exam_backup_file.dart';
 import '../../data/local/saved_exam_store.dart';
+import '../../domain/models/exam_paper.dart';
 import '../../domain/models/saved_exam.dart';
 import '../state/app_state.dart';
 import '../state/saved_exam_library.dart';
@@ -129,7 +130,8 @@ class _SavedExamsScreenState extends State<SavedExamsScreen> {
       case _SavedExamAction.open:
         _openComposer(context, saved.id);
       case _SavedExamAction.export:
-        await _export(messenger, saved);
+        final sharedFont = ExamFontChoice.fromAppFont(AppScope.of(context).appFont);
+        await _export(messenger, saved, sharedFont);
       case _SavedExamAction.duplicate:
         library.duplicate(saved.id);
         messenger.showSnackBar(
@@ -153,10 +155,13 @@ class _SavedExamsScreenState extends State<SavedExamsScreen> {
   Future<void> _export(
     ScaffoldMessengerState messenger,
     SavedExamPaper saved,
+    ExamFontChoice sharedFont,
   ) async {
     final exporter = widget.onExport ?? const ExamDocumentExporter().exportDocx;
+    // Export an effective copy; the saved paper and backup remain unchanged.
+    final paper = saved.paper.copyWith(typography: saved.paper.typography.copyWith(font: sharedFont));
     try {
-      final outcome = await exporter(saved.paper);
+      final outcome = await exporter(paper);
       switch (outcome.kind) {
         case ExportOutcomeKind.savedToFile:
           messenger.showSnackBar(SnackBar(

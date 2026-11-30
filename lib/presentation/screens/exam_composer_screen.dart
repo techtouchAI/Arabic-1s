@@ -75,11 +75,12 @@ class _ExamComposerScreenState extends State<ExamComposerScreen> {
         initialPaper: saved?.paper,
         history: state.examGenerationHistory,
       );
-      if (saved == null) {
-        controller.updateTypography(controller.paper.typography.copyWith(
-          font: ExamFontChoice.fromAppFont(state.appFont),
-        ));
-      }
+      // Apply the current shared font also when reopening an older paper.
+      // This happens before the autosaver is attached, so merely opening a
+      // saved paper does not rewrite the stored record.
+      controller.updateTypography(controller.paper.typography.copyWith(
+        font: ExamFontChoice.fromAppFont(state.appFont),
+      ));
       _controller = controller;
       _autosaver = ExamAutosaver(
         controller: controller,
