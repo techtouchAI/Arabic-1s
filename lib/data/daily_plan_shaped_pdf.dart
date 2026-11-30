@@ -15,6 +15,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../domain/models/daily_plan_document.dart';
 import '../domain/models/study_plan.dart';
+import '../domain/services/pdf_page_balance.dart';
 
 /// Builds daily-plan PDFs with properly shaped Arabic and continuous text.
 /// Each rasterized page also receives an invisible Unicode text layer.
@@ -276,7 +277,7 @@ class _PageWriter {
     }
   }
 
-  Future<void> paragraph(_ShapedParagraph shaped, {double gap = 3}) async {
+  Future<void> paragraph(_ShapedParagraph shaped, {double gap = 3, double followingHeight = 0}) async {
     final paragraph = shaped.paragraph;
     final metrics = paragraph.computeLineMetrics();
     if (metrics.isEmpty) return;
@@ -305,6 +306,22 @@ class _PageWriter {
         }
         throw StateError('A text line is taller than the available A4 page.');
       }
+      if (end == metrics.length && followingHeight > 0) {
+        final bottoms = <double>[
+          for (var i = 0; i < metrics.length; i++)
+            i == metrics.length - 1 ? paragraph.height : metrics[i].baseline + metrics[i].descent,
+        ];
+        end = balanceFinalParagraphBreak(
+          lineBottoms: bottoms,
+          firstLine: line,
+          sourceTop: sourceTop,
+          usedOnPage: _cursor - margin,
+          available: available,
+          pageCapacity: _bottom - margin,
+          followingHeight: gap + followingHeight,
+        );
+        sourceBottom = bottoms[end - 1];
+      }
       final height = sourceBottom - sourceTop;
       final canvas = _canvas!;
       canvas.save();
@@ -330,10 +347,12 @@ class _PageWriter {
     double? size,
     ui.TextAlign align = ui.TextAlign.right,
     double gap = 3,
+    double followingHeight = 0,
   }) => paragraph(
         _paragraph(<_Span>[_Span(value, bold: isBold, color: color)],
             width: _width, fontSize: size ?? _bodySize, align: align),
         gap: gap,
+        followingHeight: followingHeight,
       );
 
   List<_Span> _fieldSpans(String label, String value) => <_Span>[
@@ -418,7 +437,8 @@ class _PageWriter {
     final focus = sheet.focus;
     if (focus != null) await field(focus.label, focus.value);
     await text(sheet.separator, color: muted, align: ui.TextAlign.center, gap: 8);
-    for (final block in sheet.blocks) {
+    for (var index = 0; index < sheet.blocks.length; index++) {
+      final block = sheet.blocks[index];
       switch (block.kind) {
         case DailyPlanBlockKind.goals:
           await text(block.text, isBold: true, color: red, gap: 5);
@@ -427,7 +447,19 @@ class _PageWriter {
         case DailyPlanBlockKind.displayHeading:
           await text(block.text, isBold: true, color: red, gap: 3);
         case DailyPlanBlockKind.content:
-          await text(block.text, gap: 6);
+          // Measure the actual subsequent fields at the same width and size.
+          // Rebalance only a paragraph that already spans pages and whose
+          // short tail would otherwise spill onto a separate page.
+          final following = sheet.blocks.skip(index + 1);
+          var followingHeight = 0.0;
+          if (following.every((item) => item.kind == DailyPlanBlockKind.field)) {
+            for (final item in following) {
+              final shaped = _paragraph(_fieldSpans(item.label!, item.text),
+                  width: _width, fontSize: _bodySize);
+              followingHeight += shaped.paragraph.height + 3;
+            }
+          }
+          await text(block.text, gap: 6, followingHeight: followingHeight);
       }
     }
     await finishPage();

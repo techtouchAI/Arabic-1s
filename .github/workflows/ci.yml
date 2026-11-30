@@ -273,6 +273,19 @@ jobs:
           status=$?
           python3 tools/ci_report.py test "$RUNNER_TEMP/visual-fixture.json" "$status"
           exit $status
+      - name: Measure each daily renderer in three fresh test processes
+        env:
+          PDF_BENCH_OUTPUT: ${{ runner.temp }}/visual-pdf/benchmark
+          NATIVE_DAILY_PDF_LIBRARY: ${{ github.workspace }}/native/daily_plan_pdf/target/release/libbayan_daily_plan_pdf.so
+        run: |
+          set -euo pipefail
+          for engine in raster vector; do
+            for iteration in 1 2 3; do
+              PDF_BENCH_ENGINE="$engine" PDF_BENCH_ITERATION="$iteration" \
+                flutter test test/pdf_performance_fixture_test.dart
+            done
+          done
+          python tools/summarize_pdf_benchmark.py "$PDF_BENCH_OUTPUT"
       - name: Render and screen A4 fixtures in two PDF readers
         run: |
           python -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2 Pillow==11.3.0

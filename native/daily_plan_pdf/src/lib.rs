@@ -539,6 +539,38 @@ mod tests {
     }
 
     #[test]
+    fn rtl_multiline_latin_arabic_digits_and_punctuation() {
+        let mut planner = Planner::new(
+            FONT.to_vec(),
+            include_bytes!("../../../assets/fonts/IBMPlexSansArabic-Bold.ttf").to_vec(),
+            0.0,
+        ).unwrap();
+        let input = "A1 العربية (12)، ABC!\nB2 العربية (34)، XYZ؟";
+        let lines = planner.shape(input, 14.0, CONTENT_W, Alignment::Right, false, ink()).unwrap();
+        assert_eq!(lines.len(), 2);
+        let source = &lines[0].runs[0].text;
+        for (line, marker, arabic, digits) in [
+            (&lines[0], "A1", source.find("العربية").unwrap(), "12"),
+            (&lines[1], "B2", source.rfind("العربية").unwrap(), "34"),
+        ] {
+            let marker_index = source.find(marker).unwrap();
+            let digits_index = source.find(digits).unwrap();
+            let mut positions = [None; 4];
+            for run in &line.runs {
+                let mut x = run.x;
+                for glyph in &run.glyphs {
+                    for (i, byte) in [marker_index, arabic, digits_index, digits_index + 1].iter().enumerate() {
+                        if glyph.text_range.contains(byte) { positions[i] = Some(x); }
+                    }
+                    x += glyph.x_advance * run.size;
+                }
+            }
+            assert!(positions[0].unwrap() > positions[1].unwrap(), "{marker} must start at the RTL right edge");
+            assert!(positions[2].unwrap() < positions[3].unwrap(), "digits must remain left-to-right");
+        }
+    }
+
+    #[test]
     fn refuses_to_attach_ranges_to_different_glyphs() {
         let mut glyphs = layout_glyphs();
         glyphs[0].glyph_id = GlyphId::new(0);
