@@ -41,10 +41,11 @@ class StudyLibrary {
   final List<GlossaryTerm> glossary;
   final List<TextbookExerciseSolution> exerciseSolutions;
 
-  TextbookExerciseSolution? textbookSolution(String unitId, String topicId, int index, String prompt) {
+  TextbookExerciseSolution? textbookSolution(String unitId, String topicId, int index, String prompt,
+      {String field = 'bullets'}) {
     for (final solution in exerciseSolutions) {
       if (solution.unitId == unitId && solution.topicId == topicId &&
-          solution.bulletIndex == index && solution.prompt == prompt) {
+          solution.field == field && solution.bulletIndex == index && solution.prompt == prompt) {
         return solution;
       }
     }
@@ -85,25 +86,32 @@ class StudyLibrary {
 class TextbookExerciseSolution {
   const TextbookExerciseSolution({
     required this.unitId, required this.topicId, required this.bulletIndex,
-    required this.prompt, required this.answer, required this.sourceTopicIds,
+    required this.prompt, required this.status, required this.answer,
+    required this.reason, required this.sourceTopicIds, this.field = 'bullets',
   });
 
   factory TextbookExerciseSolution.fromJson(Map<String, dynamic> json) =>
       TextbookExerciseSolution(
         unitId: json['unitId'] as String,
         topicId: json['topicId'] as String,
+        field: (json['field'] as String?) ?? 'bullets',
         bulletIndex: json['bulletIndex'] as int,
         prompt: json['prompt'] as String,
-        answer: json['answer'] as String,
+        status: json['status'] as String,
+        answer: (json['answer'] as String?) ?? '',
+        reason: (json['reason'] as String?) ?? '',
         sourceTopicIds: (json['sourceTopicIds'] as List<dynamic>)
             .map((id) => id as String).toList(growable: false),
       );
 
   final String unitId;
   final String topicId;
+  final String field;
   final int bulletIndex;
   final String prompt;
+  final String status;
   final String answer;
+  final String reason;
   final List<String> sourceTopicIds;
 }
 

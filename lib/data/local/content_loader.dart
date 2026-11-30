@@ -56,7 +56,9 @@ class ContentLoader {
       lessons: lessons,
       glossary: glossary,
       exerciseSolutions: (solutionsJson['entries'] as List<dynamic>)
-          .where((e) => (e as Map<String, dynamic>)['status'] == 'answered')
+          .where((e) => const <String>{'answered', 'insufficient'}.contains(
+                (e as Map<String, dynamic>)['status'],
+              ))
           .map((e) => TextbookExerciseSolution.fromJson(e as Map<String, dynamic>))
           .toList(growable: false),
     );

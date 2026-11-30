@@ -11,6 +11,7 @@ saved independently. A passed measurement does not authorize a renderer.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 import subprocess
@@ -183,7 +184,9 @@ def main():
     if args.poppler:
         version = subprocess.run([args.poppler, '-v'], check=True, capture_output=True, text=True)
         versions['poppler'] = (version.stderr or version.stdout).splitlines()[0]
-    report = {'versions': versions, 'omit_optional_marks': args.omit_optional_marks, 'cases': {}}
+    report = {'versions': versions, 'font': str(args.font),
+              'font_sha256': hashlib.sha256(font_data).hexdigest(),
+              'omit_optional_marks': args.omit_optional_marks, 'cases': {}}
     manifest = {'description': 'Experimental selection coordinates; not an admitted reference PDF', 'cases': {}}
     for name, original in CASES.items():
         case = ({'lines': [without_optional_arabic_marks(line) for line in original['lines']],

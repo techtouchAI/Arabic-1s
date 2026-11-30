@@ -66,6 +66,11 @@ class _ExamComposerScreenState extends State<ExamComposerScreen> {
         initialPaper: saved?.paper,
         history: state.examGenerationHistory,
       );
+      if (saved == null) {
+        controller.updateTypography(controller.paper.typography.copyWith(
+          font: ExamFontChoice.fromAppFont(state.appFont),
+        ));
+      }
       _controller = controller;
       _autosaver = ExamAutosaver(
         controller: controller,

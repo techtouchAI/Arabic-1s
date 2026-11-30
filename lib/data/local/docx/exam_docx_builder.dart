@@ -34,6 +34,7 @@ import 'dart:typed_data';
 import '../../../core/utils/arabic_text.dart';
 import '../../../domain/models/exam_paper.dart';
 import '../../../domain/services/exam_layout_plan.dart';
+import 'embedded_docx_fonts.dart';
 import 'stored_zip_writer.dart';
 
 class ExamDocxBuilder {
@@ -44,19 +45,27 @@ class ExamDocxBuilder {
   static const int marginDxa = 720;
   static const int printableWidthDxa = pageWidthDxa - (marginDxa * 2); // 10466
 
-  static Uint8List build(ArabicExamPaper paper) {
-    final fontName = paper.typography.font.family;
+  static Uint8List build(ArabicExamPaper paper, {EmbeddedDocxFonts? embeddedFonts}) {
+    if (embeddedFonts != null && paper.typography.font.bundledFont == null) {
+      throw ArgumentError('Only the chosen bundled font may be embedded');
+    }
+    final fontName = paper.typography.font.wordFamily;
     final entries = <String, List<int>>{
-      '[Content_Types].xml': utf8.encode(_contentTypesXml),
+      '[Content_Types].xml': utf8.encode(embeddedFonts == null
+          ? _contentTypesXml
+          : _contentTypesXml.replaceFirst('<Override', '${EmbeddedDocxFonts.contentType}<Override')),
       '_rels/.rels': utf8.encode(_rootRelsXml),
       'docProps/core.xml': utf8.encode(_corePropsXml(paper)),
       'docProps/app.xml': utf8.encode(_appPropsXml),
       'word/_rels/document.xml.rels': utf8.encode(_documentRelsXml),
       'word/styles.xml': utf8.encode(_stylesXml(paper)),
-      'word/fontTable.xml': utf8.encode(_fontTableXml(fontName)),
-      'word/settings.xml': utf8.encode(_settingsXml),
+      'word/fontTable.xml': utf8.encode(_fontTableXml(fontName, embedded: embeddedFonts != null)),
+      'word/settings.xml': utf8.encode(embeddedFonts == null
+          ? _settingsXml
+          : _settingsXml.replaceFirst('<w:defaultTabStop', '<w:embedTrueTypeFonts/><w:defaultTabStop')),
       'word/numbering.xml': utf8.encode(_numberingXml(fontName)),
       'word/document.xml': utf8.encode(_documentXml(paper)),
+      if (embeddedFonts != null) ...embeddedFonts.parts,
     };
     return buildStoredZip(entries);
   }
@@ -66,7 +75,7 @@ class ExamDocxBuilder {
     final headingHalfPt = paper.typography.headingSizePt * 2;
     // The reference header uses regular 14-point text independently of the body.
     const headerHalfPt = ExamHeaderLayout.fontSizePt * 2;
-    final font = _esc(paper.typography.font.family);
+    final font = _esc(paper.typography.font.wordFamily);
 
     final buf = StringBuffer()
       ..write('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>')
@@ -405,7 +414,7 @@ class ExamDocxBuilder {
       '</Properties>';
 
   static String _stylesXml(ArabicExamPaper paper) {
-    final font = _esc(paper.typography.font.family);
+    final font = _esc(paper.typography.font.wordFamily);
     final halfPt = paper.typography.bodySizePt * 2;
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
@@ -424,11 +433,13 @@ class ExamDocxBuilder {
         '</w:styles>';
   }
 
-  static String _fontTableXml(String fontName) {
+  static String _fontTableXml(String fontName, {required bool embedded}) {
     final f = _esc(fontName);
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<w:fonts xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
-        '<w:font w:name="$f"><w:charset w:val="00"/><w:family w:val="swiss"/><w:pitch w:val="variable"/></w:font>'
+        '<w:fonts xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        '<w:font w:name="$f"><w:charset w:val="00"/><w:family w:val="swiss"/><w:pitch w:val="variable"/>'
+        '${embedded ? EmbeddedDocxFonts.fontTableElements : ''}</w:font>'
         '<w:font w:name="Arial"><w:charset w:val="00"/><w:family w:val="swiss"/><w:pitch w:val="variable"/></w:font>'
         '<w:font w:name="Times New Roman"><w:charset w:val="00"/><w:family w:val="roman"/><w:pitch w:val="variable"/></w:font>'
         '</w:fonts>';

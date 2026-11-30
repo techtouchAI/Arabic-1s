@@ -50,6 +50,14 @@ enum QuestionPrintFont {
   final String label;
   final String regularAsset;
   final String boldAsset;
+
+  /// The embedded font's OpenType family name used by Word, which may differ
+  /// from Flutter's local family alias.
+  String get wordFamily => switch (this) {
+        QuestionPrintFont.plex => 'IBM Plex Sans Arabic',
+        QuestionPrintFont.kufi => 'Noto Kufi Arabic',
+        _ => family,
+      };
 }
 
 /// What the student-summary printer produces.

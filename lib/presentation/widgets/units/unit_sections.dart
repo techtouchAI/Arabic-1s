@@ -122,21 +122,9 @@ class TopicCard extends StatelessWidget {
                   accent: accent,
                   isExercise: topic.kind == 'exercises',
                 ),
-              if (topic.kind == 'exercises')
-                if (state.library.textbookSolution(unit.id, topic.id, i, topic.bullets[i])
-                    case final solution?)
-                  ExpansionTile(
-                    title: const Text('إجابة مقترحة من مادة الكتاب'),
-                    tilePadding: EdgeInsets.zero,
-                    childrenPadding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                    children: <Widget>[
-                      SelectableText(solution.answer, style: theme.textTheme.bodyMedium),
-                      Text(
-                        'المصدر: ${unit.topics.where((t) => solution.sourceTopicIds.contains(t.id)).map((t) => t.title).join('، ')}',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
+              if (state.library.textbookSolution(unit.id, topic.id, i, topic.bullets[i])
+                  case final solution?)
+                _SolutionDetails(solution: solution, unit: unit),
             ],
 
             // تقويم اللسان structured comparison cards
@@ -200,6 +188,9 @@ class TopicCard extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (state.library.textbookSolution(unit.id, topic.id, j, topic.listItems[j],
+                          field: 'listItems') case final solution?)
+                        _SolutionDetails(solution: solution, unit: unit),
                     ],
                   ],
                 ),
@@ -208,6 +199,35 @@ class TopicCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _SolutionDetails extends StatelessWidget {
+  const _SolutionDetails({required this.solution, required this.unit});
+
+  final TextbookExerciseSolution solution;
+  final Unit unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ExpansionTile(
+      title: Text(solution.status == 'insufficient'
+          ? 'المادة غير كافية للإجابة'
+          : 'إجابة مقترحة من مادة الكتاب'),
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      children: <Widget>[
+        SelectableText(
+          solution.status == 'insufficient' ? solution.reason : solution.answer,
+          style: theme.textTheme.bodyMedium,
+        ),
+        Text(
+          'المصدر: ${unit.topics.where((t) => solution.sourceTopicIds.contains(t.id)).map((t) => t.title).join('، ')}',
+          style: theme.textTheme.bodySmall,
+        ),
+      ],
     );
   }
 }

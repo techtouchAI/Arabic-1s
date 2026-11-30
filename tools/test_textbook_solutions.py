@@ -19,8 +19,13 @@ class TextbookSolutionsAuditTest(unittest.TestCase):
         self.assertEqual(result['errors'], [])
         self.assertEqual(result['exercise_topics'], 55)
         self.assertEqual(result['exercise_fragments'], 752)
-        self.assertEqual(result['reviewed_fragments'], 6)
-        self.assertEqual(result['pending_fragments'], 746)
+        self.assertEqual(result['pending_fragments'], 752 - result['reviewed_fragments'])
+        self.assertEqual(result['all_topic_fragments'], 2200)
+        self.assertEqual(result['all_topic_pending'], 2200 - len(self.records))
+        self.assertGreater(result['outside_exercise_question_mark_candidates'], 0)
+        self.assertGreater(result['all_topic_pending'], 0)
+        self.assertGreater(result['pending_fragments'], 0)
+        self.assertGreaterEqual(result['status_counts'].get('insufficient', 0), 1)
 
     def test_stale_question_duplicate_and_wrong_source_are_rejected(self):
         modified = copy.deepcopy(self.records)

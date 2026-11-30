@@ -9,7 +9,7 @@ DEPS = ('fontTools', 'uharfbuzz', 'pypdf', 'pymupdf', 'pypdfium2', 'bidi')
 HAVE_DEPS = all(importlib.util.find_spec(name) for name in DEPS)
 if HAVE_DEPS:
     from pdf_paragraph_lab import CASES, layout, selection_manifest, visual_runs
-    from pdf_representation_lab import decode_stream, make_pdf
+    from pdf_representation_lab import decode_stream, make_pdf, shape
 
 
 @unittest.skipUnless(HAVE_DEPS, 'install paragraph research dependencies')
@@ -25,6 +25,17 @@ class ParagraphFixtureTest(unittest.TestCase):
         self.assertEqual(''.join(line[r['start']:r['end']] for r in sorted(runs, key=lambda r: r['start'])), line)
         self.assertTrue(any(r['level'] % 2 == 0 and 'ABC 123' in line[r['start']:r['end']] for r in runs))
         self.assertEqual(line[runs[0]['start']:runs[0]['end']], ' في الدرس')
+
+    def test_amiri_native_lam_alef_has_two_source_components_without_splitting(self):
+        font = Path('assets/fonts/Amiri-Regular.ttf').read_bytes()
+        glyphs, _ = shape(font, 'لا')
+        self.assertEqual(len(glyphs), 2)
+        self.assertEqual([g.source for g in sorted(glyphs, key=lambda g: g.start)], ['ل', 'ا'])
+        # The comparison is about native HarfBuzz shaping, not proof that the
+        # full paragraphs, viewer selection or visual rendering pass.
+        plex, _ = shape(self.font, 'لا')
+        self.assertEqual(len(plex), 1)
+        self.assertEqual(plex[0].source, 'لا')
 
     def test_explicit_controls_and_mirrored_punctuation_are_rejected(self):
         for text in ('مثال \u2066ABC\u2069', 'نص (مثال)'):

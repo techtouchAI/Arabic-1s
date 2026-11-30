@@ -145,6 +145,8 @@ jobs:
         run: python tools/pdf_paragraph_lab.py --out "$RUNNER_TEMP/pdf-representation-lab/paragraphs"
       - name: Compare paragraphs without optional Arabic marks (research only)
         run: python tools/pdf_paragraph_lab.py --omit-optional-marks --out "$RUNNER_TEMP/pdf-representation-lab/paragraphs-unvowelled"
+      - name: Compare native Amiri ligature components (research only)
+        run: python tools/pdf_paragraph_lab.py --font assets/fonts/Amiri-Regular.ttf --omit-optional-marks --out "$RUNNER_TEMP/pdf-representation-lab/paragraphs-amiri"
       - name: Isolate mark geometry from Unicode mapping
         run: python tools/pdf_mark_composite_lab.py --out "$RUNNER_TEMP/pdf-representation-lab/mark-composite"
       - name: Install desktop viewer automation

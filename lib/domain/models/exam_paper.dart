@@ -6,17 +6,35 @@
 /// - `الدور الثاني 2025.docx`
 library;
 
+import 'question_print_settings.dart';
+
 enum ExamFontChoice {
   arial('Arial', 'Arial (الرسمي المعتمد في نماذج الوزارة)'),
   timesNewRoman('Times New Roman', 'Times New Roman (كلاسيكي للطباعة)'),
   simplifiedArabic('Simplified Arabic', 'Simplified Arabic (مبسط واضح)'),
   cairo('Cairo', 'Cairo (عصري واضح)'),
-  amiri('Amiri', 'Amiri (نسخ مطبعي)');
+  amiri('Amiri', 'Amiri (نسخ مطبعي)'),
+  plex('IBMPlexSansArabic', 'IBM Plex Sans Arabic'),
+  tajawal('Tajawal', 'Tajawal'),
+  almarai('Almarai', 'Almarai'),
+  kufi('NotoKufiArabic', 'Noto Kufi Arabic');
 
   const ExamFontChoice(this.family, this.label);
 
   final String family;
   final String label;
+
+  QuestionPrintFont? get bundledFont {
+    for (final font in QuestionPrintFont.values) {
+      if (font.family == family) return font;
+    }
+    return null;
+  }
+
+  String get wordFamily => bundledFont?.wordFamily ?? family;
+
+  static ExamFontChoice fromAppFont(QuestionPrintFont font) =>
+      values.firstWhere((choice) => choice.family == font.family);
 }
 
 enum ExamItemLayout {

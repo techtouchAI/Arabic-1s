@@ -260,3 +260,17 @@ produced `يف` for `في` in all three extractors; PDFium also reconstructed
 results. This explains why dropping marks alone does not resolve these
 fixtures. These observations do not identify a universally valid way to split
 or remap either glyph.
+
+### Amiri comparison
+
+A separate unvowelled local run with the bundled Amiri regular face
+(`--font assets/fonts/Amiri-Regular.ttf --omit-optional-marks`) was compared
+using the same MuPDF, PDFium and Poppler wasm versions as above. For this font
+HarfBuzz shapes `لا` as two native glyphs with separate logical source ranges;
+no outline splitting is involved. One connected paragraph matched all three
+extractors after the laboratory normalization with visual and logical ordering,
+without ActualText. The ligature paragraph still failed PDFium on a line-end
+space; other paragraphs had word-spacing and mixed-direction failures. This is
+neither exact raw-copy nor interactive-copy evidence, nor a visual or layout
+acceptance test. A separate CI research run records font path and SHA-256; it
+is not an admission gate and does not replace the existing PDF engine.
