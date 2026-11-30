@@ -121,6 +121,26 @@ with layout; this is an implementation change, not yet evidence of reader
 compatibility. Ligatures, bidi controls and line-break context remain to be
 validated.
 
+In CI 46403278104 the revised engine built, its Rust tests passed and the
+actual Dart FFI generated both application fixtures, but it still failed the
+screen: all three readers recovered the Arabic sentence 0/100 times, and
+MuPDF and PDFium search failed. The first page had no images, zero
+`/ActualText` spans and 216 `/ReversedChars` spans. PDFium split marks onto
+separate extracted lines; MuPDF inserted spaces and line breaks. These
+observations do not isolate a single cause, and do not establish visual parity.
+The native candidate remains disconnected from the production export button.
+
+## Independent Pango architecture screen
+
+`tools/probe_pango_pdf.py` screens a different stack: HTML/CSS pagination,
+Pango shaping and WeasyPrint PDF serialization. It uses an explicitly bundled
+font and the same independent reader gate, including shaping, mixed text,
+explicit isolates and a long 100-marker section. The dedicated CI job reports
+results as research, not an application acceptance pass. This is not an
+Android/Windows integration and says nothing yet about Flutter preview parity,
+interactive copy or native deployment. A failed screen cannot authorize the
+stack; a passing screen would only justify further architectural evaluation.
+
 ## Application integration and admission
 
 `DailyPlanDocument` now supplies the same logical content, fallback values,
