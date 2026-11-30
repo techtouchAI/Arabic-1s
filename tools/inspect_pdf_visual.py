@@ -36,6 +36,25 @@ def annual_header_visible(image):
     return False
 
 
+def annual_summary_band_height(image):
+    """Measure the light-teal summary band in the fixed annual fixture.
+
+    A very tall band exposed the total being wrapped one character per line
+    in the narrow index column. This cannot prove the words themselves are
+    correct or readable; it is only a targeted geometry regression.
+    """
+    rgb = image.convert('RGB')
+    width, height = rgb.size
+    pixels = rgb.load()
+    rows = []
+    for y in range(height):
+        count = sum(1 for x in range(width)
+                    if (lambda c: 180 < c[0] < 230 and c[1] > 225 and c[2] > 215)(pixels[x, y]))
+        if count > width * 0.70:
+            rows.append(y)
+    return (rows[-1] - rows[0] + 1) * A4[1] / height if rows else None
+
+
 def inspect(path, output):
     errors = []
     pages = []
@@ -78,6 +97,11 @@ def inspect(path, output):
                     entry['fixture_header_visible'] = annual_header_visible(a)
                     if not entry['fixture_header_visible']:
                         errors.append(f'page {i + 1}: annual fixture table header not visible')
+                    if i == len(doc) - 1:
+                        band = annual_summary_band_height(a)
+                        entry['fixture_summary_band_height_pt'] = round(band, 1) if band else None
+                        if band is None or band > 80:
+                            errors.append(f'page {i + 1}: missing or excessively wrapped annual fixture summary')
                 if i < len(other):
                     p = other[i]
                     try:

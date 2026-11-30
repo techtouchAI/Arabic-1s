@@ -160,6 +160,7 @@ class StudyPlanPdf {
               padding: const pw.EdgeInsets.only(top: 10),
               child: _annualTable(plans, bodyStyle, boldBody),
             ),
+            _annualTotals(plans, boldBody),
           ],
           footer: (pw.Context ctx) => pw.Container(
             margin: const pw.EdgeInsets.only(top: 12),
@@ -293,20 +294,6 @@ class StudyPlanPdf {
                   ))
               .toList(growable: false),
         ),
-      pw.TableRow(
-        decoration: const pw.BoxDecoration(color: _total),
-        children: <pw.Widget>[
-          for (var i = 0; i < visible.length; i++)
-            cell(
-              i == 0
-                  ? 'المجموع: ${toArabicDigits(plans.totalTeachingDays)} يوماً دراسياً'
-                  : (i == 1 ? '— الفصول: ${toArabicDigits(plans.totalWeeks)} أسبوعاً' : ''),
-              bold: true,
-              center: true,
-              background: _total,
-            ),
-        ],
-      ),
     ];
 
     final columnWidths = <int, pw.TableColumnWidth>{
@@ -318,6 +305,25 @@ class StudyPlanPdf {
       columnWidths: columnWidths,
       border: pw.TableBorder.all(color: _line, width: 0.5),
       children: <pw.TableRow>[header, ...dataRows],
+    );
+  }
+
+  /// Totals are not table cells: the first visible column may be the narrow
+  /// index column, and the summary must remain legible with any column set.
+  static pw.Widget _annualTotals(StudyPlans plans, pw.TextStyle style) {
+    return pw.Container(
+      padding: const pw.EdgeInsets.all(6),
+      decoration: pw.BoxDecoration(
+        color: _total,
+        border: pw.Border.all(color: _line, width: 0.5),
+      ),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        children: <pw.Widget>[
+          pw.Text(_pdfSafe('المجموع: ${toArabicDigits(plans.totalTeachingDays)} يوماً دراسياً'), style: style),
+          pw.Text(_pdfSafe('الفصول: ${toArabicDigits(plans.totalWeeks)} أسبوعاً'), style: style),
+        ],
+      ),
     );
   }
 }

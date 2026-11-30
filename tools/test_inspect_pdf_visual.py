@@ -6,7 +6,7 @@ from pathlib import Path
 HAS_DEPS = all(importlib.util.find_spec(name) is not None for name in ('pymupdf', 'pypdfium2', 'PIL'))
 if HAS_DEPS:
     import pymupdf as fitz
-    from inspect_pdf_visual import annual_header_visible, inspect
+    from inspect_pdf_visual import annual_header_visible, annual_summary_band_height, inspect
     from PIL import Image, ImageDraw
 
 
@@ -19,6 +19,15 @@ class VisualPdfScreenTest(unittest.TestCase):
         self.assertFalse(annual_header_visible(image))
         draw.rectangle((28, 110, 567, 150), fill=(15, 118, 110))
         self.assertTrue(annual_header_visible(image))
+
+    def test_annual_summary_geometry_regression(self):
+        before = Image.open(Path(__file__).resolve().parent.parent /
+                            'docs/pdf-visual-evidence/annual-summary-before-be9b04f.jpg')
+        self.assertGreater(annual_summary_band_height(before), 80)
+        healthy = Image.new('RGB', (595, 842), 'white')
+        ImageDraw.Draw(healthy).rectangle((28, 350, 567, 388), fill=(204, 251, 241))
+        self.assertLess(annual_summary_band_height(healthy), 80)
+        self.assertIsNone(annual_summary_band_height(Image.new('RGB', (595, 842), 'white')))
 
     def test_image_page_without_font_or_text_is_not_rejected_for_semantics(self):
         with tempfile.TemporaryDirectory() as tmp:
