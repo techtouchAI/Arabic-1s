@@ -116,6 +116,69 @@ jobs:
           path: ${{ runner.temp }}/daily-pdf-review/
           if-no-files-found: ignore
 
+  native-daily-pdf:
+    name: Native daily-plan PDF acceptance (candidate)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Compile the actual native renderer
+        run: |
+          set +e
+          cargo build --release --manifest-path native/daily_plan_pdf/Cargo.toml > "$RUNNER_TEMP/native-build.log" 2>&1
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            python3 tools/ci_report.py log "$RUNNER_TEMP/native-build.log"
+          fi
+          exit $status
+      - name: Restore the Flutter SDK
+        id: sdk
+        uses: actions/cache@v4
+        with:
+          path: ~/flutter
+          key: flutter-sdk-linux-${{ env.FLUTTER_VERSION }}
+      - name: Install the official Flutter SDK
+        if: steps.sdk.outputs.cache-hit != 'true'
+        run: |
+          curl -fL --retry 3 -o /tmp/flutter.tar.xz \
+            "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          tar xf /tmp/flutter.tar.xz -C "$HOME"
+      - name: Put Flutter on the PATH
+        run: |
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+          git config --global --add safe.directory "$HOME/flutter"
+      - name: Render application fixtures via Dart FFI
+        env:
+          NATIVE_DAILY_PDF_FIXTURES: ${{ runner.temp }}/native-daily-pdf
+          NATIVE_DAILY_PDF_LIBRARY: ${{ github.workspace }}/native/daily_plan_pdf/target/release/libbayan_daily_plan_pdf.so
+        run: |
+          flutter pub get
+          set +e
+          flutter test test/native_daily_pdf_fixture_test.dart > "$RUNNER_TEMP/native-fixture.log" 2>&1
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            python3 tools/ci_report.py log "$RUNNER_TEMP/native-fixture.log"
+          fi
+          exit $status
+      - name: Verify actual native exports with three PDF readers
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+          python3 -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2
+          set +e
+          python3 tools/inspect_daily_pdf.py "$RUNNER_TEMP/native-daily-pdf" > "$RUNNER_TEMP/native-audit.log" 2>&1
+          status=$?
+          cat "$RUNNER_TEMP/native-audit.log"
+          if [ "$status" -ne 0 ]; then
+            python3 tools/ci_report.py log "$RUNNER_TEMP/native-audit.log"
+          fi
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-daily-pdf-review
+          path: ${{ runner.temp }}/native-daily-pdf/
+          if-no-files-found: ignore
+
   android:
     name: Android APK
     runs-on: ubuntu-latest

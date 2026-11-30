@@ -26,3 +26,6 @@ layout-report.txt
 
 # Local Python tool environment
 .venv/
+
+# Native Rust build output (the lockfile remains tracked).
+native/daily_plan_pdf/target/

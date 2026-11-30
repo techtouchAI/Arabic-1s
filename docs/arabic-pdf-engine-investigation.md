@@ -81,6 +81,26 @@ behavior. In CI run 46317306764, before the explicit-isolate case was added, Pop
 exact extraction was 0/8 for 12 faces and 1/8 for each Amiri face; all faces
 failed the overall screen.
 
+## Legacy file: traced cause, not inferred from extraction alone
+
+`tools/analyze_daily_pdf_structure.py` inspects the actual application fixture,
+decodes its `TJ` operand through that font's `ToUnicode` CMap, records text
+render mode and position, and compares the same page in three engines. In CI
+run 46396825885, page 1's `L000` operator used `/Identity-H`, with no unmapped
+codes; mapping in stream order produced exactly the original sentence. The
+operator was `3 Tr` (invisible text), the page contained a raster image, and
+no `/ActualText` was present in that page stream. MuPDF reported the Arabic
+in reverse word/character order, PDFium also reversed the Latin marker, and
+Poppler added directional controls while producing a different ordering.
+
+Thus, for this particular file, neither a reversed stored string nor a wrong
+per-character ToUnicode map explains the observed reversal. The visible
+shaping is baked into a separate bitmap; the hidden text uses nominal glyph
+metrics, not the positioned shaped glyphs. Reader text reconstruction from
+that separate content and its geometry yields different orders. This finding
+does not prove that every PDF with correct stream order or ToUnicode will
+extract correctly, or that reader-independent extraction is impossible.
+
 ## Application integration and admission
 
 `DailyPlanDocument` now supplies the same logical content, fallback values,

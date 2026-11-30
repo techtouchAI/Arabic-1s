@@ -1,0 +1,372 @@
+//! Candidate native daily-plan renderer. Not enabled for production until the
+//! application's full reader, visual and platform acceptance suite passes.
+//!
+//! Layout uses Parley (Unicode BiDi, HarfRust shaping, and line breaking).
+//! Krilla serializes the *same visible glyphs* and their source byte ranges;
+//! there is no bitmap page or separate invisible text overlay.
+
+use std::borrow::Cow;
+use std::ffi::{c_char, CStr, CString};
+use std::sync::Arc;
+
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
+use krilla::color::rgb;
+use krilla::geom::Point;
+use krilla::page::PageSettings;
+use krilla::paint::Fill;
+use krilla::text::{Font, GlyphId, KrillaGlyph};
+use krilla::Document;
+use parley::fontique::{Blob, Collection, CollectionOptions};
+use parley::style::{FontFamily, FontStack, FontWeight, StyleProperty};
+use parley::{Alignment, AlignmentOptions, FontContext, LayoutContext, LineHeight};
+use serde::Deserialize;
+
+const PAGE_W: f32 = 595.276;
+const PAGE_H: f32 = 841.89;
+const MARGIN: f32 = 28.0;
+const FOOTER_SPACE: f32 = 24.0;
+const CONTENT_W: f32 = PAGE_W - MARGIN * 2.0;
+const BOTTOM: f32 = PAGE_H - MARGIN - FOOTER_SPACE;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Request {
+    pub regular_font: String,
+    pub bold_font: String,
+    pub body_size: f32,
+    pub heading_size: f32,
+    pub line_spacing: f32,
+    pub include_cover: bool,
+    pub teacher_name: Option<String>,
+    pub sheets: Vec<Sheet>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Sheet {
+    pub title: String,
+    pub metadata_rows: Vec<MetadataRow>,
+    pub focus: Option<Field>,
+    pub separator: String,
+    pub blocks: Vec<Block>,
+}
+
+#[derive(Deserialize)]
+pub struct MetadataRow {
+    pub right: Field,
+    pub left: Field,
+}
+
+#[derive(Deserialize)]
+pub struct Field {
+    pub label: String,
+    pub value: String,
+}
+
+#[derive(Deserialize)]
+pub struct Block {
+    pub kind: BlockKind,
+    pub label: Option<String>,
+    pub text: String,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BlockKind {
+    Goals,
+    Field,
+    DisplayHeading,
+    Content,
+}
+
+struct PaintRun {
+    font: Font,
+    glyphs: Vec<KrillaGlyph>,
+    text: Arc<str>,
+    size: f32,
+    x: f32,
+    baseline: f32,
+    color: rgb::Color,
+}
+
+struct Line {
+    height: f32,
+    runs: Vec<PaintRun>,
+}
+
+struct Planner {
+    font_context: FontContext,
+    layout_context: LayoutContext<[u8; 4]>,
+    family: String,
+    pages: Vec<Vec<PaintRun>>,
+    cursor: f32,
+    line_spacing: f32,
+}
+
+impl Planner {
+    fn new(regular: Vec<u8>, bold: Vec<u8>, line_spacing: f32) -> Result<Self, String> {
+        let mut collection = Collection::new(CollectionOptions {
+            shared: false,
+            system_fonts: false,
+        });
+        let families = collection.register_fonts(Blob::from(regular), None);
+        let family_id = families.first().ok_or("regular font cannot be registered")?.0;
+        let family = collection.family_name(family_id).ok_or("font has no family name")?.to_owned();
+        if collection.register_fonts(Blob::from(bold), None).is_empty() {
+            return Err("bold font cannot be registered".into());
+        }
+        Ok(Self {
+            font_context: FontContext { collection, source_cache: Default::default() },
+            layout_context: LayoutContext::new(),
+            family,
+            pages: Vec::new(),
+            cursor: MARGIN,
+            line_spacing,
+        })
+    }
+
+    fn page(&mut self) {
+        self.pages.push(Vec::new());
+        self.cursor = MARGIN;
+    }
+
+    fn ensure_space(&mut self, height: f32) -> Result<(), String> {
+        if !height.is_finite() || height <= 0.0 || height > BOTTOM - MARGIN {
+            return Err(format!("invalid or oversized line height: {height}"));
+        }
+        if self.pages.is_empty() || self.cursor + height > BOTTOM + 0.001 {
+            self.page();
+        }
+        Ok(())
+    }
+
+    /// Shape and break one paragraph; each glyph retains its source UTF-8
+    /// byte range, including multi-codepoint ligatures and marks.
+    fn shape(&mut self, text: &str, size: f32, width: f32, align: Alignment,
+             bold: bool, color: rgb::Color) -> Result<Vec<Line>, String> {
+        if text.is_empty() {
+            return Ok(Vec::new());
+        }
+        let source: Arc<str> = Arc::from(text);
+        let mut builder = self.layout_context.ranged_builder(&mut self.font_context, text, 1.0, false);
+        builder.push_default(StyleProperty::FontSize(size));
+        builder.push_default(StyleProperty::LineHeight(LineHeight::FontSizeRelative(
+            1.2 + self.line_spacing / size,
+        )));
+        builder.push_default(StyleProperty::FontStack(FontStack::List(Cow::Owned(vec![
+            FontFamily::Named(Cow::Owned(self.family.clone())),
+        ]))));
+        if bold {
+            builder.push_default(StyleProperty::FontWeight(FontWeight::BOLD));
+        }
+        let mut layout = builder.build(text);
+        layout.break_all_lines(Some(width));
+        layout.align(Some(width), align, AlignmentOptions::default());
+        let mut lines = Vec::new();
+        for line in layout.lines() {
+            let metrics = line.metrics();
+            let mut x = metrics.offset;
+            let mut runs = Vec::new();
+            for run in line.runs() {
+                if !run.normalized_coords().is_empty() {
+                    return Err("variable font coordinates are not yet supported".into());
+                }
+                let run_font = run.font();
+                let (font_data, _) = run_font.data.clone().into_raw_parts();
+                let font = Font::new(font_data.into(), run_font.index)
+                    .ok_or("unable to embed shaped font")?;
+                let mut glyphs: Vec<KrillaGlyph> = Vec::new();
+                for cluster in run.visual_clusters() {
+                    if cluster.is_ligature_continuation() {
+                        if let Some(last) = glyphs.last_mut() {
+                            let range = cluster.text_range();
+                            last.text_range.start = last.text_range.start.min(range.start);
+                            last.text_range.end = last.text_range.end.max(range.end);
+                        } else {
+                            return Err("unattached ligature continuation".into());
+                        }
+                        continue;
+                    }
+                    for glyph in cluster.glyphs() {
+                        if glyph.id == 0 {
+                            return Err(format!("font lacks a glyph for {:?}", &text[cluster.text_range()]));
+                        }
+                        glyphs.push(KrillaGlyph::new(
+                            GlyphId::new(glyph.id), glyph.advance / size,
+                            glyph.x / size, glyph.y / size, 0.0,
+                            cluster.text_range(), None,
+                        ));
+                    }
+                }
+                let start = x;
+                x += run.advance();
+                if !glyphs.is_empty() {
+                    runs.push(PaintRun {
+                        font, glyphs, text: Arc::clone(&source), size,
+                        x: start, baseline: metrics.baseline - metrics.min_coord, color,
+                    });
+                }
+            }
+            lines.push(Line { height: metrics.line_height, runs });
+        }
+        Ok(lines)
+    }
+
+    fn place_line(&mut self, mut line: Line, x: f32) -> Result<(), String> {
+        self.ensure_space(line.height)?;
+        for run in &mut line.runs {
+            run.x += x;
+            run.baseline += self.cursor;
+        }
+        self.pages.last_mut().ok_or("missing page")?.extend(line.runs);
+        self.cursor += line.height;
+        Ok(())
+    }
+
+    fn paragraph(&mut self, text: &str, size: f32, align: Alignment,
+                 bold: bool, color: rgb::Color, gap: f32) -> Result<(), String> {
+        for line in self.shape(text, size, CONTENT_W, align, bold, color)? {
+            self.place_line(line, MARGIN)?;
+        }
+        self.cursor += gap;
+        Ok(())
+    }
+
+    fn field(&mut self, field: &Field, size: f32) -> Result<(), String> {
+        let value = if field.value.is_empty() { "—" } else { &field.value };
+        self.paragraph(&format!("{} :- {}", field.label, value), size,
+                       Alignment::Right, false, ink(), 3.0)
+    }
+
+    fn metadata(&mut self, row: &MetadataRow, size: f32) -> Result<(), String> {
+        let gap = 12.0;
+        let width = (CONTENT_W - gap) / 2.0;
+        let render_field = |field: &Field| {
+            format!("{} :- {}", field.label, if field.value.is_empty() { "—" } else { &field.value })
+        };
+        let right = self.shape(&render_field(&row.right), size, width, Alignment::Right, false, ink())?;
+        let left = self.shape(&render_field(&row.left), size, width, Alignment::Right, false, ink())?;
+        let mut right = right.into_iter();
+        let mut left = left.into_iter();
+        loop {
+            let (r, l) = (right.next(), left.next());
+            if r.is_none() && l.is_none() { break; }
+            let height = r.as_ref().map_or(0.0, |line| line.height)
+                .max(l.as_ref().map_or(0.0, |line| line.height));
+            self.ensure_space(height)?;
+            for (line, x) in [(r, MARGIN + width + gap), (l, MARGIN)] {
+                if let Some(mut line) = line {
+                    for run in &mut line.runs {
+                        run.x += x;
+                        run.baseline += self.cursor;
+                    }
+                    self.pages.last_mut().ok_or("missing page")?.extend(line.runs);
+                }
+            }
+            self.cursor += height;
+        }
+        self.cursor += 3.0;
+        Ok(())
+    }
+}
+
+fn ink() -> rgb::Color { rgb::Color::new(35, 34, 41) }
+fn red() -> rgb::Color { rgb::Color::new(158, 59, 38) }
+fn muted() -> rgb::Color { rgb::Color::new(92, 88, 102) }
+
+pub fn render(request: Request) -> Result<Vec<u8>, String> {
+    if !(9.0..=20.0).contains(&request.body_size)
+        || !(9.0..=20.0).contains(&request.heading_size)
+        || !(0.0..=12.0).contains(&request.line_spacing) {
+        return Err("invalid font size or line spacing".into());
+    }
+    let regular = STANDARD.decode(&request.regular_font).map_err(|e| format!("regular font: {e}"))?;
+    let bold = STANDARD.decode(&request.bold_font).map_err(|e| format!("bold font: {e}"))?;
+    let mut planner = Planner::new(regular, bold, request.line_spacing)?;
+    if request.include_cover {
+        planner.page();
+        planner.cursor = PAGE_H * 0.36;
+        planner.paragraph("خطة يومية", request.heading_size * 2.0, Alignment::Center, true, red(), 16.0)?;
+        planner.paragraph("اللغة العربية", request.heading_size * 1.6, Alignment::Center, true, ink(), 10.0)?;
+        planner.paragraph("للصف الأول المتوسط", request.body_size * 1.3, Alignment::Center, false, ink(), 20.0)?;
+        if let Some(name) = &request.teacher_name {
+            if !name.trim().is_empty() {
+                planner.paragraph(&format!("الأستاذ: {}", name.trim()), request.body_size * 1.2,
+                                  Alignment::Center, false, ink(), 0.0)?;
+            }
+        }
+    }
+    if request.sheets.is_empty() {
+        planner.page();
+        planner.paragraph("لا توجد أيام مجدولة بعد — أضف يوماً من التطبيق.", request.body_size,
+                          Alignment::Right, false, ink(), 0.0)?;
+    }
+    for sheet in &request.sheets {
+        planner.page();
+        planner.paragraph(&sheet.title, request.heading_size * 1.5, Alignment::Center, true, ink(), 10.0)?;
+        for row in &sheet.metadata_rows { planner.metadata(row, request.body_size)?; }
+        if let Some(focus) = &sheet.focus { planner.field(focus, request.body_size)?; }
+        planner.paragraph(&sheet.separator, request.body_size, Alignment::Center, false, muted(), 8.0)?;
+        for block in &sheet.blocks {
+            match block.kind {
+                BlockKind::Goals => planner.paragraph(&block.text, request.body_size, Alignment::Right, true, red(), 5.0)?,
+                BlockKind::Field => planner.field(&Field {
+                    label: block.label.clone().ok_or("field has no label")?, value: block.text.clone(),
+                }, request.body_size)?,
+                BlockKind::DisplayHeading => planner.paragraph(&block.text, request.body_size, Alignment::Right, true, red(), 3.0)?,
+                BlockKind::Content => planner.paragraph(&block.text, request.body_size, Alignment::Right, false, ink(), 6.0)?,
+            }
+        }
+    }
+    let mut document = Document::new();
+    for page in planner.pages {
+        let mut pdf_page = document.start_page_with(PageSettings::from_wh(PAGE_W, PAGE_H).ok_or("invalid page")?);
+        let mut surface = pdf_page.surface();
+        for run in page {
+            surface.set_fill(Some(Fill { paint: run.color.into(), ..Default::default() }));
+            surface.draw_glyphs(Point::from_xy(run.x, run.baseline), &run.glyphs,
+                                run.font, &run.text, run.size, false);
+        }
+        surface.finish();
+        pdf_page.finish();
+    }
+    document.finish().map_err(|e| format!("PDF serialization failed: {e:?}"))
+}
+
+/// Opaque ownership boundary for FFI. The caller only accesses it through the
+/// accessor functions and must always release it with `bayan_pdf_result_free`.
+pub struct NativeResult { data: Vec<u8>, error: Option<CString> }
+
+#[no_mangle]
+pub unsafe extern "C" fn bayan_pdf_generate(json: *const c_char) -> *mut NativeResult {
+    let outcome = std::panic::catch_unwind(|| -> Result<Vec<u8>, String> {
+        if json.is_null() { return Err("null request".into()); }
+        let input = CStr::from_ptr(json).to_str().map_err(|e| e.to_string())?;
+        let request: Request = serde_json::from_str(input).map_err(|e| e.to_string())?;
+        render(request)
+    });
+    let result = match outcome {
+        Ok(Ok(data)) => NativeResult { data, error: None },
+        Ok(Err(error)) => NativeResult { data: Vec::new(), error: CString::new(error).ok() },
+        Err(_) => NativeResult { data: Vec::new(), error: CString::new("native renderer panic").ok() },
+    };
+    Box::into_raw(Box::new(result))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bayan_pdf_data(result: *const NativeResult) -> *const u8 {
+    result.as_ref().map_or(std::ptr::null(), |result| result.data.as_ptr())
+}
+#[no_mangle]
+pub unsafe extern "C" fn bayan_pdf_length(result: *const NativeResult) -> usize {
+    result.as_ref().map_or(0, |result| result.data.len())
+}
+#[no_mangle]
+pub unsafe extern "C" fn bayan_pdf_error(result: *const NativeResult) -> *const c_char {
+    result.as_ref().and_then(|result| result.error.as_ref()).map_or(std::ptr::null(), |error| error.as_ptr())
+}
+#[no_mangle]
+pub unsafe extern "C" fn bayan_pdf_result_free(result: *mut NativeResult) {
+    if !result.is_null() { drop(Box::from_raw(result)); }
+}
