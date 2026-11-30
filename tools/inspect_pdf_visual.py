@@ -193,7 +193,8 @@ def main():
     for item in reports:
         geometry = {'file': item['file'], 'pages': [
             {'page': page['page'], 'body_bbox': page['body_ink_bbox_px_144dpi'],
-             'header_visible': page.get('fixture_header_visible')}
+             'header_visible': page.get('fixture_header_visible'),
+             'summary_height_pt': page.get('fixture_summary_band_height_pt')}
             for page in item['pages']]}
         print('::notice title=PDF_PAGE_GEOMETRY::' + json.dumps(geometry, separators=(',', ':')))
     return int(not reports or any(item['structural_errors'] for item in reports))
