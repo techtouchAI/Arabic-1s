@@ -277,22 +277,6 @@ jobs:
         run: |
           python -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2 Pillow==11.3.0
           python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf"
-      - name: Surface the actual preview thumbnail
-        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image preview
-      - name: Surface the raster mixed-text thumbnail
-        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image raster-short-page-1
-      - name: Surface the vector mixed-text thumbnail
-        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image vector-short-page-1
-      - name: Surface the raster basic thumbnail
-        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image raster-basic-page-1
-      - name: Surface the vector basic thumbnail
-        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image vector-basic-page-1
-      - name: Surface the raster Arabic detail at zoom
-        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image raster-basic-zoom
-      - name: Surface the vector Arabic detail at zoom
-        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image vector-basic-zoom
-      - name: Surface the annual table thumbnail
-        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image annual-table-page-1
       - name: Surface the middle raster long-text page
         run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image raster-long-middle
       - name: Surface the middle vector long-text page
