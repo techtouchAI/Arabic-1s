@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/dimens.dart';
+import '../../domain/models/daily_plan_document.dart';
 import '../../domain/models/study_plan.dart';
 
 /// One daily-plan topic rendered exactly like a page of the sample خطة
@@ -52,25 +53,11 @@ class DailyTopicPage extends StatelessWidget {
     // black body content (للتمييز).
     final heading = isDark ? AppColors.terracottaLight : AppColors.terracotta;
 
-    final subject = entry.subject.isNotEmpty
-        ? entry.subject
-        : subjectForFocus(entry.focus);
-    final topicTitle = entry.topicTitle.isNotEmpty
-        ? entry.topicTitle
-        : entry.focus;
-    final grade =
-        entry.grade.isNotEmpty ? entry.grade : DailyPlanSheetDefaults.grade;
-    final generalGoals = entry.generalGoals.isNotEmpty
-        ? entry.generalGoals
-        : DailyPlanSheetDefaults.generalGoals;
-    final aids = entry.aids.isNotEmpty
-        ? entry.aids
-        : DailyPlanSheetDefaults.aids;
-    final dayAndDate = entry.dateText.isEmpty
-        ? (entry.dayLabel.isEmpty ? '—' : entry.dayLabel)
-        : '${entry.dayLabel.isEmpty ? '—' : entry.dayLabel} — ${entry.dateText}';
-
-    final showDone = visible.contains('done') && entry.done;
+    final document = DailyPlanDocument.fromEntry(
+      entry: entry,
+      visibleColumns: visible,
+    );
+    final showDone = document.completed;
     final showEdit = onEdit != null;
     final trailingWidth =
         (showDone ? 30.0 : 0.0) + (showEdit ? 48.0 : 0.0);
@@ -115,7 +102,7 @@ class DailyTopicPage extends StatelessWidget {
               Expanded(
                 child: Center(
                   child: Text(
-                    DailyPlanSheetDefaults.title,
+                    document.title,
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: headingSize * 1.35,
@@ -129,48 +116,41 @@ class DailyTopicPage extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
-          Row(
-            children: <Widget>[
-              Expanded(child: _meta('اليوم والتاريخ', dayAndDate, heading, ink, bodySize)),
-              Expanded(child: _meta('المادة', subject, heading, ink, bodySize)),
-            ],
-          ),
-          Row(
-            children: <Widget>[
-              Expanded(child: _meta('الموضوع', topicTitle, heading, ink, bodySize)),
-              Expanded(child: _meta('الصف والشعبة', grade, heading, ink, bodySize)),
-            ],
-          ),
-          if (visible.contains('focus'))
-            _meta('محور الدرس', entry.focus, heading, ink, bodySize),
+          for (final row in document.metadataRows)
+            Row(
+              children: <Widget>[
+                Expanded(child: _meta(row.right.label, row.right.value, heading, ink, bodySize)),
+                Expanded(child: _meta(row.left.label, row.left.value, heading, ink, bodySize)),
+              ],
+            ),
+          if (document.focus != null)
+            _meta(document.focus!.label, document.focus!.value, heading, ink, bodySize),
           const SizedBox(height: AppSpacing.xs),
           Center(
             child: Text(
-              DailyPlanSheetDefaults.separator,
+              document.separator,
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: bodySize * 0.8, color: muted),
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
-          Text(generalGoals, style: headingTextStyle),
-          const SizedBox(height: AppSpacing.xs),
-          _inline('الهدف الخاص', entry.specificGoal, heading, ink, bodySize),
-          _inline('التمهيد', entry.warmup, heading, ink, bodySize),
-          const SizedBox(height: AppSpacing.xs),
-          Text('العرض :-', style: headingTextStyle),
-          const SizedBox(height: 2),
-          // The complete topic content — a standalone Text so the whole
-          // string is present (wraps, never truncated).
-          Text(entry.content, style: bodyTextStyle),
-          const SizedBox(height: AppSpacing.xs),
-          _inline('الوسائل التعليمية', aids, heading, ink, bodySize),
-          if (visible.contains('homework')) ...[
-            const SizedBox(height: AppSpacing.xs),
-            _inline('الواجب', entry.homework, heading, ink, bodySize),
-          ],
-          if (visible.contains('notes') && entry.notes.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.xs),
-            _inline('ملاحظات', entry.notes, heading, ink, bodySize),
+          for (final block in document.blocks) ...<Widget>[
+            if (block.kind == DailyPlanBlockKind.goals) ...<Widget>[
+              Text(block.text, style: headingTextStyle),
+              const SizedBox(height: AppSpacing.xs),
+            ] else if (block.kind == DailyPlanBlockKind.displayHeading) ...<Widget>[
+              const SizedBox(height: AppSpacing.xs),
+              Text(block.text, style: headingTextStyle),
+              const SizedBox(height: 2),
+            ] else if (block.kind == DailyPlanBlockKind.content) ...<Widget>[
+              // Keep the entire source text in one wrapping widget.
+              Text(block.text, style: bodyTextStyle),
+              const SizedBox(height: AppSpacing.xs),
+            ] else ...<Widget>[
+              if (block.label == 'الواجب' || block.label == 'ملاحظات')
+                const SizedBox(height: AppSpacing.xs),
+              _inline(block.label!, block.text, heading, ink, bodySize),
+            ],
           ],
         ],
       ),

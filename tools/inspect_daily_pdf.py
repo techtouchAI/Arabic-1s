@@ -33,5 +33,9 @@ for name in ('single', 'full'):
         for page in doc:
             assert abs(page.rect.width - 595.28) < 1
             assert abs(page.rect.height - 841.89) < 1
-            assert page.get_images(), (name, page.number, 'missing raster page')
+            assert not page.get_images(), (name, page.number, 'raster image present')
+            assert all(trace.get('type') != 3 and trace.get('opacity', 1) > 0
+                       for trace in page.get_texttrace()), (
+                name, page.number, 'invisible or transparent text present',
+            )
         print(f'{name}: {len(doc)} pages, {len(text)} extracted characters')

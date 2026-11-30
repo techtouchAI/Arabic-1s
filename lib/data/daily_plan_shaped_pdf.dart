@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../domain/models/daily_plan_document.dart';
 import '../domain/models/study_plan.dart';
 
 /// Builds daily-plan PDFs with properly shaped Arabic and continuous text.
@@ -402,35 +403,32 @@ class _PageWriter {
 
   Future<void> topic(DailyPlanEntry entry) async {
     _beginScaledPage();
-    await text(DailyPlanSheetDefaults.title,
+    final sheet = DailyPlanDocument.fromEntry(
+      entry: entry,
+      visibleColumns: settings.visibleDailyColumns,
+    );
+    await text(sheet.title,
         isBold: true,
         size: settings.headingFontSize * 1.5,
         align: ui.TextAlign.center,
         gap: 10);
-    final date = entry.dateText.isEmpty
-        ? entry.dayLabel
-        : '${entry.dayLabel} — ${entry.dateText}';
-    await metadataRow(
-      'اليوم والتاريخ', date,
-      'المادة', entry.subject.isEmpty ? subjectForFocus(entry.focus) : entry.subject,
-    );
-    await metadataRow(
-      'الموضوع', entry.topicTitle.isEmpty ? entry.focus : entry.topicTitle,
-      'الصف والشعبة', entry.grade.isEmpty ? DailyPlanSheetDefaults.grade : entry.grade,
-    );
-    if (settings.visibleDailyColumns.contains('focus')) await field('محور الدرس', entry.focus);
-    await text(DailyPlanSheetDefaults.separator, color: muted,
-        align: ui.TextAlign.center, gap: 8);
-    await text(entry.generalGoals.isEmpty ? DailyPlanSheetDefaults.generalGoals : entry.generalGoals,
-        isBold: true, color: red, gap: 5);
-    await field('الهدف الخاص', entry.specificGoal);
-    await field('التمهيد', entry.warmup);
-    await text('العرض :-', isBold: true, color: red, gap: 3);
-    await text(entry.content, gap: 6);
-    await field('الوسائل التعليمية', entry.aids.isEmpty ? DailyPlanSheetDefaults.aids : entry.aids);
-    if (settings.visibleDailyColumns.contains('homework')) await field('الواجب', entry.homework);
-    if (settings.visibleDailyColumns.contains('notes') && entry.notes.isNotEmpty) {
-      await field('ملاحظات', entry.notes);
+    for (final row in sheet.metadataRows) {
+      await metadataRow(row.right.label, row.right.value, row.left.label, row.left.value);
+    }
+    final focus = sheet.focus;
+    if (focus != null) await field(focus.label, focus.value);
+    await text(sheet.separator, color: muted, align: ui.TextAlign.center, gap: 8);
+    for (final block in sheet.blocks) {
+      switch (block.kind) {
+        case DailyPlanBlockKind.goals:
+          await text(block.text, isBold: true, color: red, gap: 5);
+        case DailyPlanBlockKind.field:
+          await field(block.label!, block.text);
+        case DailyPlanBlockKind.displayHeading:
+          await text(block.text, isBold: true, color: red, gap: 3);
+        case DailyPlanBlockKind.content:
+          await text(block.text, gap: 6);
+      }
     }
     await finishPage();
   }

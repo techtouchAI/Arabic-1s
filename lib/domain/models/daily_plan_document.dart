@@ -1,0 +1,112 @@
+import 'study_plan.dart';
+
+/// Renderer-independent content for one daily-plan sheet.
+///
+/// The preview and PDF renderer consume this same immutable description. It
+/// deliberately contains logical Unicode, not shaped glyphs, visual-order
+/// text, images, PDF operators, or platform-specific layout measurements.
+class DailyPlanDocument {
+  DailyPlanDocument._({
+    required this.title,
+    required this.metadataRows,
+    required this.focus,
+    required this.separator,
+    required this.blocks,
+    required this.completed,
+  });
+
+  factory DailyPlanDocument.fromEntry({
+    required DailyPlanEntry entry,
+    required Set<String> visibleColumns,
+  }) {
+    final day = entry.dayLabel.isEmpty ? '—' : entry.dayLabel;
+    final date = entry.dateText.isEmpty ? day : '$day — ${entry.dateText}';
+    final subject = entry.subject.isEmpty
+        ? subjectForFocus(entry.focus)
+        : entry.subject;
+    final topic = entry.topicTitle.isEmpty ? entry.focus : entry.topicTitle;
+    final grade = entry.grade.isEmpty ? DailyPlanSheetDefaults.grade : entry.grade;
+    final goals = entry.generalGoals.isEmpty
+        ? DailyPlanSheetDefaults.generalGoals
+        : entry.generalGoals;
+    final aids = entry.aids.isEmpty ? DailyPlanSheetDefaults.aids : entry.aids;
+
+    return DailyPlanDocument._(
+      title: DailyPlanSheetDefaults.title,
+      metadataRows: List<DailyPlanMetadataRow>.unmodifiable(
+        <DailyPlanMetadataRow>[
+          DailyPlanMetadataRow(
+            right: DailyPlanField('اليوم والتاريخ', date),
+            left: DailyPlanField('المادة', subject),
+          ),
+          DailyPlanMetadataRow(
+            right: DailyPlanField('الموضوع', topic),
+            left: DailyPlanField('الصف والشعبة', grade),
+          ),
+        ],
+      ),
+      focus: visibleColumns.contains('focus')
+          ? DailyPlanField('محور الدرس', entry.focus)
+          : null,
+      separator: DailyPlanSheetDefaults.separator,
+      blocks: List<DailyPlanBlock>.unmodifiable(<DailyPlanBlock>[
+        DailyPlanBlock.goals(goals),
+        DailyPlanBlock.field('الهدف الخاص', entry.specificGoal),
+        DailyPlanBlock.field('التمهيد', entry.warmup),
+        const DailyPlanBlock.displayHeading('العرض :-'),
+        DailyPlanBlock.content(entry.content),
+        DailyPlanBlock.field('الوسائل التعليمية', aids),
+        if (visibleColumns.contains('homework'))
+          DailyPlanBlock.field('الواجب', entry.homework),
+        if (visibleColumns.contains('notes') && entry.notes.isNotEmpty)
+          DailyPlanBlock.field('ملاحظات', entry.notes),
+      ]),
+      completed: visibleColumns.contains('done') && entry.done,
+    );
+  }
+
+  final String title;
+  final List<DailyPlanMetadataRow> metadataRows;
+  final DailyPlanField? focus;
+  final String separator;
+  final List<DailyPlanBlock> blocks;
+  final bool completed;
+}
+
+class DailyPlanField {
+  const DailyPlanField(this.label, this.value);
+
+  final String label;
+  final String value;
+}
+
+class DailyPlanMetadataRow {
+  const DailyPlanMetadataRow({required this.right, required this.left});
+
+  final DailyPlanField right;
+  final DailyPlanField left;
+}
+
+enum DailyPlanBlockKind { goals, field, displayHeading, content }
+
+/// A semantic block, in reading order. Text remains exactly as entered.
+class DailyPlanBlock {
+  const DailyPlanBlock.goals(this.text)
+      : kind = DailyPlanBlockKind.goals,
+        label = null;
+
+  const DailyPlanBlock.field(this.label, this.text)
+      : kind = DailyPlanBlockKind.field;
+
+  const DailyPlanBlock.displayHeading(this.text)
+      : kind = DailyPlanBlockKind.displayHeading,
+        label = null;
+
+  const DailyPlanBlock.content(this.text)
+      : kind = DailyPlanBlockKind.content,
+        label = null;
+
+  final DailyPlanBlockKind kind;
+  final String? label;
+  final String text;
+}
