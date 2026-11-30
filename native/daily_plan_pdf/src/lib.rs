@@ -203,14 +203,40 @@ impl Planner {
         Ok(())
     }
 
-    /// Shape and break one paragraph using Parley's visual glyph positions.
-    /// Source ranges are passed through for serialization only; extraction is
-    /// not an acceptance criterion for this experimental renderer.
+    /// Resolve hard-separated paragraphs independently, as required by the
+    /// bidi algorithm. Passing multiple paragraphs to one resolver can let a
+    /// following LTR line affect neutral punctuation at the preceding end.
     fn shape(&mut self, text: &str, size: f32, width: f32, align: Alignment,
              bold: bool, color: rgb::Color) -> Result<Vec<Line>, String> {
-        if text.is_empty() {
-            return Ok(Vec::new());
+        if text.is_empty() { return Ok(Vec::new()); }
+        let mut parts = Vec::new();
+        let mut chars = text.char_indices().peekable();
+        let mut start = 0;
+        while let Some((index, ch)) = chars.next() {
+            if matches!(ch, '\n' | '\r' | '\u{2028}' | '\u{2029}') {
+                parts.push(&text[start..index]);
+                start = index + ch.len_utf8();
+                if ch == '\r' && chars.peek().is_some_and(|(_, next)| *next == '\n') {
+                    let (next_index, _) = chars.next().unwrap();
+                    start = next_index + 1;
+                }
+            }
         }
+        parts.push(&text[start..]);
+        let mut lines = Vec::new();
+        for part in parts {
+            // A single space supplies font line metrics for empty hard lines.
+            lines.extend(self.shape_paragraph(if part.is_empty() { " " } else { part },
+                                              size, width, align, bold, color)?);
+        }
+        Ok(lines)
+    }
+
+    /// Shape one bidi paragraph using Parley's visual glyph positions.
+    /// Source ranges are passed through for serialization only; extraction is
+    /// not an acceptance criterion for this experimental renderer.
+    fn shape_paragraph(&mut self, text: &str, size: f32, width: f32, align: Alignment,
+                       bold: bool, color: rgb::Color) -> Result<Vec<Line>, String> {
         // Parley 0.6 chooses paragraph direction from the first strong
         // character and has no public base-direction setting. The application's
         // Flutter preview explicitly uses RTL, including when the first text is
@@ -626,18 +652,22 @@ mod tests {
         let input = "A1 العربية (12)، ABC!\nB2 العربية (34)، XYZ؟";
         let lines = planner.shape(input, 14.0, CONTENT_W, Alignment::Right, false, ink()).unwrap();
         assert_eq!(lines.len(), 2);
-        let source = &lines[0].runs[0].text;
-        for (line, marker, arabic, digits) in [
-            (&lines[0], "A1", source.find("العربية").unwrap(), "12"),
-            (&lines[1], "B2", source.rfind("العربية").unwrap(), "34"),
+        for (line, marker, digits, latin, punctuation) in [
+            (&lines[0], "A1", "12", "ABC", "!"),
+            (&lines[1], "B2", "34", "XYZ", "؟"),
         ] {
+            let source = &line.runs[0].text;
             let marker_index = source.find(marker).unwrap();
+            let arabic = source.find("العربية").unwrap();
             let digits_index = source.find(digits).unwrap();
-            let mut positions = [None; 4];
+            let latin_index = source.find(latin).unwrap();
+            let punctuation_index = source.find(punctuation).unwrap();
+            let mut positions = [None; 6];
             for run in &line.runs {
                 let mut x = run.x;
                 for glyph in &run.glyphs {
-                    for (i, byte) in [marker_index, arabic, digits_index, digits_index + 1].iter().enumerate() {
+                    for (i, byte) in [marker_index, arabic, digits_index, digits_index + 1,
+                                      latin_index, punctuation_index].iter().enumerate() {
                         if glyph.text_range.contains(byte) { positions[i] = Some(x); }
                     }
                     x += glyph.x_advance * run.size;
@@ -645,7 +675,21 @@ mod tests {
             }
             assert!(positions[0].unwrap() > positions[1].unwrap(), "{marker} must start at the RTL right edge");
             assert!(positions[2].unwrap() < positions[3].unwrap(), "digits must remain left-to-right");
+            assert!(positions[5].unwrap() < positions[4].unwrap(), "terminal punctuation must be at the RTL left edge");
         }
+    }
+
+    #[test]
+    fn hard_breaks_keep_blank_lines_and_crlf_is_single_break() {
+        let mut planner = Planner::new(
+            FONT.to_vec(),
+            include_bytes!("../../../assets/fonts/IBMPlexSansArabic-Bold.ttf").to_vec(),
+            0.0,
+        ).unwrap();
+        let lines = planner.shape("أ\n\nب\r\nج\u{2028}د\u{2029}ه", 14.0,
+                                  CONTENT_W, Alignment::Right, false, ink()).unwrap();
+        assert_eq!(lines.len(), 6);
+        assert!(lines.iter().all(|line| line.height > 0.0));
     }
 
     #[test]
