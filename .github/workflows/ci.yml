@@ -128,9 +128,9 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq poppler-utils
-          python -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2 pypdf==5.9.0 fonttools==4.60.1 uharfbuzz==0.57.0 skia-pathops==0.8.0.post2
-      - name: Test micro-lab invariants
-        run: python -m unittest discover -s tools -p 'test_pdf_representation_lab.py' -v
+          python -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2 pypdf==5.9.0 fonttools==4.60.1 uharfbuzz==0.57.0 skia-pathops==0.8.0.post2 python-bidi==0.6.7 Pillow==11.3.0
+      - name: Test PDF lab invariants
+        run: python -m unittest discover -s tools -p 'test_pdf*lab.py' -v
       - name: Compare controlled PDF structures with three readers
         run: |
           set +e
@@ -141,8 +141,17 @@ jobs:
           exit "$status"
       - name: Isolate ligature glyph-to-Unicode ambiguity
         run: python tools/pdf_ligature_split_lab.py --out "$RUNNER_TEMP/pdf-representation-lab/ligature-split"
+      - name: Compare shaped words and mixed paragraphs
+        run: python tools/pdf_paragraph_lab.py --out "$RUNNER_TEMP/pdf-representation-lab/paragraphs"
       - name: Isolate mark geometry from Unicode mapping
         run: python tools/pdf_mark_composite_lab.py --out "$RUNNER_TEMP/pdf-representation-lab/mark-composite"
+      - name: Install desktop viewer automation
+        run: sudo apt-get install -y -qq xvfb openbox xdotool xclip scrot dbus-x11 evince mupdf libgl1-mesa-dri
+      - name: Exercise mouse selection and clipboard in actual viewers
+        run: |
+          xvfb-run -a -s '-screen 0 1600x1200x24' dbus-run-session -- python tools/pdf_interactive_lab.py \
+            --fixtures "$RUNNER_TEMP/pdf-representation-lab/paragraphs" \
+            --out "$RUNNER_TEMP/pdf-representation-lab/interactive"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

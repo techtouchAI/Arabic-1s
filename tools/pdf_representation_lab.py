@@ -60,13 +60,17 @@ class Glyph:
     cid: int
 
 
-def shape(font_data, text, *, disable_required_ligatures=False):
+def shape(font_data, text, *, disable_required_ligatures=False, direction=None):
     tt = TTFont(io.BytesIO(font_data))
     upem = tt['head'].unitsPerEm
     order = tt.getGlyphOrder()
     font = hb.Font(hb.Face(font_data))
     buf = hb.Buffer()
     buf.add_str(text)
+    if direction is not None:
+        if direction not in ('ltr', 'rtl'):
+            raise ValueError('unsupported direction')
+        buf.direction = direction
     buf.guess_segment_properties()
     buf.cluster_level = hb.BufferClusterLevel.CHARACTERS
     hb.shape(font, buf, {'rlig': False} if disable_required_ligatures else {})
