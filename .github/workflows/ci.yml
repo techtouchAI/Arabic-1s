@@ -58,7 +58,7 @@ jobs:
     steps:
       - name: Block until end-to-end font and reader verification exists
         run: |
-          echo '::error::Acceptance blocked: saved exam export and legacy font choices are not centrally unified; Word offline rendering and PDF visual/print checks on target devices are not verified.'
+          echo '::error::Acceptance blocked: legacy system-font choices remain outside the shared bundled fonts; offline Word rendering and PDF visual/print checks on target devices are not verified.'
           exit 1
 
   analyze:
@@ -305,7 +305,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        fixture: [raster-basic, raster-short, raster-long, vector-basic, vector-short, vector-long, annual-table, questions]
+        fixture: [raster-basic, raster-short, raster-long, raster-bidi, vector-basic, vector-short, vector-long, vector-bidi, annual-table, questions]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -323,6 +323,8 @@ jobs:
         run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image "${{ matrix.fixture }}-page-3"
       - name: Page 4
         run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image "${{ matrix.fixture }}-page-4"
+      - name: Detail when available
+        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image "${{ matrix.fixture }}-zoom"
 
   pdf-display-acceptance:
     name: PDF acceptance — display

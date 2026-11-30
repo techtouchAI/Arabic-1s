@@ -59,9 +59,11 @@ The theme persists a choice among the six families. The question-print and
 plan selectors now change the same preference, and plan previews/exports use an
 effective settings copy with the shared font without overwriting the old stored
 plan preference. The open exam composer listens for subsequent preference
-changes. Its legacy system-font choices and a reopened saved exam can still
-remain independent; direct export from the saved-exam list also uses its saved
-font. A change while the composer is open updates its paper and may autosave it.
+changes. Reopening a saved exam now initially applies the shared font before its
+autosaver is attached; direct Word export from the saved-exam list uses an
+effective copy and does not rewrite the stored paper. Later edits or exports
+inside the composer can autosave its effective paper. Legacy system-font
+choices in the composer remain independently selectable and cannot be embedded.
 Thus full unification is not claimed. For bundled choices the exam Word
 exporter embeds full regular and bold faces with OOXML font relationships.
 Existing Arial, Times New Roman and Simplified Arabic choices remain available
@@ -79,7 +81,6 @@ visual PDF acceptance job remains blocked until actual visual review and paper
 printing are verified; a structural screen is not proof of legibility.
 
 The CI textbook completeness job fails while classification or review is
-missing. The separate font/Word acceptance job also remains blocked until
-saved-exam and legacy-font conflicts are resolved and actual offline Word
-rendering is verified. A green structural test or build is not release
+missing. The separate font/Word acceptance job remains blocked until
+legacy-font conflicts are resolved and actual offline Word rendering is verified. A green structural test or build is not release
 acceptance.

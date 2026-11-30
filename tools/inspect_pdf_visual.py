@@ -122,6 +122,11 @@ def inspect(path, output):
                         p.close()
                 # Retain every page, not just selected thumbnails, for review.
                 a.save(output / f'{path.stem}-page-{i + 1}.png')
+                if i == 0 and path.stem in ('raster-bidi', 'vector-bidi'):
+                    detail = page.get_pixmap(matrix=fitz.Matrix(4, 4),
+                                             clip=fitz.Rect(200, 160, 570, 330), alpha=False)
+                    Image.frombytes('RGB', (detail.width, detail.height), detail.samples).save(
+                        output / f'{path.stem}-zoom.png')
                 if i == 0 and path.stem in ('raster-basic', 'vector-basic'):
                     detail = page.get_pixmap(matrix=fitz.Matrix(4, 4),
                                              clip=fitz.Rect(390, 185, 570, 260), alpha=False)
@@ -188,7 +193,9 @@ def main():
               'warning': 'Screening only: independent visual review and physical printing have not been completed.'}
     (root / 'visual-report.json').write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding='utf8')
     print(json.dumps(report, ensure_ascii=False))
-    summary = {'timings_ms': report['timings_ms'], 'memory': report['memory'],
+    # Per-fixture process snapshots remain in visual-report.json; keep the
+    # CI notice compact enough not to truncate the reference case list.
+    summary = {'timings_ms': report['timings_ms'],
                'candidate_errors': report['candidate_errors'],
                'fixtures': [{'file': item['file'], 'bytes': item['bytes'], 'page_count': len(item['pages']),
                              'first_page_images': item['pages'][0]['images'] if item['pages'] else [],

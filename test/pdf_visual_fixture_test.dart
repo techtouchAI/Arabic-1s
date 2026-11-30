@@ -34,6 +34,16 @@ final longEntry = shortEntry.copyWith(
       'L${i.toString().padLeft(3, '0')} أَقْسَامُ الكَلام إِيمانٌ مُؤَكَّدٌ بِيئَةٌ وآيَةٌ. ABC 123، الرقم ٤٥.').join('\n'),
 );
 
+final bidiEntry = shortEntry.copyWith(
+  id: 'visual-bidi', topicTitle: 'مراجعة RTL وBiDi',
+  content: 'A1 العربية (12)، ABC!\n'
+      'B2 العربية (34)، XYZ؟\n'
+      'العَرَبِيَّةُ (ABC 123) و٤٥؛ نعم!\n'
+      'English (١٢٣) ثم عربي: (2026)، نهاية.\n'
+      'النص «ABC» [٤٥]، والرقم 123.\n'
+      'السطر الأخير: عربي، English، ٢٠٢٦ و(42)!',
+);
+
 const settings = StudyPlanSettings(font: QuestionPrintFont.plex, lineSpacing: 0);
 const plans = StudyPlans(annualRows: [], dailyEntries: [shortEntry], settings: settings);
 
@@ -65,6 +75,7 @@ void main() {
     }
     await save('raster-short', () => StudyPlanPdf.buildTopicPdfBytes(entry: shortEntry, plans: plans, bundle: bundle));
     await save('raster-long', () => StudyPlanPdf.buildTopicPdfBytes(entry: longEntry, plans: plans, bundle: bundle));
+    await save('raster-bidi', () => StudyPlanPdf.buildTopicPdfBytes(entry: bidiEntry, plans: plans, bundle: bundle));
     const basic = DailyPlanEntry(id: 'basic', dayLabel: 'الأحد', focus: 'محور مخفي',
       topicTitle: 'عنوان أول', content: 'أَقْسَامُ الكَلام إِيمانٌ مُؤَكَّدٌ بِيئَةٌ وآيَةٌ.',
       specificGoal: 'هدف للتجربة', warmup: 'تمهيد', homework: 'HIDDENHOMEWORK');
@@ -79,8 +90,12 @@ void main() {
       } catch (error) {
         candidateErrors['vector-basic'] = error.toString();
       }
-      for (final entry in <DailyPlanEntry>[shortEntry, longEntry]) {
-        final name = entry.id == 'visual-short' ? 'vector-short' : 'vector-long';
+      for (final entry in <DailyPlanEntry>[shortEntry, longEntry, bidiEntry]) {
+        final name = switch (entry.id) {
+          'visual-short' => 'vector-short',
+          'visual-long' => 'vector-long',
+          _ => 'vector-bidi',
+        };
         try {
           await save(name, () => DailyPlanNativePdf.build(
             plans: plans, bundle: bundle, entries: [entry], includeCover: false, libraryPath: native,
