@@ -6,7 +6,6 @@ import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
-import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 import 'package:flutter/services.dart';
@@ -38,10 +37,8 @@ abstract final class DailyPlanNativePdf {
       throw ArgumentError('Invalid daily-plan print settings.');
     }
     final font = plans.settings.font;
-    final loaded = await Future.wait(<Future<ByteData>>[
-      bundle.load(font.regularAsset),
-      bundle.load(font.boldAsset),
-    ]);
+    final regular = await bundle.load(font.regularAsset);
+    final bold = await bundle.load(font.boldAsset);
     Uint8List bytes(ByteData data) =>
         data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
     Map<String, Object?> field(DailyPlanField value) => <String, Object?>{
@@ -70,8 +67,8 @@ abstract final class DailyPlanNativePdf {
     }
 
     final request = jsonEncode(<String, Object?>{
-      'regularFont': base64Encode(bytes(loaded[0])),
-      'boldFont': base64Encode(bytes(loaded[1])),
+      'regularFont': base64Encode(bytes(regular)),
+      'boldFont': base64Encode(bytes(bold)),
       'bodySize': plans.settings.bodyFontSize,
       'headingSize': plans.settings.headingFontSize,
       'lineSpacing': plans.settings.lineSpacing,

@@ -129,6 +129,8 @@ jobs:
           status=$?
           if [ "$status" -ne 0 ]; then
             python3 tools/ci_report.py log "$RUNNER_TEMP/native-build.log"
+          else
+            python3 -c 'import base64,zlib; from pathlib import Path; print("::notice::NATIVE_LOCK_ZLIB=" + base64.b64encode(zlib.compress(Path("native/daily_plan_pdf/Cargo.lock").read_bytes(), 9)).decode())'
           fi
           exit $status
       - name: Restore the Flutter SDK
