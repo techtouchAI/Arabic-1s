@@ -232,8 +232,14 @@ retaining all letters and their joined appearance, word order, mixed-direction
 text, copy and search. A separate diagnostic compares NFC text after removing
 only U+064B–U+0652 (tanwin, short vowels, shadda and sukun). It does not strip
 combining hamza/madda, letters, punctuation, internal whitespace or controls
-present in the source. Exact original-text output is still reported separately;
-the existing acceptance gate has not been weakened or declared successful.
+present in the source. Exact original-text output is still reported separately.
+The actual daily-fixture screen now applies the same optional-mark relaxation
+to sentence counts and accepts a native search for either the original or
+unvowelled query, reporting both. All other structural, marker and reader checks
+remain; this screen alone is not full admission. The generic audit also
+screens optional-mark loss by default and records both queries and comparisons;
+`--require-optional-marks` retains its strict mode. Poppler's extracted query
+is still not interactive search.
 
 The existing paragraph lab was run locally both with the original shaped text
 and with an explicitly unvowelled copy using `--omit-optional-marks` (the report
@@ -245,3 +251,12 @@ This is **one extraction observation**, not admission: the same variants did
 not match the ligature and mixed paragraphs in all readers; their exact copy,
 interactive search, visual equivalence and device behavior remain unproven.
 Neither original curriculum nor application PDF output was silently modified.
+
+The remaining failure is not limited to vocalization. With this font HarfBuzz
+shapes `في` as one glyph (gid 1278 for this exact font file), as it does `لا`
+(gid 1066). In the unvowelled mixed example, the visual/no-ActualText file
+produced `يف` for `في` in all three extractors; PDFium also reconstructed
+`ABC 123` as `123 ABC`, while MuPDF and Poppler had different mixed-run/spacing
+results. This explains why dropping marks alone does not resolve these
+fixtures. These observations do not identify a universally valid way to split
+or remap either glyph.

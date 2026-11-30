@@ -1,7 +1,7 @@
 import unittest
 
 from pdf_reader_audit import (matches_source, matches_source_without_optional_marks,
-                              normalize, validate_manifest, visible_text_trace)
+                              normalize, reader_passes_screen, validate_manifest, visible_text_trace)
 
 
 class ArabicPdfAuditTest(unittest.TestCase):
@@ -24,6 +24,17 @@ class ArabicPdfAuditTest(unittest.TestCase):
             with self.subTest(source=source, altered=altered):
                 self.assertFalse(match(source, altered))
         self.assertFalse(matches_source('بِ', 'ب'))
+
+    def test_relaxed_screen_still_requires_search_and_exact_letters(self):
+        reader = {'exact': False, 'search': False, 'match_without_optional_arabic_marks': True,
+                  'unvowelled_query_search': True}
+        self.assertTrue(reader_passes_screen(reader, True))
+        self.assertFalse(reader_passes_screen(reader, False))
+        self.assertFalse(reader_passes_screen({**reader, 'unvowelled_query_search': False}, True))
+        self.assertFalse(reader_passes_screen({**reader, 'match_without_optional_arabic_marks': False}, True))
+        poppler = {'exact': False, 'extracted_query': False, 'match_without_optional_arabic_marks': True,
+                   'unvowelled_query_in_extract': True}
+        self.assertTrue(reader_passes_screen(poppler, True))  # extracted substring, not GUI search
 
     def test_source_direction_controls_are_not_discarded(self):
         self.assertTrue(matches_source('أب', '\u200fأب\u200f'))

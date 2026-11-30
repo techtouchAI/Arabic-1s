@@ -11,7 +11,7 @@ import sys
 import unicodedata
 from pathlib import Path
 
-from pdf_reader_audit import BIDI_CONTROLS, visible_text_trace
+from pdf_reader_audit import BIDI_CONTROLS, visible_text_trace, without_optional_arabic_marks
 
 
 EXPECTED = 'أَقْسَامُ الكَلام إِيمانٌ مُؤَكَّدٌ بِيئَةٌ وآيَةٌ.'
@@ -27,9 +27,12 @@ def text_errors(reader, text, name):
     """Check completeness and logical text without repairing reader output."""
     errors = []
     text = normalized_fixture_text(text)
-    count = text.count(normalized_fixture_text(EXPECTED))
+    # Permit the user-authorized loss of optional vowel marks only. Keep
+    # hamza/madda, letters, ordering, punctuation and internal whitespace.
+    relaxed_text = without_optional_arabic_marks(text)
+    count = relaxed_text.count(without_optional_arabic_marks(normalized_fixture_text(EXPECTED)))
     if count != 100:
-        errors.append(f'{reader}: expected Arabic sentence appears {count}/100 times')
+        errors.append(f'{reader}: expected Arabic sentence appears {count}/100 times (optional marks ignored)')
     for i in range(100):
         marker = f'L{i:03d}'
         if text.count(marker) != 1:
@@ -54,7 +57,8 @@ def inspect(root, name):
     poppler_result = subprocess.run([poppler, str(path), '-'], check=True,
                                     capture_output=True, text=True)
     texts = {'mupdf': [], 'pdfium': [], 'poppler': [poppler_result.stdout]}
-    searches = {'mupdf': False, 'pdfium': False}
+    queries = {'original': EXPECTED, 'without_optional_marks': without_optional_arabic_marks(EXPECTED)}
+    searches = {reader: {kind: False for kind in queries} for reader in ('mupdf', 'pdfium')}
     with fitz.open(path) as doc:
         pdfium = pypdfium2.PdfDocument(str(path))
         try:
@@ -68,7 +72,8 @@ def inspect(root, name):
                         root / f'{name}-page-{index + 1}.png')
             for index, page in enumerate(doc):
                 texts['mupdf'].append(page.get_text())
-                searches['mupdf'] |= bool(page.search_for(EXPECTED))
+                for kind, query in queries.items():
+                    searches['mupdf'][kind] |= bool(page.search_for(query))
                 if abs(page.rect.width - 595.28) >= 1 or abs(page.rect.height - 841.89) >= 1:
                     errors.append(f'page {index + 1}: not A4')
                 if page.get_images():
@@ -93,11 +98,12 @@ def inspect(root, name):
                     textpage = pdfium_page.get_textpage()
                     try:
                         texts['pdfium'].append(textpage.get_text_bounded())
-                        search = textpage.search(EXPECTED, match_case=True)
-                        try:
-                            searches['pdfium'] |= search.get_next() is not None
-                        finally:
-                            search.close()
+                        for kind, query in queries.items():
+                            search = textpage.search(query, match_case=True)
+                            try:
+                                searches['pdfium'][kind] |= search.get_next() is not None
+                            finally:
+                                search.close()
                     finally:
                         textpage.close()
                         pdfium_page.close()
@@ -109,7 +115,8 @@ def inspect(root, name):
         # Preserve raw extraction for diagnostics without disguising errors.
         (root / f'{name}-{reader}.txt').write_text(raw_text, encoding='utf-8')
     for reader, found in searches.items():
-        if not found:
+        print(f'{name}: {reader} native searches {found}')
+        if not any(found.values()):
             errors.append(f'{reader}: native search failed')
     if errors:
         print(f'{name}: FAIL\n  ' + '\n  '.join(errors))

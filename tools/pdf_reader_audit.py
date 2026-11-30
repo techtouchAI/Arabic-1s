@@ -2,9 +2,11 @@
 """Strict, independent admission audit for candidate Arabic vector PDFs.
 
 The manifest contains one short, unwrapped source string and search query per
-page, plus optional long-document markers. Reader output is compared without
-reordering text or removing marks. This is a screening gate, not a substitute
-for visual, accessibility, device, large-document or table testing.
+page, plus optional long-document markers. The default screen tolerates loss
+of common optional Arabic marks but not letters or reordered text; a strict
+mark-preserving mode is also available. Raw text and both comparisons remain
+in the report. This is not a substitute for interactive, visual, accessibility,
+device, large-document or table testing.
 """
 from __future__ import annotations
 
@@ -82,7 +84,15 @@ def validate_manifest(manifest):
         raise ValueError('markers must be unique')
 
 
-def audit(pdf_path, manifest, require_poppler=True):
+def reader_passes_screen(reader, allow_optional_marks):
+    if allow_optional_marks:
+        return (reader['match_without_optional_arabic_marks'] and
+                (reader.get('search', reader.get('extracted_query', False)) or
+                 reader.get('unvowelled_query_search', reader.get('unvowelled_query_in_extract', False))))
+    return reader['exact'] and reader.get('search', reader.get('extracted_query', False))
+
+
+def audit(pdf_path, manifest, require_poppler=True, allow_optional_marks=True):
     import pymupdf
     import pypdfium2
 
@@ -90,7 +100,8 @@ def audit(pdf_path, manifest, require_poppler=True):
     poppler = shutil.which('pdftotext')
     if require_poppler and not poppler:
         raise RuntimeError('pdftotext (Poppler) is required for admission')
-    results = {'file': str(pdf_path), 'cases': [], 'structural_errors': [], 'marker_errors': []}
+    results = {'file': str(pdf_path), 'allow_optional_marks': allow_optional_marks,
+               'cases': [], 'structural_errors': [], 'marker_errors': []}
     with pymupdf.open(pdf_path) as mupdf:
         pdfium = pypdfium2.PdfDocument(str(pdf_path))
         try:
@@ -134,12 +145,19 @@ def audit(pdf_path, manifest, require_poppler=True):
                         pdfium_search = search.get_next() is not None
                     finally:
                         search.close()
+                    search = textpage.search(without_optional_arabic_marks(query), match_case=True)
+                    try:
+                        pdfium_unvowelled_search = search.get_next() is not None
+                    finally:
+                        search.close()
                 finally:
                     textpage.close()
                     pdfium_page.close()
                 readers = {
-                    'mupdf': {'text': mupdf_text, 'search': bool(mupdf_page.search_for(query))},
-                    'pdfium': {'text': pdfium_text, 'search': pdfium_search},
+                    'mupdf': {'text': mupdf_text, 'search': bool(mupdf_page.search_for(query)),
+                              'unvowelled_query_search': bool(mupdf_page.search_for(without_optional_arabic_marks(query)))},
+                    'pdfium': {'text': pdfium_text, 'search': pdfium_search,
+                               'unvowelled_query_search': pdfium_unvowelled_search},
                 }
                 if poppler:
                     text = subprocess.run([poppler, '-f', str(number), '-l', str(number), str(pdf_path), '-'],
@@ -147,7 +165,10 @@ def audit(pdf_path, manifest, require_poppler=True):
                     # Poppler's CLI has no interactive search API; report only
                     # whether its extracted text contains the original query.
                     strip_controls = not any(c in BIDI_CONTROLS for c in source)
-                    readers['poppler'] = {'text': text, 'extracted_query': normalize(query, strip_controls=strip_controls) in normalize(text, strip_controls=strip_controls)}
+                    readers['poppler'] = {'text': text,
+                        'extracted_query': normalize(query, strip_controls=strip_controls) in normalize(text, strip_controls=strip_controls),
+                        # This is a literal substring of extraction, NOT native search.
+                        'unvowelled_query_in_extract': without_optional_arabic_marks(query) in normalize(text, strip_controls=strip_controls)}
                 for reader in readers.values():
                     reader['exact'] = matches_source(source, reader['text'])
                     reader['match_without_optional_arabic_marks'] = matches_source_without_optional_marks(source, reader['text'])
@@ -165,7 +186,7 @@ def audit(pdf_path, manifest, require_poppler=True):
     results['passed'] = (
         not results['structural_errors'] and not results['marker_errors']
         and len(results['cases']) == len(manifest['cases'])
-        and all(all(reader['exact'] and reader.get('search', reader.get('extracted_query', False))
+        and all(all(reader_passes_screen(reader, allow_optional_marks)
                     for reader in case['readers'].values()) for case in results['cases'])
         and bool(poppler)  # exploration without all readers is never admission
     )
@@ -179,9 +200,12 @@ def main():
     parser.add_argument('--report', type=Path, required=True)
     parser.add_argument('--allow-missing-poppler', action='store_true',
                         help='exploration only; cannot prove admission without Poppler')
+    parser.add_argument('--require-optional-marks', action='store_true',
+                        help='use strict mark-preserving screening instead of the relaxed policy')
     args = parser.parse_args()
     manifest = json.loads(args.manifest.read_text(encoding='utf-8'))
-    result = audit(args.pdf, manifest, require_poppler=not args.allow_missing_poppler)
+    result = audit(args.pdf, manifest, require_poppler=not args.allow_missing_poppler,
+                   allow_optional_marks=not args.require_optional_marks)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
     print(f"{'PASS' if result['passed'] else 'FAIL'}: {args.pdf} ({len(result['cases'])} cases)")
