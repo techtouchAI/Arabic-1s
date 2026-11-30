@@ -135,8 +135,9 @@ The native candidate remains disconnected from the production export button.
 `tools/probe_pango_pdf.py` screens a different stack: HTML/CSS pagination,
 Pango shaping and WeasyPrint PDF serialization. It uses an explicitly bundled
 font and the same independent reader gate, including shaping, mixed text,
-explicit isolates and a long 100-marker section. The dedicated CI job reports
-results as research, not an application acceptance pass. This is not an
+explicit isolates and a long 100-marker section. Its former dedicated CI job
+reported results as research, not an application acceptance pass; the job has
+been replaced by controlled PDF representation diagnostics. This is not an
 Android/Windows integration and says nothing yet about Flutter preview parity,
 interactive copy or native deployment. A failed screen cannot authorize the
 stack; a passing screen would only justify further architectural evaluation.

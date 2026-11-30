@@ -99,10 +99,47 @@ two readers for `بَ` but not Poppler, and did not rescue the full sentence.
 These are observed behaviors for these versions, not claims about each
 reader's internal algorithm or every valid PDF representation.
 
+A targeted source review helps locate the divergence, with a version caveat:
+we did not verify that the examined commits are the exact binaries in either
+run. In Poppler's [`TextOutputDev.cc` at 4e31678](https://github.com/tsdgeos/poppler_mirror/blob/4e31678dd8f50720b2e18844fa9ebc138ecfc3f7/poppler/TextOutputDev.cc),
+`TextPage::addChar` distributes one code's `uLen` Unicode characters across
+its width; `dumpFragment` calls `reorderText`, whose RTL paths reverse scalar
+sequences. The `ActualText` handler feeds replacement characters back into the
+same text-page reconstruction. The combining helper's lookup table covers
+specific spacing accents, not Arabic fatha; geometric overlap and baseline
+thresholds also split words. This is consistent with the above isolated
+observations, but is not a traced execution of the installed binary.
+In a reviewed [`cpdf_textpage.cpp` at 70e8a41](https://github.com/chromium/pdfium/blob/70e8a41b9a4a7234dabb9e76eebc931e05f96951/core/fpdftext/cpdf_textpage.cpp),
+PDFium appends each scalar returned by the font mapping to a temporary text
+line, then `CloseTempLine` applies directional segmentation and reverses RTL
+segments. Its ActualText path also builds character records and geometry
+before line processing. These source paths explain plausible differences
+between mapping, geometry and final extraction; the exact compiled revision
+and execution path still require verification before treating them as proven
+causes for a specific viewer.
+
+CI run 46413153438 reproduced the one-glyph `لا` and split controls with native
+Poppler 26.01.0, alongside MuPDF 1.25.5 and PDFium 159.0.8149.0. The original
+was `لا` in stream order and MuPDF but `ال` in PDFium and Poppler; the split
+control extracted `لا` in all three. The research job only reports these
+measurements and remains distinct from the failing application PDF gate.
+
 Disabling `rlig` gave two glyphs for `لا` and all three extractors returned the
 source, but rendering changed from the ligature into a U-like form. This is a
 **visual shaping failure**, not a solution. It is useful only as a control
 showing that character-to-glyph cardinality matters.
+
+## Composite-mark control — not a solution
+
+To distinguish geometric mark grouping from a multi-scalar mapping,
+`tools/pdf_mark_composite_lab.py` constructs one experimental glyph from the
+shaped outlines and offsets for `بَ`, maps its single CID to the original
+`بَ`, and compares it to the two-glyph baseline. Locally MuPDF returned `بَ`;
+PDFium returned `َب` without ActualText and `بَ` with it; Poppler returned
+`َب` in both cases. Thus removing the separate mark text position alone did
+not make all readers agree. The rendered pixels also differed from the
+baseline at 4×, so the composite is not established as visually equivalent.
+Its font is not shipped and its measurement is not an acceptance result.
 
 ## Geometric split diagnostic — not a solution
 
@@ -129,6 +166,7 @@ python -m pip install pymupdf==1.25.5 pypdfium2==5.15.2 pypdf==5.9.0 \
 python -m unittest discover -s tools -p 'test_pdf_representation_lab.py' -v
 python tools/pdf_representation_lab.py --out /tmp/pdf-lab
 python tools/pdf_ligature_split_lab.py --out /tmp/pdf-lab/split
+python tools/pdf_mark_composite_lab.py --out /tmp/pdf-lab/mark
 ```
 
 `--poppler /path/to/pdftotext` selects a different executable. Missing Poppler

@@ -10,6 +10,7 @@ HAVE_DEPS = all(importlib.util.find_spec(module) for module in DEPENDENCIES)
 if HAVE_DEPS:
     import pymupdf
     from pdf_representation_lab import decode_stream, make_pdf, shape
+    from pdf_mark_composite_lab import composite_font
 HAVE_PATHOPS = importlib.util.find_spec('pathops') is not None
 if HAVE_DEPS and HAVE_PATHOPS:
     from pdf_ligature_split_lab import split_font
@@ -59,6 +60,19 @@ class RepresentationLabTest(unittest.TestCase):
         self.assertEqual(len(original), 1)
         self.assertEqual(len(diagnostic), 2)
         self.assertNotEqual([g.gid for g in original], [g.gid for g in diagnostic])
+
+    def test_mark_composite_keeps_original_source_in_one_code(self):
+        font, original, composite, units = composite_font(self.font)
+        self.assertEqual(len(original), 2)
+        self.assertEqual(len(composite), 1)
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / 'composite.pdf'
+            path.write_bytes(make_pdf(font, 'بَ', composite, units, 'visual', 'none', 'matrix'))
+            self.assertEqual(decode_stream(path, composite), 'بَ')
+            with pymupdf.open(path) as doc:
+                trace = doc[0].get_texttrace()
+                self.assertEqual(sum(c[1] >= 0 for t in trace for c in t['chars']), 1)
+                self.assertTrue(all(t['type'] != 3 and t.get('opacity', 1) > 0 for t in trace))
 
     @unittest.skipUnless(HAVE_PATHOPS, 'install skia-pathops for the split diagnostic')
     def test_split_diagnostic_is_visible_and_encodes_each_scalar_once(self):

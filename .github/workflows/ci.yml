@@ -141,6 +141,8 @@ jobs:
           exit "$status"
       - name: Isolate ligature glyph-to-Unicode ambiguity
         run: python tools/pdf_ligature_split_lab.py --out "$RUNNER_TEMP/pdf-representation-lab/ligature-split"
+      - name: Isolate mark geometry from Unicode mapping
+        run: python tools/pdf_mark_composite_lab.py --out "$RUNNER_TEMP/pdf-representation-lab/mark-composite"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

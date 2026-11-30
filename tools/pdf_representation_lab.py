@@ -278,15 +278,17 @@ def main():
     print('::warning::PDF lab versions: ' + json.dumps(report['versions']))
     for name in ('rtl_no_ligature', 'rtl_plain', 'ligature', 'ligature_no_rlig', 'mark', 'marks'):
         case = report['cases'][name]
+        summary = {}
         for variant in ('visual-none-matrix', 'logical-none-matrix', 'visual-actual-matrix'):
             item = case['variants'][variant]
-            summary = {reader: {'text': r['text'], 'exact': r['exact'],
-                                'search': r.get('search', r.get('extracted_query'))}
-                       for reader, r in item['readers'].items()}
-            print('::warning::PDF lab ' + name + ' ' + variant + ': ' +
-                  json.dumps({'stream': item['stream_text'], 'readers': summary,
-                              'geometry': item['glyph_geometry_ok'], 'visible': item['visible_text'],
-                              'microcase_pass': item['microcase_pass']}, ensure_ascii=False).replace('%', '%25'))
+            summary[variant] = {'stream': item['stream_text'],
+                'readers': {reader: {'text': r['text'], 'exact': r['exact'],
+                                     'search': r.get('search', r.get('extracted_query'))}
+                            for reader, r in item['readers'].items()},
+                'geometry': item['glyph_geometry_ok'], 'visible': item['visible_text'],
+                'microcase_pass': item['microcase_pass']}
+        # Keep one annotation per case; GitHub caps annotations per step.
+        print('::warning::PDF lab ' + name + ': ' + json.dumps(summary, ensure_ascii=False).replace('%', '%25'))
     if not args.poppler:
         print('Poppler not available; no microcase has passed all three readers.')
     # A completed experiment is not a production acceptance result.
