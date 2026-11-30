@@ -47,7 +47,7 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> {
         format: PdfPageFormat.a4,
         onLayout: (_) => StudyPlanPdf.buildTopicPdfBytes(
           entry: entry,
-          plans: state.studyPlans.plans,
+          plans: state.effectiveStudyPlans,
           bundle: rootBundle,
         ),
       );
@@ -85,7 +85,7 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> {
       return const Scaffold(body: SizedBox.shrink());
     }
 
-    final settings = state.studyPlans.plans.settings;
+    final settings = state.effectiveStudyPlans.settings;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final paper = isDark ? AppColors.nightElevated : AppColors.paperElevated;

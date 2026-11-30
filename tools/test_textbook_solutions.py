@@ -3,7 +3,7 @@ import json
 import unittest
 from pathlib import Path
 
-from audit_textbook_solutions import audit
+from audit_textbook_solutions import audit, review_digest
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -20,8 +20,9 @@ class TextbookSolutionsAuditTest(unittest.TestCase):
         self.assertEqual(result['exercise_topics'], 55)
         self.assertEqual(result['exercise_fragments'], 752)
         self.assertEqual(result['pending_fragments'], 752 - result['reviewed_fragments'])
-        self.assertEqual(result['all_topic_fragments'], 2200)
-        self.assertEqual(result['all_topic_pending'], 2200 - len(self.records))
+        self.assertEqual(result['all_topic_fragments'], 2276)
+        self.assertEqual(result['all_topic_pending'], 2276 - len(self.records))
+        self.assertEqual(result['records_without_documented_review'], len(self.records))
         self.assertGreater(result['outside_exercise_question_mark_candidates'], 0)
         self.assertGreater(result['all_topic_pending'], 0)
         self.assertGreater(result['pending_fragments'], 0)
@@ -36,6 +37,37 @@ class TextbookSolutionsAuditTest(unittest.TestCase):
         self.assertTrue(any('changed fragment' in e for e in errors))
         self.assertTrue(any('invalid source' in e for e in errors))
         self.assertTrue(any('duplicate' in e for e in errors))
+
+    def test_quoted_evidence_cannot_point_to_unrelated_source_or_be_changed(self):
+        record = copy.deepcopy(next(r for r in self.records
+                                    if r['topicId'] == 't7' and r['bulletIndex'] == 4))
+        self.assertIn('t7', record['sourceTopicIds'])
+        self.assertNotIn('t2', record['sourceTopicIds'])
+        # Synthetic review only: it is not a review of the real book.
+        record['sourceTopicIds'] = ['t7']
+        record['evidence'] = [{'topicId': 't7', 'field': 'bullets', 'index': 0,
+                               'quote': 'فِي دِينِ اللهِ أَفْوَاجًا',
+                               'supports': 'حرف الجر في يسبق الاسم دين في النص.'}]
+        record['review'] = {'reviewer': 'synthetic test reviewer', 'date': '2026-01-01',
+                            'independence': 'synthetic independent test', 'verdict': 'approved',
+                            'digest': review_digest(record)}
+        self.assertEqual(audit(self.curriculum, [record])['records_without_documented_review'], 0)
+        unrelated = copy.deepcopy(record)
+        unrelated['sourceTopicIds'] = ['t2']
+        unrelated['evidence'][0]['topicId'] = 't2'
+        unrelated['review']['digest'] = review_digest(unrelated)
+        problems = audit(self.curriculum, [unrelated])['review_issues'][0]['problems']
+        self.assertTrue(any('quote absent' in p for p in problems))
+        modified = copy.deepcopy(record)
+        modified['answer'] = 'إجابة لا علاقة لها بالسؤال'
+        self.assertTrue(any('stale' in p for p in audit(self.curriculum, [modified])['review_issues'][0]['problems']))
+
+    def test_review_does_not_follow_changed_evidence_or_missing_attestation(self):
+        record = copy.deepcopy(self.records[0])
+        result = audit(self.curriculum, [record])
+        self.assertEqual(result['records_without_documented_review'], 1)
+        self.assertIn('independent educational review missing', result['review_issues'][0]['problems'])
+        self.assertIn('no quoted source evidence', result['review_issues'][0]['problems'])
 
 
 if __name__ == '__main__':

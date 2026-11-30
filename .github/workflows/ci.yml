@@ -41,6 +41,26 @@ jobs:
           fi
           exit $status
 
+  textbook-acceptance:
+    name: Textbook completeness and documented source review (acceptance)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Require classified fragments and documented source review
+        run: python tools/audit_textbook_solutions.py --require-complete
+
+  font-document-acceptance:
+    name: Cross-screen font and real document acceptance
+    runs-on: ubuntu-latest
+    steps:
+      - name: Block until end-to-end font and reader verification exists
+        run: |
+          echo '::error::Acceptance blocked: saved exam export and legacy font choices are not centrally unified; Word offline rendering and PDF visual/copy/search checks on target devices are not verified.'
+          exit 1
+
   analyze:
     name: Analyze and test
     runs-on: ubuntu-latest

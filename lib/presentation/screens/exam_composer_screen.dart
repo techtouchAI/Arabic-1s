@@ -14,6 +14,7 @@ import '../../data/local/docx/exam_docx_builder.dart';
 import '../../data/local/exam_document_exporter.dart';
 import '../../domain/models/exam_paper.dart';
 import '../../domain/models/library.dart';
+import '../../domain/models/question_print_settings.dart';
 import '../../domain/services/exam_bank_picker.dart';
 import '../../domain/services/exam_layout_plan.dart';
 import '../state/app_state.dart';
@@ -49,14 +50,22 @@ class ExamComposerScreen extends StatefulWidget {
 class _ExamComposerScreenState extends State<ExamComposerScreen> {
   ExamComposerController? _controller;
   ExamAutosaver? _autosaver;
+  AppState? _appState;
+  QuestionPrintFont? _lastGlobalFont;
   int _tabIndex = 0; // 0 = التحرير والتخصيص, 1 = معاينة الورقة الرسمية
   bool _exporting = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final state = AppScope.of(context);
+    if (!identical(state, _appState)) {
+      _appState?.removeListener(_syncGlobalFont);
+      _appState = state;
+      _lastGlobalFont = state.appFont;
+      state.addListener(_syncGlobalFont);
+    }
     if (_controller == null) {
-      final state = AppScope.of(context);
       final savedId = widget.savedExamId;
       final saved = savedId == null ? null : state.savedExams.byId(savedId);
       final controller = ExamComposerController(
@@ -80,8 +89,21 @@ class _ExamComposerScreenState extends State<ExamComposerScreen> {
     }
   }
 
+  void _syncGlobalFont() {
+    final font = _appState?.appFont;
+    if (font == null || font == _lastGlobalFont) return;
+    _lastGlobalFont = font;
+    final controller = _controller;
+    if (controller != null) {
+      controller.updateTypography(controller.paper.typography.copyWith(
+        font: ExamFontChoice.fromAppFont(font),
+      ));
+    }
+  }
+
   @override
   void dispose() {
+    _appState?.removeListener(_syncGlobalFont);
     _autosaver?.dispose();
     _controller?.dispose();
     super.dispose();
@@ -757,6 +779,7 @@ class _HeaderAndTypographyEditor extends StatelessWidget {
           ),
           const Divider(height: 16),
           DropdownButtonFormField<ExamFontChoice>(
+            key: ValueKey<String>('exam-font-${typo.font.name}'),
             initialValue: typo.font,
             isExpanded: true,
             decoration: const InputDecoration(labelText: 'نوع خط ملف Word'),
@@ -769,6 +792,8 @@ class _HeaderAndTypographyEditor extends StatelessWidget {
             ],
             onChanged: (ExamFontChoice? next) {
               if (next != null) {
+                final bundled = next.bundledFont;
+                if (bundled != null) AppScope.of(context).setAppFont(bundled);
                 controller.updateTypography(typo.copyWith(font: next));
               }
             },

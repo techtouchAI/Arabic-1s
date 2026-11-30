@@ -48,7 +48,6 @@ class _QuestionPrintScreenState extends State<QuestionPrintScreen> {
   QuestionPrintMode _mode = QuestionPrintMode.questionsAnswers;
   bool _includeAnswers = true;
   bool _compactLines = false;
-  QuestionPrintFont _font = QuestionPrintFont.plex;
   final TextEditingController _bodySize = TextEditingController(
     text: '${QuestionPrintSettings.defaultBodyFontSize}',
   );
@@ -60,7 +59,6 @@ class _QuestionPrintScreenState extends State<QuestionPrintScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final state = AppScope.of(context);
-    if (!_initialized) _font = state.appFont;
     if (!_initialized || _selectionPart != state.activePart.id) {
       _selectionPart = state.activePart.id;
       _selectedIds =
@@ -85,7 +83,7 @@ class _QuestionPrintScreenState extends State<QuestionPrintScreen> {
       return null;
     }
     return QuestionPrintSettings(
-      font: _font,
+      font: AppScope.of(context).appFont,
       bodyFontSize: body!,
       headingFontSize: heading!,
       includeAnswers: _includeAnswers,
@@ -381,7 +379,8 @@ class _QuestionPrintScreenState extends State<QuestionPrintScreen> {
                         ),
                         const SizedBox(height: AppSpacing.sm),
                         DropdownButtonFormField<QuestionPrintFont>(
-                          initialValue: _font,
+                          key: ValueKey<String>('question-font-${state.appFont.name}'),
+                          initialValue: state.appFont,
                           isExpanded: true,
                           decoration: const InputDecoration(labelText: 'نوع الخط'),
                           items: <DropdownMenuItem<QuestionPrintFont>>[
@@ -398,7 +397,7 @@ class _QuestionPrintScreenState extends State<QuestionPrintScreen> {
                               ? null
                               : (QuestionPrintFont? f) {
                                   if (f != null) {
-                                    setState(() => _font = f);
+                                    state.setAppFont(f);
                                   }
                                 },
                         ),

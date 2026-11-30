@@ -56,7 +56,7 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
     });
   }
 
-  StudyPlans get _plans => AppScope.of(context).studyPlans.plans;
+  StudyPlans get _plans => AppScope.of(context).effectiveStudyPlans;
 
   Future<void> _print() async {
     final state = AppScope.of(context);
@@ -1031,7 +1031,8 @@ class _PrintOptions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final settings = AppScope.of(context).studyPlans.plans.settings;
+    final state = AppScope.of(context);
+    final settings = state.effectiveStudyPlans.settings;
     final columns =
         mode == StudyPlanMode.annual ? StudyPlanColumns.annual : StudyPlanColumns.daily;
     final visible = mode == StudyPlanMode.annual
@@ -1066,6 +1067,7 @@ class _PrintOptions extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           DropdownButtonFormField<QuestionPrintFont>(
+            key: ValueKey<String>('plan-font-${settings.font.name}'),
             initialValue: settings.font,
             decoration: const InputDecoration(
               labelText: 'خط الطباعة',
@@ -1082,7 +1084,7 @@ class _PrintOptions extends StatelessWidget {
                 .toList(growable: false),
             onChanged: (QuestionPrintFont? value) {
               if (value != null) {
-                onChanged(settings.copyWith(font: value));
+                state.setAppFont(value);
               }
             },
           ),

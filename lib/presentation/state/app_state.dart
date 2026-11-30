@@ -254,6 +254,13 @@ class AppState extends ChangeNotifier {
 
   StudyPlanService? _planService;
 
+  /// Apply the shared font without overwriting an existing plan's stored
+  /// typography. All other plan settings and content stay unchanged.
+  StudyPlans get effectiveStudyPlans {
+    final plans = studyPlans.plans;
+    return plans.copyWith(settings: plans.settings.copyWith(font: appFont));
+  }
+
   /// Loads the persisted plans, regenerating defaults on first run or when
   /// the stored document is unreadable.
   Future<StudyPlanService> initStudyPlans() async {
@@ -307,7 +314,8 @@ class AppState extends ChangeNotifier {
   }
 
   void updatePlanSettings(StudyPlanSettings settings) {
-    studyPlans.updateSettings(settings);
+    // The shared font is an effective view, not a migration of stored plans.
+    studyPlans.updateSettings(settings.copyWith(font: studyPlans.plans.settings.font));
     notifyListeners();
   }
 
