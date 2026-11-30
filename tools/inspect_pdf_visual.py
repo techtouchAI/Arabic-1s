@@ -49,7 +49,7 @@ def annual_summary_band_height(image):
     rows = []
     for y in range(height):
         count = sum(1 for x in range(width)
-                    if (lambda c: 180 < c[0] < 230 and c[1] > 225 and c[2] > 215)(pixels[x, y]))
+                    if (lambda c: 194 <= c[0] <= 214 and 244 <= c[1] <= 255 and 230 <= c[2] <= 250)(pixels[x, y]))
         if count > width * 0.70:
             rows.append(y)
     return (rows[-1] - rows[0] + 1) * A4[1] / height if rows else None

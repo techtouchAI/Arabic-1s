@@ -24,6 +24,9 @@ class VisualPdfScreenTest(unittest.TestCase):
         before = Image.open(Path(__file__).resolve().parent.parent /
                             'docs/pdf-visual-evidence/annual-summary-before-be9b04f.jpg')
         self.assertGreater(annual_summary_band_height(before), 80)
+        after = Image.open(Path(__file__).resolve().parent.parent /
+                           'docs/pdf-visual-evidence/annual-summary-after-463633f.jpg')
+        self.assertLess(annual_summary_band_height(after), 80)
         healthy = Image.new('RGB', (595, 842), 'white')
         ImageDraw.Draw(healthy).rectangle((28, 350, 567, 388), fill=(204, 251, 241))
         self.assertLess(annual_summary_band_height(healthy), 80)
