@@ -116,7 +116,9 @@ fn refine_ranges(text: &str, range: std::ops::Range<usize>, font_data: &[u8],
     let infos = output.glyph_infos();
     if infos.len() != glyphs.len() || infos.iter().zip(glyphs.iter())
         .any(|(info, glyph)| info.glyph_id != glyph.glyph_id.to_u32()) {
-        return Err("character-level shape differs from layout glyphs".into());
+        let shaped_ids: Vec<u32> = infos.iter().take(12).map(|info| info.glyph_id).collect();
+        let layout_ids: Vec<u32> = glyphs.iter().take(12).map(|glyph| glyph.glyph_id.to_u32()).collect();
+        return Err(format!("character-level shape differs from layout glyphs: run_range={range:?}, rtl={rtl}, shaped={shaped_ids:?}, layout={layout_ids:?}"));
     }
     let mut boundaries: Vec<usize> = infos.iter().map(|info| info.cluster as usize).collect();
     boundaries.push(input.len());
@@ -129,7 +131,8 @@ fn refine_ranges(text: &str, range: std::ops::Range<usize>, font_data: &[u8],
         let refined = (range.start + start)..(range.start + next);
         if !text.is_char_boundary(refined.start) || !text.is_char_boundary(refined.end)
             || refined.start < glyph.text_range.start || refined.end > glyph.text_range.end {
-            return Err("character cluster does not match layout source range".into());
+            return Err(format!("character cluster does not match layout source range: glyph={}, source={:?}, refined={:?}, run_range={:?}, rtl={}",
+                               info.glyph_id, glyph.text_range, refined, range, rtl));
         }
         glyph.text_range = refined;
     }
@@ -412,4 +415,51 @@ pub unsafe extern "C" fn bayan_pdf_error(result: *const NativeResult) -> *const 
 #[no_mangle]
 pub unsafe extern "C" fn bayan_pdf_result_free(result: *mut NativeResult) {
     if !result.is_null() { drop(Box::from_raw(result)); }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FONT: &[u8] = include_bytes!("../../../assets/fonts/IBMPlexSansArabic-Regular.ttf");
+    const SOURCE: &str = "أَقْسَامُ الكَلام إِيمانٌ مُؤَكَّدٌ بِيئَةٌ وآيَةٌ.";
+
+    fn layout_glyphs() -> Vec<KrillaGlyph> {
+        let face = skrifa::FontRef::from_index(FONT, 0).unwrap();
+        let data = harfrust::ShaperData::new(&face);
+        let shaper = data.shaper(&face).build();
+        let mut buffer = harfrust::UnicodeBuffer::new();
+        buffer.push_str(SOURCE);
+        buffer.set_direction(harfrust::Direction::RightToLeft);
+        buffer.guess_segment_properties();
+        let output = shaper.shape(buffer, &[]);
+        let infos = output.glyph_infos();
+        let mut boundaries: Vec<usize> = infos.iter().map(|i| i.cluster as usize).collect();
+        boundaries.push(SOURCE.len());
+        boundaries.sort_unstable();
+        boundaries.dedup();
+        infos.iter().map(|info| {
+            let start = info.cluster as usize;
+            let end = *boundaries.iter().find(|end| **end > start).unwrap();
+            KrillaGlyph::new(GlyphId::new(info.glyph_id), 0.0, 0.0, 0.0, 0.0, start..end, None)
+        }).collect()
+    }
+
+    #[test]
+    fn refined_ranges_cover_the_original_without_duplicate_marks() {
+        let mut glyphs = layout_glyphs();
+        refine_ranges(SOURCE, 0..SOURCE.len(), FONT, 0, true, &mut glyphs).unwrap();
+        let mut covered = vec![0u8; SOURCE.len()];
+        for glyph in glyphs {
+            for byte in &mut covered[glyph.text_range] { *byte += 1; }
+        }
+        assert!(covered.iter().all(|count| *count == 1));
+    }
+
+    #[test]
+    fn refuses_to_attach_ranges_to_different_glyphs() {
+        let mut glyphs = layout_glyphs();
+        glyphs[0].glyph_id = GlyphId::new(0);
+        assert!(refine_ranges(SOURCE, 0..SOURCE.len(), FONT, 0, true, &mut glyphs).is_err());
+    }
 }
