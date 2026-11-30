@@ -41,6 +41,22 @@ class VisualPdfScreenTest(unittest.TestCase):
             self.assertGreaterEqual(result['pages'][0]['images'][0]['dpi'][0], 143)
             self.assertEqual(result['visual_acceptance'], 'not assessed')
 
+    def test_every_page_is_rendered_with_both_readers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            doc = fitz.open()
+            for _ in range(4):
+                page = doc.new_page(width=595.276, height=841.89)
+                page.draw_rect(fitz.Rect(100, 100, 300, 200), fill=(0, 0, 0))
+            path = root / 'four-pages.pdf'
+            doc.save(path)
+            doc.close()
+            result = inspect(path, root)
+            self.assertEqual(result['structural_errors'], [])
+            for i in range(1, 5):
+                self.assertTrue((root / f'four-pages-page-{i}.png').exists())
+                self.assertTrue((root / f'four-pages-pdfium-page-{i}.png').exists())
+
     def test_blank_or_wrong_page_is_rejected_but_never_called_visual_pass(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

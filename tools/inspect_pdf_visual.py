@@ -166,6 +166,12 @@ def main():
                              'max_reader_difference': max((p.get('reader_mean_abs_rgb_difference', 0) for p in item['pages']), default=0),
                              'structural_errors': item['structural_errors']} for item in reports]}
     print('::notice title=PDF_VISUAL_METRICS::' + json.dumps(summary, ensure_ascii=False, separators=(',', ':')))
+    for item in reports:
+        geometry = {'file': item['file'], 'pages': [
+            {'page': page['page'], 'body_bbox': page['body_ink_bbox_px_144dpi'],
+             'header_visible': page.get('fixture_header_visible')}
+            for page in item['pages']]}
+        print('::notice title=PDF_PAGE_GEOMETRY::' + json.dumps(geometry, separators=(',', ':')))
     return int(not reports or any(item['structural_errors'] for item in reports))
 
 

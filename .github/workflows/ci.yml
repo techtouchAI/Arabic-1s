@@ -277,24 +277,38 @@ jobs:
         run: |
           python -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2 Pillow==11.3.0
           python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf"
-      - name: Surface the middle raster long-text page
-        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image raster-long-middle
-      - name: Surface the middle vector long-text page
-        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image vector-long-middle
-      - name: Surface the raster mixed text at zoom
-        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image raster-long-zoom
-      - name: Surface the vector mixed text at zoom
-        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image vector-long-zoom
-      - name: Surface the last raster long-text page
-        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image raster-long-last
-      - name: Surface the last vector long-text page
-        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image vector-long-last
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: pdf-visual-comparison
           path: ${{ runner.temp }}/visual-pdf/
           if-no-files-found: ignore
+
+  pdf-reference-pages:
+    name: PDF reference pages — ${{ matrix.fixture }}
+    needs: pdf-visual-acceptance
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        fixture: [raster-basic, raster-short, raster-long, vector-basic, vector-short, vector-long, annual-table, questions]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: pdf-visual-comparison
+          path: ${{ runner.temp }}/visual-pdf
+      - run: python -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2 Pillow==11.3.0
+      # One page per step, to stay within the annotation limit. The full
+      # resolution images for every page and both readers remain in the artifact.
+      - name: Page 1
+        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image "${{ matrix.fixture }}-page-1"
+      - name: Page 2
+        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image "${{ matrix.fixture }}-page-2"
+      - name: Page 3
+        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image "${{ matrix.fixture }}-page-3"
+      - name: Page 4
+        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image "${{ matrix.fixture }}-page-4"
 
   pdf-display-acceptance:
     name: PDF acceptance — display
