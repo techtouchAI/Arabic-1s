@@ -25,6 +25,12 @@ class InteractiveLabTest(unittest.TestCase):
         self.assertFalse(output['exact'])
         self.assertTrue(output['canonical_exact_without_reader_controls_and_edge_whitespace'])
 
+    def test_unchanged_clipboard_is_inconclusive_not_reader_failure(self):
+        output = clipboard_result('PDF_LAB_SENTINEL', 'كتب')
+        self.assertFalse(output['clipboard_updated'])
+        self.assertEqual(output['status'], 'inconclusive_clipboard_not_updated')
+        self.assertEqual(clipboard_result('بتك', 'كتب')['status'], 'observed')
+
     def test_source_direction_controls_are_not_removed(self):
         source = 'مثال \u2066ABC\u2069'
         self.assertNotEqual(normal('مثال ABC', source), normal(source, source))

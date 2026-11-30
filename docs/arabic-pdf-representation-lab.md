@@ -180,3 +180,47 @@ single-direction source: mixed-direction runs, source bidi controls, long
 paragraphs, tagged PDF, real selection/copy and Android/Windows integration
 require additional independent tests before any solution can be moved into the
 application.
+
+## Paragraph and desktop-interaction screen (not acceptance)
+
+`tools/pdf_paragraph_lab.py` lays out two explicit lines of connected Arabic,
+lam-alef, fully marked Arabic and mixed Arabic/Latin/digits. It varies logical
+or visual command order and ActualText scope, and saves a geometry manifest,
+raw reader outputs, search observations and page renders. Local results with
+MuPDF 1.25.5, PDFium 159.0.8149.0 and Poppler wasm 21.04.0 had **no raw exact
+paragraph match**. An explicitly separate diagnostic normalizes NFC and line
+endings, removes edge whitespace and reader-added direction controls (only
+when absent from the source); it is not evidence of preserving those bytes.
+After that normalization only MuPDF matched the connected and lam-alef
+paragraphs in the logical/no-ActualText and logical/per-glyph variants. No
+variant matched the marked or mixed paragraph in all three readers. These
+fixtures don't encode the line break as a PDF text code, and the whole-span
+ActualText variant spans both lines; the results do not rule out other valid
+representations.
+
+CI run [46427769283](https://github.com/techtouchAI/Arabic-1s/actions/runs/46427769283)
+tested mouse actions only on the `visual-none` paragraph variants, not every
+variant. Chrome 158.0.8127.36 copied the exact selected word in the connected
+(`الدرس`), ligature (`الطالب`), and mixed (`ABC`) cases, but copied `َّطال`
+instead of `الطَّالِبُ` in the marked case. The exact two-line source was not
+copied in any case: for instance, the connected result included `يف` instead
+of `في`, and the ligature result included `ال` instead of `لا`. Those
+observations depend on the automation's selection geometry; they are not a
+blanket verdict about every representation or viewer operation.
+
+MuPDF GL 1.27.0 left the X11 clipboard sentinel unchanged for all attempts,
+so **no MuPDF clipboard result was observed**. Possible automation or build
+limitations remain unverified: [MuPDF GL 1.27.0's source](https://github.com/ArtifexSoftware/mupdf/blob/1.27.0/platform/gl/gl-ui.c)
+has both a FreeGLUT system-clipboard implementation and a fallback internal
+clipboard; the installed binary's path was not determined. Evince 49.alpha
+never presented a window to the automation, so **Poppler interactive behavior
+was not measured**; the log included an accessibility-bus warning but that
+alone does not establish the cause. Installed Poppler packages and the CLI were
+26.01.0; their presence does not independently prove the exact runtime
+library loaded by Evince. Chrome's embedded PDFium revision was not identified
+and must not be conflated with the Python PDFium version. Screenshots and full
+reports are in that run's `controlled-pdf-representation-lab` artifact; search
+was attempted but screenshots have not been reviewed and search success was
+not automatically asserted. A successful research job means the harness ran,
+not that these tests passed. No Android/Windows or touch behavior was tested
+by this desktop screen.

@@ -216,8 +216,8 @@ def main():
                     # reader and canonical Unicode equivalence, not dropped
                     # marks, punctuation, words or interior whitespace.
                     reader['raw_exact'] = raw == source
-                    reader['source_exact_without_reader_controls'] = without_reader_controls == source
-                    reader['canonical_exact_without_reader_controls'] = (
+                    reader['source_exact_after_controls_line_endings_and_edge_whitespace'] = without_reader_controls == source
+                    reader['canonical_exact_after_controls_line_endings_and_edge_whitespace'] = (
                         unicodedata.normalize('NFC', without_reader_controls) == unicodedata.normalize('NFC', source))
                     reader['exact'] = reader['raw_exact']
                 with pymupdf.open(path) as doc:
@@ -241,7 +241,7 @@ def main():
                     'visible_text': bool(trace) and all(t['type'] != 3 and t['opacity'] > 0 for t in trace)}
         report['cases'][name] = summary
         compact = {key: {'raw_exact': {n: v['raw_exact'] for n, v in r['readers'].items()},
-                         'secondary_canonical': {n: v['canonical_exact_without_reader_controls'] for n, v in r['readers'].items()},
+                         'secondary_canonical': {n: v['canonical_exact_after_controls_line_endings_and_edge_whitespace'] for n, v in r['readers'].items()},
                          'word_search': {n: v.get('word_search', v.get('word_in_extract'))
                                          for n, v in r['readers'].items()}}
                    for key, r in summary['variants'].items()}

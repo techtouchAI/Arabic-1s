@@ -92,7 +92,9 @@ def normal(text, original):
 
 
 def clipboard_result(copied, expected):
-    return {'raw': copied, 'clipboard_updated': copied != 'PDF_LAB_SENTINEL',
+    updated = copied != 'PDF_LAB_SENTINEL'
+    return {'raw': copied, 'clipboard_updated': updated,
+            'status': 'observed' if updated else 'inconclusive_clipboard_not_updated',
             'exact': copied == expected,
             'line_ending_equivalent': raw_normal(copied) == raw_normal(expected),
             'canonical_exact_without_reader_controls_and_edge_whitespace': normal(copied, expected) == normal(expected, expected)}
@@ -110,13 +112,15 @@ def clipboard_get():
     return result.stdout.decode('utf-8', errors='replace')
 
 
-def drag(start, end, button):
+def drag(start, end, button, capture=None):
     xdo('mousemove', '--sync', *start)
     xdo('mousedown', button)
     for i in range(1, 19):
         xy = [round(start[j] + (end[j] - start[j]) * i / 18) for j in (0, 1)]
         xdo('mousemove', '--sync', *xy)
         time.sleep(0.025)
+    if capture is not None:
+        snapshot(capture)
     xdo('mouseup', button)
 
 
@@ -144,7 +148,12 @@ def open_viewer(kind, command, file, log_path):
     else:
         args = [command, '-r', '72', str(file.resolve())]
     log = open(log_path, 'wb')
-    process = subprocess.Popen(args, stdout=log, stderr=log, start_new_session=True)
+    env = os.environ.copy()
+    if kind == 'evince':
+        # The CI desktop is Xvfb without a desktop accessibility service.
+        # This is a setup workaround, not evidence that it will open.
+        env.update(GDK_BACKEND='x11', GTK_A11Y='none')
+    process = subprocess.Popen(args, stdout=log, stderr=log, start_new_session=True, env=env)
     process.lab_profile = profile
     try:
         window = wait_window(file.stem, process)
@@ -215,7 +224,8 @@ def test_case(kind, command, case, file, out, name):
             # words. It is not equivalent to double-click in Chrome/Evince.
             xdo('keydown', 'ctrl')
             drag(point(page, [right + 2, (top + bottom) / 2]),
-                 point(page, [left - 2, (top + bottom) / 2]), 3)
+                 point(page, [left - 2, (top + bottom) / 2]), 3,
+                 capture=out / f'{kind}-{name}-word-selection.png')
             xdo('keyup', 'ctrl')
         else:
             xdo('mousemove', '--sync', *wclick)
@@ -228,7 +238,8 @@ def test_case(kind, command, case, file, out, name):
         result['word_copy'] = clipboard_result(copied, case['word'])
         clipboard_set('PDF_LAB_SENTINEL')
         drag(point(page, case['paragraph_drag_start']), point(page, case['paragraph_drag_end']),
-             3 if kind == 'mupdf' else 1)
+             3 if kind == 'mupdf' else 1,
+             capture=out / f'{kind}-{name}-paragraph-selection.png' if kind == 'mupdf' else None)
         if kind != 'mupdf':
             time.sleep(0.5)
             snapshot(out / f'{kind}-{name}-paragraph-selection.png')
@@ -248,8 +259,10 @@ def test_case(kind, command, case, file, out, name):
         xdo('key', 'Return')
         time.sleep(1)
         snapshot(out / f'{kind}-{name}-search.png')
-        result['interactive_search'] = 'attempted; screenshot requires review; result not automatically asserted'
-        result['status'] = 'measured'
+        result['interactive_search'] = ('attempted; screenshot requires review; query entry and result not automatically asserted' +
+                                        ('; MuPDF clipboard integration is unverified' if kind == 'mupdf' else ''))
+        result['status'] = ('measured' if result['word_copy']['clipboard_updated'] and
+                            result['paragraph_copy']['clipboard_updated'] else 'inconclusive_clipboard_not_updated')
     except Exception as error:
         result['error'] = str(error)
         try:
