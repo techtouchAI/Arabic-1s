@@ -121,8 +121,13 @@ causes for a specific viewer.
 CI run 46413153438 reproduced the one-glyph `لا` and split controls with native
 Poppler 26.01.0, alongside MuPDF 1.25.5 and PDFium 159.0.8149.0. The original
 was `لا` in stream order and MuPDF but `ال` in PDFium and Poppler; the split
-control extracted `لا` in all three. The research job only reports these
-measurements and remains distinct from the failing application PDF gate.
+control extracted `لا` in all three. In CI run 46413711983, native Poppler
+26.01.0 reconstructed the separate-glyph `بَ` without ActualText correctly,
+whereas the local Poppler 21.04.0 WebAssembly build split it across lines.
+With whole-run ActualText, Poppler 26.01.0 returned `َب` while MuPDF and
+PDFium returned `بَ`. These version-specific results must not be generalized
+to all Poppler APIs or builds. The research job only reports measurements and
+remains distinct from the failing application PDF gate.
 
 Disabling `rlig` gave two glyphs for `لا` and all three extractors returned the
 source, but rendering changed from the ligature into a U-like form. This is a
