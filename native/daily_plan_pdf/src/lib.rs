@@ -101,11 +101,16 @@ struct Line {
 /// that glyph (e.g. a shadda-plus-fatha mark ligature). We instead verify the
 /// full glyph sequence and positioning against a second, character-level
 /// shape of the exact run. A mismatch is an error, never a guessed mapping.
-fn refine_ranges(text: &str, range: std::ops::Range<usize>, font_data: &[u8],
+fn refine_ranges(text: &str, mut range: std::ops::Range<usize>, font_data: &[u8],
                  font_index: u32, rtl: bool, size: f32, units_per_em: f32,
                  glyphs: &mut [KrillaGlyph]) -> Result<(), String> {
     if glyphs.is_empty() { return Ok(()); }
-    let input = text.get(range.clone()).ok_or("invalid run text range")?;
+    let run_text = text.get(range.clone()).ok_or("invalid run text range")?;
+    // Parley includes a hard line terminator in the preceding run's byte
+    // range but does not paint it as a glyph. It is represented by the line
+    // break, not by a font's missing-glyph box.
+    let input = run_text.trim_end_matches(['\r', '\n', '\u{2028}', '\u{2029}']);
+    range.end = range.start + input.len();
     let face = skrifa::FontRef::from_index(font_data, font_index).map_err(|e| e.to_string())?;
     let data = harfrust::ShaperData::new(&face);
     let shaper = data.shaper(&face).point_size(Some(size)).build();
@@ -469,6 +474,16 @@ mod tests {
             for byte in &mut covered[glyph.text_range] { *byte += 1; }
         }
         assert!(covered.iter().all(|count| *count == 1));
+    }
+
+    #[test]
+    fn line_terminator_is_not_treated_as_a_glyph() {
+        let mut glyphs = layout_glyphs();
+        let units = Font::new(FONT.to_vec().into(), 0).unwrap().units_per_em();
+        let with_newline = format!("{SOURCE}\n");
+        refine_ranges(&with_newline, 0..with_newline.len(), FONT, 0, true, 14.0,
+                      units, &mut glyphs).unwrap();
+        assert!(glyphs.iter().all(|glyph| glyph.text_range.end <= SOURCE.len()));
     }
 
     #[test]
