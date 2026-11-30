@@ -6,7 +6,6 @@ import 'package:bayan/data/daily_plan_native_pdf.dart';
 import 'package:bayan/data/study_plan_pdf.dart';
 import 'package:bayan/domain/models/question_print_settings.dart';
 import 'package:bayan/domain/models/study_plan.dart';
-import 'package:bayan/domain/services/study_plan_service.dart';
 import 'package:bayan/presentation/widgets/daily_topic_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -40,7 +39,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final output = Platform.environment['PDF_VISUAL_FIXTURES'];
   final native = Platform.environment['NATIVE_DAILY_PDF_LIBRARY'];
-  final skipped = output == null ? 'Set PDF_VISUAL_FIXTURES for visual fixtures' : false;
+  final skipped = output == null;
 
   test('generate comparable actual daily and annual PDFs', () async {
     final dir = Directory(output!)..createSync(recursive: true);
@@ -82,7 +81,7 @@ void main() {
           entry: shortEntry, visible: settings.visibleDailyColumns,
           headingSize: settings.headingFontSize.toDouble(), bodySize: settings.bodyFontSize.toDouble(),
           paper: Colors.white, border: Colors.black12,
-        )))),
+        ))))),
     ));
     await tester.pumpAndSettle();
     final boundary = boundaryKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
