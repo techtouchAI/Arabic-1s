@@ -15,8 +15,8 @@ class TextbookReviewDocx {
     if (plan.items.isEmpty) throw ArgumentError('No reviewed fragments');
     final family = _escape(font.wordFamily);
     final body = StringBuffer()
-      ..write(_paragraph('مقاطع الكتاب المراجَعة فقط — ${plan.unit.displayTitle}', family, bold: true))
-      ..write(_paragraph('مراجعة بقية مقاطع الكتاب لم تكتمل. لا تمثل هذه الوثيقة حلولاً كاملة. رموز التحكم غير الصالحة في XML تُعرض كرموز مرئية.', family));
+      ..write(_paragraph('مسودات إجابات الكتاب غير المعتمدة — ${plan.unit.displayTitle}', family, bold: true))
+      ..write(_paragraph('الإجابات مقترحة ولم تُعتمد بمراجعة تربوية مستقلة. مراجعة الكتاب لم تكتمل. لا تمثل هذه الوثيقة حلولاً كاملة. رموز التحكم غير الصالحة في XML تُعرض كرموز مرئية.', family));
     String? previousTopic;
     for (final item in plan.items) {
       if (previousTopic != item.topic.id) {

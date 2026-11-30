@@ -30,10 +30,10 @@ approval was invented for the current records. This is not a claim that all
 fragments are questions or that all other content is covered. Split-question
 grouping, source verification and pedagogical checking remain necessary.
 
-The unit screen shows applicable records beside their exact fragments, including
-an explicit reason for the insufficient-material case. A Word export of those
-records only is available when a unit has records, labelled incomplete and
-with topic references. It embeds the selected bundled font's regular and bold
+The unit screen shows applicable draft records beside their exact fragments,
+explicitly labelled as not educationally approved, including a reason for the
+insufficient-material case. A Word export of those records only is available
+when a unit has records, labelled incomplete and unapproved, with topic references. It embeds the selected bundled font's regular and bold
 faces; the original OCR backspace in one question is displayed as U+2408 in
 Word because XML forbids U+0008, while the original content is unchanged.
 The document still requires actual Word/LibreOffice and device inspection; PDF

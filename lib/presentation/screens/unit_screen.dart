@@ -116,7 +116,7 @@ class _UnitScreenState extends State<UnitScreen> {
         actions: <Widget>[
           if (reviewPlan.items.isNotEmpty)
             IconButton(
-              tooltip: 'تصدير المقاطع المراجَعة جزئيًا إلى Word',
+              tooltip: 'تصدير المسودات غير المعتمدة إلى Word',
               icon: const Icon(Icons.description_outlined),
               onPressed: () async {
                 try {
@@ -124,7 +124,7 @@ class _UnitScreenState extends State<UnitScreen> {
                       .exportDocx(reviewPlan, state.appFont);
                   if (!context.mounted || result.kind == ExportOutcomeKind.cancelled) return;
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                    content: Text('تم إعداد مستند جزئي للمقاطع المراجَعة فقط.'),
+                    content: Text('تم إعداد مستند جزئي بإجابات مقترحة غير معتمدة تربويًا.'),
                   ));
                 } catch (error) {
                   if (!context.mounted) return;

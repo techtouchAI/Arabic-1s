@@ -107,7 +107,7 @@ class TopicCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                 child: Text(
-                  'مراجعة حلول تمارين الكتاب لم تكتمل بعد؛ تظهر الإجابات الموثقة فقط.',
+                  'مراجعة حلول تمارين الكتاب لم تكتمل بعد؛ الإجابات المعروضة مقترحة وغير معتمدة تربويًا.',
                   style: theme.textTheme.bodySmall,
                 ),
               ),
@@ -215,7 +215,7 @@ class _SolutionDetails extends StatelessWidget {
     return ExpansionTile(
       title: Text(solution.status == 'insufficient'
           ? 'المادة غير كافية للإجابة'
-          : 'إجابة مقترحة من مادة الكتاب'),
+          : 'إجابة مقترحة غير معتمدة تربويًا'),
       tilePadding: EdgeInsets.zero,
       childrenPadding: const EdgeInsets.only(bottom: AppSpacing.sm),
       children: <Widget>[

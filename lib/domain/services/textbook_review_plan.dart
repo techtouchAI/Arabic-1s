@@ -1,7 +1,7 @@
 import '../models/library.dart';
 
-/// Reviewed fragments only. This is deliberately not a claim that every
-/// question in the book has been identified or solved.
+/// Draft records only. They are not independently approved answers, and this
+/// is not a claim that every question has been identified or solved.
 class TextbookReviewItem {
   const TextbookReviewItem({required this.topic, required this.solution, required this.prompt});
 

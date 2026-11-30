@@ -149,6 +149,7 @@ void main() {
     final archive = ZipDecoder().decodeBytes(bytes);
     final document = utf8.decode(archive.findFile('word/document.xml')!.content as List<int>);
     expect(document, contains('لا تمثل هذه الوثيقة حلولاً كاملة'));
+    expect(document, contains('لم تُعتمد بمراجعة تربوية مستقلة'));
     expect(document, contains('المادة غير كافية للإجابة'));
     expect(document, contains('المصدر:'));
     expect(document, contains('IBM Plex Sans Arabic'));

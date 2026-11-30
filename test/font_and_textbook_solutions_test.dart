@@ -134,7 +134,7 @@ void main() {
       ))),
     ));
     expect(find.textContaining('لم تكتمل بعد'), findsOneWidget);
-    final first = find.text('إجابة مقترحة من مادة الكتاب').first;
+    final first = find.text('إجابة مقترحة غير معتمدة تربويًا').first;
     await tester.ensureVisible(first);
     await tester.tap(first);
     await tester.pumpAndSettle();
