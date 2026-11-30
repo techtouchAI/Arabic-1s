@@ -125,12 +125,10 @@ jobs:
       - name: Compile the actual native renderer
         run: |
           set +e
-          cargo build --release --manifest-path native/daily_plan_pdf/Cargo.toml > "$RUNNER_TEMP/native-build.log" 2>&1
+          cargo build --locked --release --manifest-path native/daily_plan_pdf/Cargo.toml > "$RUNNER_TEMP/native-build.log" 2>&1
           status=$?
           if [ "$status" -ne 0 ]; then
             python3 tools/ci_report.py log "$RUNNER_TEMP/native-build.log"
-          else
-            python3 -c 'import base64,zlib; from pathlib import Path; s=base64.b64encode(zlib.compress(Path("native/daily_plan_pdf/Cargo.lock").read_bytes(), 9)).decode(); [print(f"::notice::NATIVE_LOCK_PART_{i//3000:03d}=" + s[i:i+3000]) for i in range(0,len(s),3000)]'
           fi
           exit $status
       - name: Restore the Flutter SDK

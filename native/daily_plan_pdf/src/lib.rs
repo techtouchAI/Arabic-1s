@@ -95,6 +95,47 @@ struct Line {
     runs: Vec<PaintRun>,
 }
 
+/// Refine grapheme-wide Parley ranges using HarfRust's character clusters.
+/// This changes no positions or glyphs. A second shape must match the layout's
+/// glyph sequence and each refined range must stay within its original
+/// grapheme/ligature range; otherwise the document is rejected rather than
+/// emitting an unverified Unicode mapping.
+fn refine_ranges(text: &str, range: std::ops::Range<usize>, font_data: &[u8],
+                 font_index: u32, rtl: bool, glyphs: &mut [KrillaGlyph]) -> Result<(), String> {
+    if glyphs.is_empty() { return Ok(()); }
+    let input = text.get(range.clone()).ok_or("invalid run text range")?;
+    let face = skrifa::FontRef::from_index(font_data, font_index).map_err(|e| e.to_string())?;
+    let data = harfrust::ShaperData::new(&face);
+    let shaper = data.shaper(&face).build();
+    let mut buffer = harfrust::UnicodeBuffer::new();
+    buffer.push_str(input);
+    buffer.set_direction(if rtl { harfrust::Direction::RightToLeft } else { harfrust::Direction::LeftToRight });
+    buffer.set_cluster_level(harfrust::BufferClusterLevel::Characters);
+    buffer.guess_segment_properties();
+    let output = shaper.shape(buffer, &[]);
+    let infos = output.glyph_infos();
+    if infos.len() != glyphs.len() || infos.iter().zip(glyphs.iter())
+        .any(|(info, glyph)| info.glyph_id != glyph.glyph_id.to_u32()) {
+        return Err("character-level shape differs from layout glyphs".into());
+    }
+    let mut boundaries: Vec<usize> = infos.iter().map(|info| info.cluster as usize).collect();
+    boundaries.push(input.len());
+    boundaries.sort_unstable();
+    boundaries.dedup();
+    for (info, glyph) in infos.iter().zip(glyphs.iter_mut()) {
+        let start = info.cluster as usize;
+        let next = boundaries.iter().copied().find(|end| *end > start)
+            .ok_or("character cluster has no end")?;
+        let refined = (range.start + start)..(range.start + next);
+        if !text.is_char_boundary(refined.start) || !text.is_char_boundary(refined.end)
+            || refined.start < glyph.text_range.start || refined.end > glyph.text_range.end {
+            return Err("character cluster does not match layout source range".into());
+        }
+        glyph.text_range = refined;
+    }
+    Ok(())
+}
+
 struct Planner {
     font_context: FontContext,
     layout_context: LayoutContext<[u8; 4]>,
@@ -199,6 +240,8 @@ impl Planner {
                         ));
                     }
                 }
+                refine_ranges(text, run.text_range(), run_font.data.data(), run_font.index,
+                              run.is_rtl(), &mut glyphs)?;
                 let start = x;
                 x += run.advance();
                 if !glyphs.is_empty() {

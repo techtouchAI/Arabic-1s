@@ -64,10 +64,17 @@ def main():
     finally:
         pdfium.close()
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
-    summary = dict(report['pages'][0])
-    summary['traces'] = [{'text': trace['text'], 'type': trace['type']} for trace in summary['traces'][:5]]
-    encoded = json.dumps(summary, ensure_ascii=True).replace('%', '%25')
-    print('::warning::Native PDF structural trace: ' + encoded)
+    page = report['pages'][0]
+    counts = {key: page[key] for key in ('page', 'images', 'actualtext_count', 'reversedchars_count')}
+    print('::warning::Native PDF structure: ' + json.dumps(counts))
+    for reader in ('mupdf', 'pdfium', 'poppler'):
+        text = page[reader]
+        marker = next((text.find(m) for m in ('L000', '000L') if m in text), 0)
+        sample = text[marker:marker + 200]
+        print(f'::warning::Native PDF {reader}: ' + json.dumps(sample, ensure_ascii=False).replace('%', '%25'))
+    for trace in page['traces'][:3]:
+        print('::warning::Native PDF glyph trace: ' + json.dumps(
+            {'text': trace['text'][:100], 'type': trace['type']}, ensure_ascii=False).replace('%', '%25'))
 
 
 if __name__ == '__main__':
