@@ -116,32 +116,36 @@ jobs:
           path: ${{ runner.temp }}/daily-pdf-review/
           if-no-files-found: ignore
 
-  pango-research:
-    name: Pango PDF architecture screen (research only)
+  pdf-representation-lab:
+    name: Controlled PDF representation lab (research only)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install research dependencies
+      - name: Install PDF lab dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq poppler-utils libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
-          python -m pip install --quiet weasyprint==66.0 pymupdf==1.25.5 pypdfium2==5.15.2 fonttools==4.60.1
-      - name: Screen independent layout and PDF architecture
+          sudo apt-get install -y -qq poppler-utils
+          python -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2 pypdf==5.9.0 fonttools==4.60.1 uharfbuzz==0.57.0 skia-pathops==0.8.0.post2
+      - name: Test micro-lab invariants
+        run: python -m unittest discover -s tools -p 'test_pdf_representation_lab.py' -v
+      - name: Compare controlled PDF structures with three readers
         run: |
           set +e
-          python tools/probe_pango_pdf.py assets/fonts/IBMPlexSansArabic-Regular.ttf "$RUNNER_TEMP/pango-review" > "$RUNNER_TEMP/pango-screen.log" 2>&1
+          python tools/pdf_representation_lab.py --out "$RUNNER_TEMP/pdf-representation-lab" > "$RUNNER_TEMP/pdf-lab.log" 2>&1
           status=$?
-          cat "$RUNNER_TEMP/pango-screen.log"
-          if [ "$status" -ne 0 ]; then python tools/ci_report.py log "$RUNNER_TEMP/pango-screen.log"; fi
+          cat "$RUNNER_TEMP/pdf-lab.log"
+          if [ "$status" -ne 0 ]; then python tools/ci_report.py log "$RUNNER_TEMP/pdf-lab.log"; fi
           exit "$status"
+      - name: Isolate ligature glyph-to-Unicode ambiguity
+        run: python tools/pdf_ligature_split_lab.py --out "$RUNNER_TEMP/pdf-representation-lab/ligature-split"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pango-pdf-research
-          path: ${{ runner.temp }}/pango-review/
+          name: controlled-pdf-representation-lab
+          path: ${{ runner.temp }}/pdf-representation-lab/
           if-no-files-found: ignore
 
   native-daily-pdf:
