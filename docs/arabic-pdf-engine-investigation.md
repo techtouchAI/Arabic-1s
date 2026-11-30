@@ -30,7 +30,8 @@ With those versions in the agent environment, all six examples on each of the
 returned `َأْقَساُم ...` for the first input: combining marks and ligature
 characters were reordered. This is not a claim that every PDFium API or
 viewer behaves identically, nor proof that every other PDF encoding fails.
-The research job also runs `pdftotext` and saves its actual output.
+The previous research job also ran `pdftotext` and saved its actual output.
+That job has been retired: it is not an implementation or an acceptance gate.
 
 The prototype is deliberately narrow: it cannot process mixed RTL/LTR runs,
 wrap text, paginate, subset fonts, provide tagged PDF/accessibility, or print a
@@ -49,12 +50,13 @@ ligature and mark clusters:
 
 ## Screening a complete layout engine
 
-Typst is a possible shared engine: it provides bidi, shaping, layout, tables,
-pagination and vector PDF output. The separately published Flutter bridge
+Typst was evaluated and is currently excluded from the adoption path.
+It provides bidi, shaping, layout, tables, pagination and vector PDF output,
+but did not meet the reader screen below. The separately published Flutter bridge
 `typst_flutter` 3.0.0 declares Android and Windows support but requires Dart
 3.11, while this repository's CI currently uses Flutter 3.35 / Dart 3.9; its
 native binaries also require separate build and supply-chain verification.
-This is a candidate, not an approved dependency.
+It is not an approved dependency.
 
 `tools/probe_typst_pdf.py` generates actual Typst PDFs using each isolated
 project font, with Arabic diacritics, ligatures, mixed Arabic/Latin text,
@@ -78,6 +80,23 @@ is not the Flutter bridge, and does not prove the exact bridge binary's
 behavior. In CI run 46317306764, before the explicit-isolate case was added, Poppler's
 exact extraction was 0/8 for 12 faces and 1/8 for each Amiri face; all faces
 failed the overall screen.
+
+## Application integration and admission
+
+`DailyPlanDocument` now supplies the same logical content, fallback values,
+field order and visibility to both preview and the existing exporter. It is
+not a shared layout engine: the preview and exporter still lay out separately.
+The current exporter still uses raster pages and invisible text; it must remain
+blocked from release until a replacement passes the gate.
+
+The actual single- and full-plan fixture gate now requires MuPDF and PDFium
+native search plus extraction from both and Poppler, A4, embedded fonts with
+ToUnicode, no images or invisible text, and complete marker and Arabic
+sentence counts. It does not establish interactive selection/copy behavior,
+visual correctness, platform integration, complete pagination, or performance.
+The existing fixture has no source bidi controls, so only controls inserted by
+readers are ignored there; cases containing source controls still need a
+separate exact-preservation test.
 
 A finished replacement must incorporate a reliable bidi and shaping pipeline,
 proper glyph-to-Unicode/cluster mapping, line breaking and pagination, and
