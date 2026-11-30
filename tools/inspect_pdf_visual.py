@@ -93,12 +93,14 @@ def main():
     root = args.directory
     reports = [inspect(path, root) for path in sorted(root.glob('*.pdf'))]
     report = {'fixtures': reports, 'timings_ms': json.loads((root / 'timings.json').read_text()),
+              'candidate_errors': json.loads((root / 'candidate-errors.json').read_text()),
               'warning': 'Screening only: independent visual review and physical printing have not been completed.'}
     (root / 'visual-report.json').write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding='utf8')
     print(json.dumps(report, ensure_ascii=False))
     if args.emit_annotations:
         print('::notice title=PDF_VISUAL_METRICS::' + json.dumps(report, ensure_ascii=False))
-        for name in ('preview', 'raster-short-page-1', 'vector-short-page-1', 'annual-table-page-1'):
+        for name in ('preview', 'raster-short-page-1', 'vector-short-page-1',
+                     'raster-basic-page-1', 'vector-basic-page-1', 'annual-table-page-1'):
             path = root / f'{name}.png'
             if path.exists():
                 emit_image(name, path)

@@ -45,6 +45,7 @@ void main() {
     final dir = Directory(output!)..createSync(recursive: true);
     final bundle = DiskAssetBundle();
     final times = <String, int>{};
+    final candidateErrors = <String, String>{};
     Future<void> save(String name, Future<Uint8List> Function() run) async {
       final clock = Stopwatch()..start();
       final bytes = await run();
@@ -54,14 +55,38 @@ void main() {
     }
     await save('raster-short', () => StudyPlanPdf.buildTopicPdfBytes(entry: shortEntry, plans: plans, bundle: bundle));
     await save('raster-long', () => StudyPlanPdf.buildTopicPdfBytes(entry: longEntry, plans: plans, bundle: bundle));
+    const basic = DailyPlanEntry(id: 'basic', dayLabel: 'الأحد', focus: 'محور مخفي',
+      topicTitle: 'عنوان أول', content: 'أَقْسَامُ الكَلام إِيمانٌ مُؤَكَّدٌ بِيئَةٌ وآيَةٌ.',
+      specificGoal: 'هدف للتجربة', warmup: 'تمهيد', homework: 'HIDDENHOMEWORK');
+    const basicPlans = StudyPlans(annualRows: [], dailyEntries: [basic],
+      settings: StudyPlanSettings(lineSpacing: 5, visibleDailyColumns: {}));
+    await save('raster-basic', () => StudyPlanPdf.buildTopicPdfBytes(entry: basic, plans: basicPlans, bundle: bundle));
     if (native != null) {
-      await save('vector-short', () => DailyPlanNativePdf.build(plans: plans, bundle: bundle, entries: [shortEntry], includeCover: false, libraryPath: native));
-      await save('vector-long', () => DailyPlanNativePdf.build(plans: plans, bundle: bundle, entries: [longEntry], includeCover: false, libraryPath: native));
+      try {
+        await save('vector-basic', () => DailyPlanNativePdf.build(
+          plans: basicPlans, bundle: bundle, entries: [basic], includeCover: false, libraryPath: native,
+        ));
+      } catch (error) {
+        candidateErrors['vector-basic'] = error.toString();
+      }
+      for (final entry in <DailyPlanEntry>[shortEntry, longEntry]) {
+        final name = entry.id == 'visual-short' ? 'vector-short' : 'vector-long';
+        try {
+          await save(name, () => DailyPlanNativePdf.build(
+            plans: plans, bundle: bundle, entries: [entry], includeCover: false, libraryPath: native,
+          ));
+        } catch (error) {
+          // Record an actual candidate failure without hiding the other outputs.
+          // This is never candidate acceptance.
+          candidateErrors[name] = error.toString();
+        }
+      }
     }
     final content = loadTestContentSync();
     final annual = StudyPlans(annualRows: buildDefaultAnnualPlan(content.library), dailyEntries: const [], settings: settings);
     await save('annual-table', () => StudyPlanPdf.buildPlanPdfBytes(mode: StudyPlanMode.annual, plans: annual, bundle: bundle));
     File('${dir.path}/timings.json').writeAsStringSync(jsonEncode(times));
+    File('${dir.path}/candidate-errors.json').writeAsStringSync(jsonEncode(candidateErrors));
   }, skip: skipped, timeout: const Timeout(Duration(minutes: 5)));
 
   testWidgets('capture the actual daily topic preview with bundled fonts', (tester) async {
