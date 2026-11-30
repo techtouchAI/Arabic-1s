@@ -9,8 +9,9 @@ Parley performs text layout, Unicode BiDi and OpenType shaping with HarfRust;
 Krilla paints the actual shaped glyphs as PDF text and receives the original
 UTF-8 ranges. There is no raster page and no additional invisible text layer.
 The character-level shaping pass must produce the same glyph sequence and
-ranges inside the original Parley clusters or the renderer returns an error;
-it never silently rewrites the source text to suit a particular PDF reader.
+positions as Parley's layout or the renderer returns an error. Its byte ranges
+refer to the original run, not the caret-oriented per-character Parley ranges;
+the renderer never rewrites the source text to suit a particular PDF reader.
 Krilla may use `/ActualText` for many-to-many glyph mappings. Those spans must
 be checked together with glyphs, ToUnicode, geometry and actual reader output;
 their existence is not evidence that copy or search works.

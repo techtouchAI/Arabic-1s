@@ -101,6 +101,26 @@ that separate content and its geometry yields different orders. This finding
 does not prove that every PDF with correct stream order or ToUnicode will
 extract correctly, or that reader-independent extraction is impossible.
 
+## Native candidate: source-cluster issue
+
+The initial native candidate generated visible vector glyphs, but failed all
+three readers on the marked 100-line fixture in CI 46399735327; MuPDF produced
+duplicated marks and PDFium split some marks across extracted lines. Its first
+page contained 248 `/ActualText` references and 30 `/ReversedChars` references.
+Those counts alone do not establish an invalid PDF; the failed reader results
+show the output is not acceptable.
+
+Parley's ranges expose caret-oriented components rather than always assigning
+the full source cluster to every glyph. In CI 46401534093 a glyph for the
+combined shadda and fatha was associated with the latter component's byte range
+`66..68`, while HarfRust's character-level cluster covered both source marks,
+`64..68`. Requiring the latter range to fit inside the former therefore
+rejected the input. The candidate now derives character-level ranges from a
+second HarfRust shape and refuses output unless glyph IDs and positions agree
+with layout; this is an implementation change, not yet evidence of reader
+compatibility. Ligatures, bidi controls and line-break context remain to be
+validated.
+
 ## Application integration and admission
 
 `DailyPlanDocument` now supplies the same logical content, fallback values,

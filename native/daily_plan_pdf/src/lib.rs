@@ -95,18 +95,20 @@ struct Line {
     runs: Vec<PaintRun>,
 }
 
-/// Refine grapheme-wide Parley ranges using HarfRust's character clusters.
-/// This changes no positions or glyphs. A second shape must match the layout's
-/// glyph sequence and each refined range must stay within its original
-/// grapheme/ligature range; otherwise the document is rejected rather than
-/// emitting an unverified Unicode mapping.
+/// Refine Parley's ranges using HarfRust's character clusters. Parley splits
+/// grapheme clusters into logical components for caret placement, so an
+/// individual Parley glyph range is not necessarily the full source range of
+/// that glyph (e.g. a shadda-plus-fatha mark ligature). We instead verify the
+/// full glyph sequence and positioning against a second, character-level
+/// shape of the exact run. A mismatch is an error, never a guessed mapping.
 fn refine_ranges(text: &str, range: std::ops::Range<usize>, font_data: &[u8],
-                 font_index: u32, rtl: bool, glyphs: &mut [KrillaGlyph]) -> Result<(), String> {
+                 font_index: u32, rtl: bool, size: f32, units_per_em: f32,
+                 glyphs: &mut [KrillaGlyph]) -> Result<(), String> {
     if glyphs.is_empty() { return Ok(()); }
     let input = text.get(range.clone()).ok_or("invalid run text range")?;
     let face = skrifa::FontRef::from_index(font_data, font_index).map_err(|e| e.to_string())?;
     let data = harfrust::ShaperData::new(&face);
-    let shaper = data.shaper(&face).build();
+    let shaper = data.shaper(&face).point_size(Some(size)).build();
     let mut buffer = harfrust::UnicodeBuffer::new();
     buffer.push_str(input);
     buffer.set_direction(if rtl { harfrust::Direction::RightToLeft } else { harfrust::Direction::LeftToRight });
@@ -120,6 +122,15 @@ fn refine_ranges(text: &str, range: std::ops::Range<usize>, font_data: &[u8],
         let layout_ids: Vec<u32> = glyphs.iter().take(12).map(|glyph| glyph.glyph_id.to_u32()).collect();
         return Err(format!("character-level shape differs from layout glyphs: run_range={range:?}, rtl={rtl}, shaped={shaped_ids:?}, layout={layout_ids:?}"));
     }
+    let positions = output.glyph_positions();
+    let epsilon = 0.0001;
+    for (position, glyph) in positions.iter().zip(glyphs.iter()) {
+        if (position.x_advance as f32 / units_per_em - glyph.x_advance).abs() > epsilon
+            || (position.x_offset as f32 / units_per_em - glyph.x_offset).abs() > epsilon
+            || (position.y_offset as f32 / units_per_em - glyph.y_offset).abs() > epsilon {
+            return Err(format!("character-level positioning differs from layout: run_range={range:?}, rtl={rtl}, glyph={}", glyph.glyph_id.to_u32()));
+        }
+    }
     let mut boundaries: Vec<usize> = infos.iter().map(|info| info.cluster as usize).collect();
     boundaries.push(input.len());
     boundaries.sort_unstable();
@@ -130,9 +141,9 @@ fn refine_ranges(text: &str, range: std::ops::Range<usize>, font_data: &[u8],
             .ok_or("character cluster has no end")?;
         let refined = (range.start + start)..(range.start + next);
         if !text.is_char_boundary(refined.start) || !text.is_char_boundary(refined.end)
-            || refined.start < glyph.text_range.start || refined.end > glyph.text_range.end {
-            return Err(format!("character cluster does not match layout source range: glyph={}, source={:?}, refined={:?}, run_range={:?}, rtl={}",
-                               info.glyph_id, glyph.text_range, refined, range, rtl));
+            || refined.start < range.start || refined.end > range.end {
+            return Err(format!("invalid character cluster: glyph={}, refined={:?}, run_range={:?}",
+                               info.glyph_id, refined, range));
         }
         glyph.text_range = refined;
     }
@@ -244,7 +255,7 @@ impl Planner {
                     }
                 }
                 refine_ranges(text, run.text_range(), run_font.data.data(), run_font.index,
-                              run.is_rtl(), &mut glyphs)?;
+                              run.is_rtl(), size, font.units_per_em(), &mut glyphs)?;
                 let start = x;
                 x += run.advance();
                 if !glyphs.is_empty() {
@@ -427,7 +438,7 @@ mod tests {
     fn layout_glyphs() -> Vec<KrillaGlyph> {
         let face = skrifa::FontRef::from_index(FONT, 0).unwrap();
         let data = harfrust::ShaperData::new(&face);
-        let shaper = data.shaper(&face).build();
+        let shaper = data.shaper(&face).point_size(Some(14.0)).build();
         let mut buffer = harfrust::UnicodeBuffer::new();
         buffer.push_str(SOURCE);
         buffer.set_direction(harfrust::Direction::RightToLeft);
@@ -438,17 +449,21 @@ mod tests {
         boundaries.push(SOURCE.len());
         boundaries.sort_unstable();
         boundaries.dedup();
-        infos.iter().map(|info| {
+        let units = Font::new(FONT.to_vec().into(), 0).unwrap().units_per_em();
+        infos.iter().zip(output.glyph_positions()).map(|(info, position)| {
             let start = info.cluster as usize;
             let end = *boundaries.iter().find(|end| **end > start).unwrap();
-            KrillaGlyph::new(GlyphId::new(info.glyph_id), 0.0, 0.0, 0.0, 0.0, start..end, None)
+            KrillaGlyph::new(GlyphId::new(info.glyph_id), position.x_advance as f32 / units,
+                             position.x_offset as f32 / units, position.y_offset as f32 / units,
+                             0.0, start..end, None)
         }).collect()
     }
 
     #[test]
     fn refined_ranges_cover_the_original_without_duplicate_marks() {
         let mut glyphs = layout_glyphs();
-        refine_ranges(SOURCE, 0..SOURCE.len(), FONT, 0, true, &mut glyphs).unwrap();
+        let units = Font::new(FONT.to_vec().into(), 0).unwrap().units_per_em();
+        refine_ranges(SOURCE, 0..SOURCE.len(), FONT, 0, true, 14.0, units, &mut glyphs).unwrap();
         let mut covered = vec![0u8; SOURCE.len()];
         for glyph in glyphs {
             for byte in &mut covered[glyph.text_range] { *byte += 1; }
@@ -460,6 +475,7 @@ mod tests {
     fn refuses_to_attach_ranges_to_different_glyphs() {
         let mut glyphs = layout_glyphs();
         glyphs[0].glyph_id = GlyphId::new(0);
-        assert!(refine_ranges(SOURCE, 0..SOURCE.len(), FONT, 0, true, &mut glyphs).is_err());
+        let units = Font::new(FONT.to_vec().into(), 0).unwrap().units_per_em();
+        assert!(refine_ranges(SOURCE, 0..SOURCE.len(), FONT, 0, true, 14.0, units, &mut glyphs).is_err());
     }
 }
