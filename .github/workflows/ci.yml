@@ -130,7 +130,7 @@ jobs:
           if [ "$status" -ne 0 ]; then
             python3 tools/ci_report.py log "$RUNNER_TEMP/native-build.log"
           else
-            python3 -c 'import base64,zlib; from pathlib import Path; print("::notice::NATIVE_LOCK_ZLIB=" + base64.b64encode(zlib.compress(Path("native/daily_plan_pdf/Cargo.lock").read_bytes(), 9)).decode())'
+            python3 -c 'import base64,zlib; from pathlib import Path; s=base64.b64encode(zlib.compress(Path("native/daily_plan_pdf/Cargo.lock").read_bytes(), 9)).decode(); [print(f"::notice::NATIVE_LOCK_PART_{i//3000:03d}=" + s[i:i+3000]) for i in range(0,len(s),3000)]'
           fi
           exit $status
       - name: Restore the Flutter SDK
@@ -167,8 +167,14 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
           python3 -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2
           set +e
+          python3 tools/analyze_native_pdf_structure.py "$RUNNER_TEMP/native-daily-pdf/single.pdf" "$RUNNER_TEMP/native-daily-pdf/structure.json"
+          forensic_status=$?
           python3 tools/inspect_daily_pdf.py "$RUNNER_TEMP/native-daily-pdf" > "$RUNNER_TEMP/native-audit.log" 2>&1
           status=$?
+          if [ "$forensic_status" -ne 0 ]; then
+            echo '::error::Could not analyze native PDF structure'
+            status=1
+          fi
           cat "$RUNNER_TEMP/native-audit.log"
           if [ "$status" -ne 0 ]; then
             python3 tools/ci_report.py log "$RUNNER_TEMP/native-audit.log"
