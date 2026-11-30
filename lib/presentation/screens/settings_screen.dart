@@ -191,6 +191,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       const SizedBox(height: AppSpacing.md),
                       DropdownButtonFormField<QuestionPrintFont>(
                         key: const ValueKey<String>('app-font'),
+                        isExpanded: true,
                         initialValue: state.appFont,
                         decoration: const InputDecoration(
                           labelText: 'خط واجهة التطبيق',
@@ -200,7 +201,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           for (final font in QuestionPrintFont.values)
                             DropdownMenuItem<QuestionPrintFont>(
                               value: font,
-                              child: Text(font.label, style: TextStyle(fontFamily: font.family)),
+                              child: Text(
+                                font.label,
+                                style: TextStyle(fontFamily: font.family),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                         ],
                         onChanged: (font) {
