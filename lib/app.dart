@@ -28,8 +28,8 @@ class BayanApp extends StatelessWidget {
               GlobalWidgetsLocalizations.delegate,
               GlobalCupertinoLocalizations.delegate,
             ],
-            theme: AppTheme.light(),
-            darkTheme: AppTheme.dark(),
+            theme: AppTheme.light(fontFamily: state.appFont.family),
+            darkTheme: AppTheme.dark(fontFamily: state.appFont.family),
             themeMode: state.themeMode,
             builder: (BuildContext context, Widget? child) {
               final media = MediaQuery.of(context);

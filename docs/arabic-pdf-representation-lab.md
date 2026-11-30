@@ -224,3 +224,24 @@ was attempted but screenshots have not been reviewed and search success was
 not automatically asserted. A successful research job means the harness ran,
 not that these tests passed. No Android/Windows or touch behavior was tested
 by this desktop screen.
+
+## Relaxed optional-mark policy (research only)
+
+The user now permits optional vowel marks to be omitted if necessary, while
+retaining all letters and their joined appearance, word order, mixed-direction
+text, copy and search. A separate diagnostic compares NFC text after removing
+only U+064B–U+0652 (tanwin, short vowels, shadda and sukun). It does not strip
+combining hamza/madda, letters, punctuation, internal whitespace or controls
+present in the source. Exact original-text output is still reported separately;
+the existing acceptance gate has not been weakened or declared successful.
+
+The existing paragraph lab was run locally both with the original shaped text
+and with an explicitly unvowelled copy using `--omit-optional-marks` (the report
+retains both originals and input). With MuPDF 1.25.5, pypdfium2/PDFium
+159.0.8149.0, Poppler wasm 21.04.0 and IBM Plex Sans Arabic, the unvowelled
+version of the original marked paragraph matched in all three readers after
+line-ending/edge/control normalization for `visual-none` and `logical-none`.
+This is **one extraction observation**, not admission: the same variants did
+not match the ligature and mixed paragraphs in all readers; their exact copy,
+interactive search, visual equivalence and device behavior remain unproven.
+Neither original curriculum nor application PDF output was silently modified.

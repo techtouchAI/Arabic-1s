@@ -26,7 +26,8 @@ from bidi.algorithm import (explicit_embed_and_overrides, get_embedding_levels,
                             resolve_weak_types)
 from fontTools.ttLib import TTFont
 
-from pdf_reader_audit import BIDI_CONTROLS
+from pdf_reader_audit import (BIDI_CONTROLS, matches_source_without_optional_marks,
+                              without_optional_arabic_marks)
 from pdf_representation_lab import audit, decode_stream, make_pdf, shape
 
 
@@ -172,6 +173,8 @@ def main():
     parser.add_argument('--font', type=Path, default=Path('assets/fonts/IBMPlexSansArabic-Regular.ttf'))
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--poppler', default=shutil.which('pdftotext'))
+    parser.add_argument('--omit-optional-marks', action='store_true',
+                        help='research only: shape unvowelled copies, retain original in report')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     font_data = args.font.read_bytes()
@@ -180,11 +183,15 @@ def main():
     if args.poppler:
         version = subprocess.run([args.poppler, '-v'], check=True, capture_output=True, text=True)
         versions['poppler'] = (version.stderr or version.stdout).splitlines()[0]
-    report = {'versions': versions, 'cases': {}}
+    report = {'versions': versions, 'omit_optional_marks': args.omit_optional_marks, 'cases': {}}
     manifest = {'description': 'Experimental selection coordinates; not an admitted reference PDF', 'cases': {}}
-    for name, case in CASES.items():
+    for name, original in CASES.items():
+        case = ({'lines': [without_optional_arabic_marks(line) for line in original['lines']],
+                 'word': without_optional_arabic_marks(original['word'])}
+                if args.omit_optional_marks else original)
         source, glyphs, records, units = layout(font_data, case['lines'])
-        summary = {'source': source, 'lines': case['lines'], 'word': case['word'],
+        summary = {'source': source, 'original_source': '\n'.join(original['lines']),
+                   'lines': case['lines'], 'word': case['word'],
                    'bidi_visual_runs': [r['runs'] for r in records], 'variants': {}}
         selection = selection_manifest(args.font, case, records, units)
         selection['source'] = source
@@ -219,6 +226,7 @@ def main():
                     reader['source_exact_after_controls_line_endings_and_edge_whitespace'] = without_reader_controls == source
                     reader['canonical_exact_after_controls_line_endings_and_edge_whitespace'] = (
                         unicodedata.normalize('NFC', without_reader_controls) == unicodedata.normalize('NFC', source))
+                    reader['diagnostic_match_without_optional_arabic_marks'] = matches_source_without_optional_marks(source, line_normalized)
                     reader['exact'] = reader['raw_exact']
                 with pymupdf.open(path) as doc:
                     page = doc[0]
@@ -242,6 +250,7 @@ def main():
         report['cases'][name] = summary
         compact = {key: {'raw_exact': {n: v['raw_exact'] for n, v in r['readers'].items()},
                          'secondary_canonical': {n: v['canonical_exact_after_controls_line_endings_and_edge_whitespace'] for n, v in r['readers'].items()},
+                         'without_optional_marks': {n: v['diagnostic_match_without_optional_arabic_marks'] for n, v in r['readers'].items()},
                          'word_search': {n: v.get('word_search', v.get('word_in_extract'))
                                          for n, v in r['readers'].items()}}
                    for key, r in summary['variants'].items()}

@@ -60,6 +60,7 @@ class _QuestionPrintScreenState extends State<QuestionPrintScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final state = AppScope.of(context);
+    if (!_initialized) _font = state.appFont;
     if (!_initialized || _selectionPart != state.activePart.id) {
       _selectionPart = state.activePart.id;
       _selectedIds =

@@ -1,6 +1,7 @@
 import unittest
 
-from pdf_reader_audit import matches_source, normalize, validate_manifest, visible_text_trace
+from pdf_reader_audit import (matches_source, matches_source_without_optional_marks,
+                              normalize, validate_manifest, visible_text_trace)
 
 
 class ArabicPdfAuditTest(unittest.TestCase):
@@ -9,6 +10,20 @@ class ArabicPdfAuditTest(unittest.TestCase):
         self.assertNotEqual(normalize('أَ'), normalize('أ'))
         self.assertNotEqual(normalize('لا'), normalize('ال'))
         self.assertNotEqual(normalize('بَ'), normalize('َب'))
+
+    def test_relaxed_marks_preserve_letters_order_and_script_controls(self):
+        match = matches_source_without_optional_marks
+        self.assertTrue(match('بِسْمِ اللهِ', 'بسم الله'))
+        self.assertTrue(match('أَ', 'ا\u0654'))
+        for source, altered in [('أ', 'ا'), ('إ', 'ا'), ('آ', 'ا'),
+                                ('ؤ', 'و'), ('ئ', 'ي'), ('لا', 'ال'),
+                                ('عربي ABC 123', 'عربي 123 ABC'),
+                                ('كلمة كلمة', 'كلمة'),
+                                ('س\u2066ABC\u2069', 'سABC'),
+                                ('كَتَب', 'ك ت ب')]:
+            with self.subTest(source=source, altered=altered):
+                self.assertFalse(match(source, altered))
+        self.assertFalse(matches_source('بِ', 'ب'))
 
     def test_source_direction_controls_are_not_discarded(self):
         self.assertTrue(matches_source('أب', '\u200fأب\u200f'))

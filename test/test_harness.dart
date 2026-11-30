@@ -39,6 +39,7 @@ LoadedAppContent loadTestContentSync() {
   final lessonsJson = readJson('lessons.json');
   final glossaryJson = readJson('glossary.json');
   final examBankJson = readJson('exam_bank.json');
+  final solutionsJson = readJson('textbook_exercise_solutions.json');
 
   final library = StudyLibrary(
     title: curriculumJson['title'] as String,
@@ -54,6 +55,10 @@ LoadedAppContent loadTestContentSync() {
         .toList(growable: false),
     glossary: (glossaryJson['terms'] as List<dynamic>)
         .map((e) => GlossaryTerm.fromJson(e as Map<String, dynamic>))
+        .toList(growable: false),
+    exerciseSolutions: (solutionsJson['entries'] as List<dynamic>)
+        .where((e) => (e as Map<String, dynamic>)['status'] == 'answered')
+        .map((e) => TextbookExerciseSolution.fromJson(e as Map<String, dynamic>))
         .toList(growable: false),
   );
 

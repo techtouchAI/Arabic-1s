@@ -55,13 +55,18 @@ consistent implementation across reader versions.
 
 ## Admission obligations
 
-A candidate must preserve the source characters, marks, spaces, punctuation,
-word/paragraph order and source direction controls; draw the correct shaped
-outlines; and pass independent text extraction, native search, word selection
+The current user policy permits omitting or simplifying optional Arabic vowel
+marks if necessary for compatibility. A candidate must still preserve all
+original base letters (including hamza/madda distinctions), spaces, punctuation,
+word/paragraph order and source direction controls; draw correctly joined
+letter shapes; and pass independent text extraction, native search, word selection
 and clipboard copying, and paragraph selection/copy for Arabic and mixed
 Arabic/Latin/digits. Record raw output as well as any normalization used for a
 secondary diagnostic; never silently discard source controls or combining
-marks. PDFium, MuPDF and Poppler all matter, and viewer/library versions must
+hamza/madda. The diagnostic removes only U+064B–U+0652 after NFC, not all
+combining characters. This is an explicitly lossy comparison, not permission
+to alter stored curriculum content or a substitute for native search/copy.
+PDFium, MuPDF and Poppler all matter, and viewer/library versions must
 be recorded. Neither `ToUnicode` nor `ActualText` alone supplies this proof.
 The full suite also needs multiple fonts, long wrapped/paginated content,
 accessibility, offline Android and Windows builds, and actual device touch and

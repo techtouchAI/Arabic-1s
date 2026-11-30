@@ -6,6 +6,7 @@ import '../../core/widgets/app_page.dart';
 import '../../core/widgets/section_header.dart';
 import '../../domain/models/library.dart';
 import '../../domain/models/progress.dart';
+import '../../domain/models/question_print_settings.dart';
 import '../state/app_state.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -185,6 +186,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           if (next.isNotEmpty) {
                             state.setThemeMode(next.first);
                           }
+                        },
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      DropdownButtonFormField<QuestionPrintFont>(
+                        key: const ValueKey<String>('app-font'),
+                        initialValue: state.appFont,
+                        decoration: const InputDecoration(
+                          labelText: 'خط واجهة التطبيق',
+                          helperText: 'إعدادات خط التصدير المحفوظة مستقلة حالياً',
+                        ),
+                        items: <DropdownMenuItem<QuestionPrintFont>>[
+                          for (final font in QuestionPrintFont.values)
+                            DropdownMenuItem<QuestionPrintFont>(
+                              value: font,
+                              child: Text(font.label, style: TextStyle(fontFamily: font.family)),
+                            ),
+                        ],
+                        onChanged: (font) {
+                          if (font != null) state.setAppFont(font);
                         },
                       ),
                       const SizedBox(height: AppSpacing.md),

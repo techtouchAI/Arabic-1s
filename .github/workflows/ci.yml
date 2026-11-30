@@ -143,6 +143,8 @@ jobs:
         run: python tools/pdf_ligature_split_lab.py --out "$RUNNER_TEMP/pdf-representation-lab/ligature-split"
       - name: Compare shaped words and mixed paragraphs
         run: python tools/pdf_paragraph_lab.py --out "$RUNNER_TEMP/pdf-representation-lab/paragraphs"
+      - name: Compare paragraphs without optional Arabic marks (research only)
+        run: python tools/pdf_paragraph_lab.py --omit-optional-marks --out "$RUNNER_TEMP/pdf-representation-lab/paragraphs-unvowelled"
       - name: Isolate mark geometry from Unicode mapping
         run: python tools/pdf_mark_composite_lab.py --out "$RUNNER_TEMP/pdf-representation-lab/mark-composite"
       - name: Install desktop viewer automation
@@ -282,7 +284,16 @@ jobs:
             assets/content/lessons.json \
             assets/content/glossary.json \
             assets/content/exam_bank.json \
+            assets/content/textbook_exercise_solutions.json \
             assets/fonts/Almarai-Regular.ttf \
+            assets/fonts/Almarai-Bold.ttf \
+            assets/fonts/Almarai-Light.ttf \
+            assets/fonts/Almarai-ExtraBold.ttf \
+            assets/fonts/Amiri-Bold.ttf \
+            assets/fonts/Cairo-Bold.ttf \
+            assets/fonts/IBMPlexSansArabic-Bold.ttf \
+            assets/fonts/NotoKufiArabic-Bold.ttf \
+            assets/fonts/Tajawal-Bold.ttf \
             assets/fonts/Amiri-Regular.ttf \
             assets/fonts/Cairo-Regular.ttf \
             assets/fonts/IBMPlexSansArabic-Regular.ttf \
@@ -395,8 +406,21 @@ jobs:
             'pdfium.dll',
             'data\flutter_assets\assets\content\curriculum.json',
             'data\flutter_assets\assets\content\exam_bank.json',
+            'data\flutter_assets\assets\content\textbook_exercise_solutions.json',
             'data\flutter_assets\assets\fonts\Almarai-Regular.ttf',
+            'data\flutter_assets\assets\fonts\Almarai-Light.ttf',
+            'data\flutter_assets\assets\fonts\Almarai-Bold.ttf',
+            'data\flutter_assets\assets\fonts\Almarai-ExtraBold.ttf',
             'data\flutter_assets\assets\fonts\Amiri-Regular.ttf',
+            'data\flutter_assets\assets\fonts\Amiri-Bold.ttf',
+            'data\flutter_assets\assets\fonts\Cairo-Regular.ttf',
+            'data\flutter_assets\assets\fonts\Cairo-Bold.ttf',
+            'data\flutter_assets\assets\fonts\IBMPlexSansArabic-Regular.ttf',
+            'data\flutter_assets\assets\fonts\IBMPlexSansArabic-Bold.ttf',
+            'data\flutter_assets\assets\fonts\NotoKufiArabic-Regular.ttf',
+            'data\flutter_assets\assets\fonts\NotoKufiArabic-Bold.ttf',
+            'data\flutter_assets\assets\fonts\Tajawal-Regular.ttf',
+            'data\flutter_assets\assets\fonts\Tajawal-Bold.ttf',
             'data\flutter_assets\assets\illustrations\speech-parts.svg'
           )
           foreach ($item in $required) {

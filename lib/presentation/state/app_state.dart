@@ -7,6 +7,7 @@ import '../../data/local/saved_exam_store.dart';
 import '../../domain/models/exam_paper.dart';
 import '../../domain/models/library.dart';
 import '../../domain/models/progress.dart';
+import '../../domain/models/question_print_settings.dart';
 import '../../domain/models/study_plan.dart';
 import '../../domain/services/search_engine.dart';
 import '../../domain/services/study_plan_service.dart';
@@ -83,6 +84,7 @@ class AppState extends ChangeNotifier {
   TeacherProfile get teacherProfile => _progress.teacherProfile;
   ThemeMode get themeMode => _progress.themeMode;
   double get textScale => _progress.textScale;
+  QuestionPrintFont get appFont => _progress.appFont;
 
   /// Units belonging to the currently active semester (`part1` or `part2`).
   List<Unit> get partUnits => library.unitsForPart(activePart);
@@ -160,6 +162,10 @@ class AppState extends ChangeNotifier {
     _update(_progress.copyWith(themeMode: mode));
   }
 
+  void setAppFont(QuestionPrintFont font) {
+    _update(_progress.copyWith(appFont: font));
+  }
+
   void setTextScale(double scale) {
     final clamped = scale.clamp(0.85, 1.40);
     _update(_progress.copyWith(textScale: clamped));
@@ -223,6 +229,7 @@ class AppState extends ChangeNotifier {
       teacherProfile: _progress.teacherProfile,
       themeMode: _progress.themeMode,
       textScale: _progress.textScale,
+      appFont: _progress.appFont,
     );
     notifyListeners();
     await _store.write(_progress);

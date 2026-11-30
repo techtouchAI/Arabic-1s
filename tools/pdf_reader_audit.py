@@ -34,6 +34,28 @@ def matches_source(source, extracted):
     return normalize(extracted, strip_controls=strip_controls) == normalize(source, strip_controls=strip_controls)
 
 
+# The user's relaxed policy permits omission of common vowel marks, tanwin,
+# shadda and sukun; it does NOT permit dropping combining hamza/madda, Arabic
+# letters, tatweel, punctuation, digits or direction controls from the source.
+# Compose first so decomposed أ/إ/آ/ؤ/ئ remain distinct from base letters.
+OPTIONAL_ARABIC_MARKS = frozenset(chr(c) for c in range(0x064B, 0x0653))
+
+
+def without_optional_arabic_marks(text):
+    composed = unicodedata.normalize('NFC', text)
+    return ''.join(c for c in composed if c not in OPTIONAL_ARABIC_MARKS)
+
+
+def matches_source_without_optional_marks(source, extracted):
+    """Diagnostic only: do not reorder or remove letters, spaces or punctuation.
+
+    This does not imply native search, interactive copy, visual shaping or
+    complete-document acceptance. Original source remains untouched.
+    """
+    return matches_source(without_optional_arabic_marks(source),
+                          without_optional_arabic_marks(extracted))
+
+
 def visible_text_trace(trace):
     """MuPDF uses text trace type 3 for invisible PDF text rendering mode."""
     return trace.get('type') != 3 and trace.get('opacity', 1) > 0
@@ -128,6 +150,7 @@ def audit(pdf_path, manifest, require_poppler=True):
                     readers['poppler'] = {'text': text, 'extracted_query': normalize(query, strip_controls=strip_controls) in normalize(text, strip_controls=strip_controls)}
                 for reader in readers.values():
                     reader['exact'] = matches_source(source, reader['text'])
+                    reader['match_without_optional_arabic_marks'] = matches_source_without_optional_marks(source, reader['text'])
                 results['cases'].append({'page': number, 'source': source, 'query': query, 'readers': readers})
             if manifest.get('markers'):
                 # Marker accounting is a loss/duplication check, not proof of
