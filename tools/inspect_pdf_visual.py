@@ -19,6 +19,23 @@ from PIL import Image, ImageChops, ImageStat
 A4 = (595.276, 841.89)
 
 
+def annual_header_visible(image):
+    """Detect the wide teal fixture table header, not its text or cell bounds.
+
+    This is a regression check for the fixed annual fixture, not a general
+    table parser or evidence that its Arabic text is readable and unclipped.
+    """
+    rgb = image.convert('RGB')
+    width, height = rgb.size
+    pixels = rgb.load()
+    for y in range(int(height * 0.12), min(height, int(height * 0.25))):
+        teal = sum(1 for x in range(width)
+                   if (lambda c: c[0] < 50 and 65 < c[1] < 160 and 60 < c[2] < 150)(pixels[x, y]))
+        if teal > width * 0.70:
+            return True
+    return False
+
+
 def inspect(path, output):
     errors = []
     pages = []
@@ -50,12 +67,22 @@ def inspect(path, output):
                 inverse = ImageChops.invert(a).convert('L')
                 bbox = inverse.point(lambda value: 255 if value > 30 else 0).getbbox()
                 entry['ink_bbox_px_144dpi'] = list(bbox) if bbox else None
+                # Exclude the footer; this describes occupancy, not whether a
+                # sparse page is a defect or the content is complete.
+                body = inverse.crop((0, 0, a.width, min(a.height, round(780 * 2))))
+                body_bbox = body.point(lambda value: 255 if value > 30 else 0).getbbox()
+                entry['body_ink_bbox_px_144dpi'] = list(body_bbox) if body_bbox else None
                 if bbox is None:
                     errors.append(f'page {i + 1}: blank rendering')
+                if path.stem == 'annual-table':
+                    entry['fixture_header_visible'] = annual_header_visible(a)
+                    if not entry['fixture_header_visible']:
+                        errors.append(f'page {i + 1}: annual fixture table header not visible')
                 if i < len(other):
                     p = other[i]
                     try:
                         b = p.render(scale=2).to_pil().convert('RGB')
+                        b.save(output / f'{path.stem}-pdfium-page-{i + 1}.png')
                         if a.size == b.size:
                             diff = ImageChops.difference(a, b)
                             entry['reader_mean_abs_rgb_difference'] = round(sum(ImageStat.Stat(diff).mean) / 3, 4)
@@ -63,8 +90,8 @@ def inspect(path, output):
                             entry['reader_image_sizes'] = [list(a.size), list(b.size)]
                     finally:
                         p.close()
-                if i in {0, len(doc) // 2, len(doc) - 1}:
-                    a.save(output / f'{path.stem}-page-{i + 1}.png')
+                # Retain every page, not just selected thumbnails, for review.
+                a.save(output / f'{path.stem}-page-{i + 1}.png')
                 if i == 0 and path.stem in ('raster-basic', 'vector-basic'):
                     detail = page.get_pixmap(matrix=fitz.Matrix(4, 4),
                                              clip=fitz.Rect(390, 185, 570, 260), alpha=False)
@@ -126,11 +153,13 @@ def main():
         return 0
     reports = [inspect(path, root) for path in sorted(root.glob('*.pdf'))]
     report = {'fixtures': reports, 'timings_ms': json.loads((root / 'timings.json').read_text()),
+              'memory': json.loads((root / 'memory.json').read_text()),
               'candidate_errors': json.loads((root / 'candidate-errors.json').read_text()),
               'warning': 'Screening only: independent visual review and physical printing have not been completed.'}
     (root / 'visual-report.json').write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding='utf8')
     print(json.dumps(report, ensure_ascii=False))
-    summary = {'timings_ms': report['timings_ms'], 'candidate_errors': report['candidate_errors'],
+    summary = {'timings_ms': report['timings_ms'], 'memory': report['memory'],
+               'candidate_errors': report['candidate_errors'],
                'fixtures': [{'file': item['file'], 'bytes': item['bytes'], 'page_count': len(item['pages']),
                              'first_page_images': item['pages'][0]['images'] if item['pages'] else [],
                              'first_page_fonts': item['pages'][0]['fonts'] if item['pages'] else [],

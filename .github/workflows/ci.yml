@@ -240,7 +240,7 @@ jobs:
           if-no-files-found: ignore
 
   pdf-visual-acceptance:
-    name: PDF visual and physical-print acceptance
+    name: PDF reference fixture screening (not acceptance)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -295,9 +295,45 @@ jobs:
           name: pdf-visual-comparison
           path: ${{ runner.temp }}/visual-pdf/
           if-no-files-found: ignore
-      - name: Block until visual and physical print acceptance is independently verified
-        run: |
-          echo '::error::Visual and physical A4 printing acceptance is not yet verified. Passing the automated structural screen does not prove Arabic shaping, complete pagination, preview match, or printed legibility.'
+
+  pdf-display-acceptance:
+    name: PDF acceptance — display
+    needs: pdf-visual-acceptance
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo '::error::Blocked: all-page independent review of Arabic shaping, RTL, mixed text, marks and preview correspondence is not complete.'
+          exit 1
+
+  pdf-layout-acceptance:
+    name: PDF acceptance — layout
+    needs: pdf-visual-acceptance
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo '::error::Blocked: margins, pagination, cells, wrapping, repeated headers and all-page completeness are not independently verified.'
+          exit 1
+
+  pdf-print-acceptance:
+    name: PDF acceptance — physical A4 print
+    needs: pdf-visual-acceptance
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo '::error::Blocked: physical A4 printing on target devices has not been performed and documented.'
+          exit 1
+
+  pdf-performance-acceptance:
+    name: PDF acceptance — performance
+    needs: pdf-visual-acceptance
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo '::error::Blocked: representative target-device size, repeated timing and peak-memory comparisons with agreed limits are not verified.'
           exit 1
 
   android:

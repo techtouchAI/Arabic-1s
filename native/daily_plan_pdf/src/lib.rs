@@ -210,7 +210,13 @@ impl Planner {
         if text.is_empty() {
             return Ok(Vec::new());
         }
-        let source: Arc<str> = Arc::from(text);
+        // Parley 0.6 chooses paragraph direction from the first strong
+        // character and has no public base-direction setting. The application's
+        // Flutter preview explicitly uses RTL, including when the first text is
+        // a Latin identifier. An RLM establishes the same paragraph base
+        // without changing the caller's stored content or visible glyphs.
+        let source: Arc<str> = Arc::from(format!("\u{200f}{text}"));
+        let text = source.as_ref();
         let mut builder = self.layout_context.ranged_builder(&mut self.font_context, text, 1.0, false);
         builder.push_default(StyleProperty::FontSize(size));
         builder.push_default(StyleProperty::LineHeight(LineHeight::FontSizeRelative(
@@ -504,6 +510,32 @@ mod tests {
         ).unwrap();
         assert!(!lines.is_empty());
         assert!(lines.iter().any(|line| !line.runs.is_empty()));
+    }
+
+    #[test]
+    fn mixed_latin_first_line_has_rtl_visual_order() {
+        let mut planner = Planner::new(
+            FONT.to_vec(),
+            include_bytes!("../../../assets/fonts/IBMPlexSansArabic-Bold.ttf").to_vec(),
+            0.0,
+        ).unwrap();
+        let lines = planner.shape("L047 أَقْسَامُ الكلام ABC 123، الرقم ٤٥.",
+                                  14.0, CONTENT_W, Alignment::Right, false, ink()).unwrap();
+        let line = &lines[0];
+        let source = &line.runs[0].text;
+        let latin = source.find("L047").unwrap();
+        let arabic = source.find("أَ").unwrap();
+        let mut latin_x = None;
+        let mut arabic_x = None;
+        for run in &line.runs {
+            let mut x = run.x;
+            for glyph in &run.glyphs {
+                if glyph.text_range.contains(&latin) { latin_x = Some(x); }
+                if glyph.text_range.contains(&arabic) { arabic_x = Some(x); }
+                x += glyph.x_advance * run.size;
+            }
+        }
+        assert!(latin_x.unwrap() > arabic_x.unwrap(), "RTL starts on the right");
     }
 
     #[test]

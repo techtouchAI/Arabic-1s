@@ -3,7 +3,9 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:bayan/data/daily_plan_native_pdf.dart';
+import 'package:bayan/data/local/question_pdf.dart';
 import 'package:bayan/data/study_plan_pdf.dart';
+import 'package:bayan/domain/services/question_print_plan.dart';
 import 'package:bayan/domain/models/question_print_settings.dart';
 import 'package:bayan/domain/models/study_plan.dart';
 import 'package:bayan/presentation/widgets/daily_topic_page.dart';
@@ -45,12 +47,20 @@ void main() {
     final dir = Directory(output!)..createSync(recursive: true);
     final bundle = DiskAssetBundle();
     final times = <String, int>{};
+    final memory = <String, Map<String, int>>{};
     final candidateErrors = <String, String>{};
     Future<void> save(String name, Future<Uint8List> Function() run) async {
+      final before = ProcessInfo.currentRss;
       final clock = Stopwatch()..start();
       final bytes = await run();
       clock.stop();
       times[name] = clock.elapsedMilliseconds;
+      memory[name] = <String, int>{
+        'rss_before_bytes': before,
+        'rss_after_bytes': ProcessInfo.currentRss,
+        // This is the process lifetime high-water mark, not a per-fixture peak.
+        'process_max_rss_bytes': ProcessInfo.maxRss,
+      };
       File('${dir.path}/$name.pdf').writeAsBytesSync(bytes);
     }
     await save('raster-short', () => StudyPlanPdf.buildTopicPdfBytes(entry: shortEntry, plans: plans, bundle: bundle));
@@ -85,7 +95,15 @@ void main() {
     final content = loadTestContentSync();
     final annual = StudyPlans(annualRows: buildDefaultAnnualPlan(content.library), dailyEntries: const [], settings: settings);
     await save('annual-table', () => StudyPlanPdf.buildPlanPdfBytes(mode: StudyPlanMode.annual, plans: annual, bundle: bundle));
+    // The existing question exporter is a distinct production path; the
+    // experimental daily renderer does not implement question or table PDFs.
+    final questionPlan = QuestionPrintPlan.fromSelection(
+      content.library.units, const <String>{'p1-u1', 'p1-u2', 'p1-u3'},
+      settings: const QuestionPrintSettings(includeAnswers: true),
+    );
+    await save('questions', () => QuestionPrinter.buildPdfBytes(questionPlan, 'الجزء الأول', bundle: bundle));
     File('${dir.path}/timings.json').writeAsStringSync(jsonEncode(times));
+    File('${dir.path}/memory.json').writeAsStringSync(jsonEncode(memory));
     File('${dir.path}/candidate-errors.json').writeAsStringSync(jsonEncode(candidateErrors));
   }, skip: skipped, timeout: const Timeout(Duration(minutes: 5)));
 

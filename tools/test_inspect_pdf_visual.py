@@ -6,11 +6,20 @@ from pathlib import Path
 HAS_DEPS = all(importlib.util.find_spec(name) is not None for name in ('pymupdf', 'pypdfium2', 'PIL'))
 if HAS_DEPS:
     import pymupdf as fitz
-    from inspect_pdf_visual import inspect
+    from inspect_pdf_visual import annual_header_visible, inspect
+    from PIL import Image, ImageDraw
 
 
 @unittest.skipUnless(HAS_DEPS, 'install visual screening dependencies')
 class VisualPdfScreenTest(unittest.TestCase):
+    def test_annual_header_detector_requires_full_width_teal_band(self):
+        image = Image.new('RGB', (595, 842), 'white')
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((365, 28, 566, 98), fill=(15, 118, 110))  # title only
+        self.assertFalse(annual_header_visible(image))
+        draw.rectangle((28, 110, 567, 150), fill=(15, 118, 110))
+        self.assertTrue(annual_header_visible(image))
+
     def test_image_page_without_font_or_text_is_not_rejected_for_semantics(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

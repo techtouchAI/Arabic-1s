@@ -6,15 +6,15 @@ fixtures. `StudyPlanPdf` is deliberately not switched until the required PDF
 reader, visual, completeness, Android and Windows tests pass.
 
 Parley performs text layout, Unicode BiDi and OpenType shaping with HarfRust;
-Krilla paints the actual shaped glyphs as PDF text and receives the original
-UTF-8 ranges. There is no raster page and no additional invisible text layer.
-The character-level shaping pass must produce the same glyph sequence and
-positions as Parley's layout or the renderer returns an error. Its byte ranges
-refer to the original run, not the caret-oriented per-character Parley ranges;
-the renderer never rewrites the source text to suit a particular PDF reader.
-Krilla may use `/ActualText` for many-to-many glyph mappings. Those spans must
-be checked together with glyphs, ToUnicode, geometry and actual reader output;
-their existence is not evidence that copy or search works.
+Krilla paints those laid-out glyphs as PDF text. There is no raster page or
+additional invisible text layer. Parley 0.6 infers paragraph direction from its
+first strong character; the renderer prefixes an invisible RTL mark to the
+layout-only string to match the application's RTL paragraph context, without
+changing stored content. The original character-level re-shaping experiment is
+retained only in tests, not used to reject generation. Text ranges are passed to
+Krilla for serialization, but extraction, copy, search, `/ActualText` and
+ToUnicode are not acceptance criteria. Visual order and shaping still require
+independent review of every relevant case.
 
 The C interface takes a null-terminated UTF-8 JSON document through
 `bayan_pdf_generate` and returns an opaque result. The caller obtains data,
@@ -23,9 +23,9 @@ Fonts are supplied as bundled bytes in the request; the font collection does
 not consult system fonts or the network. Input validation, panic containment,
 and ownership of the returned buffer are handled at the boundary.
 
-Current limitations prevent adoption: reader extraction/search has failed;
-explicit bidi controls and difficult ligature cases are not yet proven; the
-cover, label colors and footer do not yet match the existing exporter; platform
-libraries are not built or packaged for Android/Windows; interactive selection,
-visual parity and device memory/performance have not been validated. The
-fixture is a screening gate, not evidence that these issues are solved.
+Current limitations prevent adoption: explicit bidi controls and difficult
+ligature cases are not yet proven; the cover, label colors and footer do not yet
+match the existing exporter; platform libraries are not built or packaged for
+Android/Windows; visual parity, physical A4 printing and target-device
+memory/performance have not been validated. The fixture is a screening gate,
+not evidence that these issues are solved.

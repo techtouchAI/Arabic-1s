@@ -248,6 +248,7 @@ class StudyPlanPdf {
     }
 
     final header = pw.TableRow(
+      repeat: true,
       decoration: const pw.BoxDecoration(color: _teal),
       children: visible
           .map((c) => cell(c.label, bold: true, center: true, background: _teal))
