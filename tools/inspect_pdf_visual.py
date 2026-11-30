@@ -78,37 +78,54 @@ def emit_image(name, image_path):
     image = Image.open(image_path).convert('RGB')
     image.thumbnail((595, 842))
     data = io.BytesIO()
-    image.save(data, format='JPEG', quality=72, optimize=True)
-    encoded = base64.b64encode(data.getvalue()).decode('ascii')
-    parts = math.ceil(len(encoded) / 8000)
+    quality = 65
+    while True:
+        data = io.BytesIO()
+        image.save(data, format='JPEG', quality=quality, optimize=True)
+        encoded = base64.b64encode(data.getvalue()).decode('ascii')
+        if len(encoded) <= 35000:
+            break
+        if quality > 25:
+            quality -= 10
+        else:
+            image.thumbnail((int(image.width * .85), int(image.height * .85)))
+    parts = math.ceil(len(encoded) / 3500)
     for i in range(parts):
-        print(f'::notice title=PDF_VISUAL_{name}_{i + 1:03d}_OF_{parts:03d}::{encoded[i * 8000:(i + 1) * 8000]}')
+        print(f'::notice title=PDF_VISUAL_{name}_{i + 1:03d}_OF_{parts:03d}::{encoded[i * 3500:(i + 1) * 3500]}')
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('directory', type=Path)
-    parser.add_argument('--emit-annotations', action='store_true')
+    parser.add_argument('--emit-image', help='emit one synthetic PNG thumbnail as CI annotations')
     args = parser.parse_args()
     root = args.directory
+    if args.emit_image:
+        name = args.emit_image
+        path = root / f'{name}.png'
+        if name.endswith('-last'):
+            stem = name[:-5]
+            paths = sorted(root.glob(f'{stem}-page-*.png'),
+                           key=lambda p: int(p.stem.rsplit('-', 1)[1]))
+            path = paths[-1] if paths else path
+        if path.exists():
+            emit_image(name, path)
+        else:
+            print(f'Fixture {name} unavailable; candidate may have failed generation.')
+        return 0
     reports = [inspect(path, root) for path in sorted(root.glob('*.pdf'))]
     report = {'fixtures': reports, 'timings_ms': json.loads((root / 'timings.json').read_text()),
               'candidate_errors': json.loads((root / 'candidate-errors.json').read_text()),
               'warning': 'Screening only: independent visual review and physical printing have not been completed.'}
     (root / 'visual-report.json').write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding='utf8')
     print(json.dumps(report, ensure_ascii=False))
-    if args.emit_annotations:
-        print('::notice title=PDF_VISUAL_METRICS::' + json.dumps(report, ensure_ascii=False))
-        for name in ('preview', 'raster-short-page-1', 'vector-short-page-1',
-                     'raster-basic-page-1', 'vector-basic-page-1', 'annual-table-page-1'):
-            path = root / f'{name}.png'
-            if path.exists():
-                emit_image(name, path)
-        for stem in ('raster-long', 'vector-long'):
-            paths = sorted(root.glob(f'{stem}-page-*.png'),
-                           key=lambda p: int(p.stem.rsplit('-', 1)[1]))
-            if paths:
-                emit_image(f'{stem}-last', paths[-1])
+    summary = {'timings_ms': report['timings_ms'], 'candidate_errors': report['candidate_errors'],
+               'fixtures': [{'file': item['file'], 'bytes': item['bytes'], 'page_count': len(item['pages']),
+                             'first_page_images': item['pages'][0]['images'] if item['pages'] else [],
+                             'first_page_fonts': item['pages'][0]['fonts'] if item['pages'] else [],
+                             'max_reader_difference': max((p.get('reader_mean_abs_rgb_difference', 0) for p in item['pages']), default=0),
+                             'structural_errors': item['structural_errors']} for item in reports]}
+    print('::notice title=PDF_VISUAL_METRICS::' + json.dumps(summary, ensure_ascii=False, separators=(',', ':')))
     return int(not reports or any(item['structural_errors'] for item in reports))
 
 
