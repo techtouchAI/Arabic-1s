@@ -131,6 +131,7 @@ class _InlineFieldState extends State<_InlineField> {
       isDense: true,
       contentPadding: EdgeInsets.zero,
       border: InputBorder.none,
+      focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: Color(0xff006f88), width: 2)),
       hintText: 'اضغط للتعديل',
       hintStyle: widget.style.copyWith(color: Colors.grey),
       semanticCounterText: widget.label,

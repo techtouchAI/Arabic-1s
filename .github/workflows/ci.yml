@@ -139,6 +139,54 @@ jobs:
           path: ${{ runner.temp }}/daily-pdf-review/
           if-no-files-found: ignore
 
+  word-render-screening:
+    name: Word document external renderer screening (not acceptance)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore Flutter SDK
+        id: sdk
+        uses: actions/cache@v4
+        with:
+          path: ~/flutter
+          key: flutter-sdk-linux-${{ env.FLUTTER_VERSION }}
+      - name: Install official Flutter SDK if absent
+        if: steps.sdk.outputs.cache-hit != 'true'
+        run: |
+          curl -fL --retry 3 -o /tmp/flutter.tar.xz "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          tar xf /tmp/flutter.tar.xz -C "$HOME"
+      - name: Configure Flutter and LibreOffice
+        run: |
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+          git config --global --add safe.directory "$HOME/flutter"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libreoffice-writer
+          python3 -m pip install --quiet pymupdf==1.25.5
+          mkdir -p "$HOME/.local/share/fonts/bayan"
+          cp assets/fonts/*.ttf "$HOME/.local/share/fonts/bayan/"
+          fc-cache -f "$HOME/.local/share/fonts/bayan"
+      - name: Generate synthetic editable Word documents
+        env:
+          WORD_RENDER_FIXTURES: ${{ runner.temp }}/word-render
+        run: |
+          flutter pub get
+          flutter test test/word_render_fixture_test.dart --reporter expanded
+      - name: Convert with LibreOffice and check rendered pages
+        run: |
+          mkdir -p "$RUNNER_TEMP/word-render/lo-profile"
+          libreoffice -env:UserInstallation="file://$RUNNER_TEMP/word-render/lo-profile" --headless --convert-to pdf --outdir "$RUNNER_TEMP/word-render" "$RUNNER_TEMP/word-render"/*.docx
+          python3 tools/inspect_word_render.py "$RUNNER_TEMP/word-render"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: word-render-screening
+          path: |
+            ${{ runner.temp }}/word-render/*.docx
+            ${{ runner.temp }}/word-render/*.pdf
+            ${{ runner.temp }}/word-render/*.png
+            ${{ runner.temp }}/word-render/screening.json
+          if-no-files-found: warn
+
   pdf-representation-lab:
     name: Controlled PDF representation lab (research only)
     runs-on: ubuntu-latest
