@@ -26,13 +26,16 @@ void main() {
     )));
     await tester.pumpAndSettle();
     final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-    final image = await boundary.toImage(pixelRatio: 2);
-    try {
-      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      expect(bytes, isNotNull);
-      await File('$output/editor-short.png').writeAsBytes(bytes!.buffer.asUint8List());
-    } finally {
-      image.dispose();
-    }
+    final bytes = await tester.runAsync(() async {
+      final image = await boundary.toImage(pixelRatio: 2);
+      try {
+        return await image.toByteData(format: ui.ImageByteFormat.png);
+      } finally {
+        image.dispose();
+      }
+    });
+    expect(bytes, isNotNull);
+    File('$output/editor-short.png').writeAsBytesSync(
+      bytes!.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes));
   }, skip: output == null);
 }
