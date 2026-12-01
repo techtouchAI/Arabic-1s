@@ -436,14 +436,18 @@ void main() {
     await _settle(tester);
 
     // Panel closed initially.
-    expect(find.text('خيارات ال sheet'), findsNothing);
+    expect(find.text('إعدادات الورقة'), findsNothing);
 
     // Open the panel as a modal popup — it overlays, it must not overflow and
     // must not split/compress the plan content behind it.
     await tester.tap(find.byTooltip('خيارات الطباعة'));
     await _settle(tester);
-    expect(find.text('خيارات ال sheet'), findsOneWidget);
+    expect(find.text('إعدادات الورقة'), findsOneWidget);
     expect(find.byType(DropdownButtonFormField<QuestionPrintFont>), findsOneWidget);
+    // Complete sheet typography and spacing controls.
+    for (final key in <String>['plan-body-size', 'plan-heading-size', 'plan-line-spacing', 'plan-row-spacing']) {
+      expect(find.byKey(ValueKey<String>(key)), findsOneWidget);
+    }
     // The daily index stays in place behind the options panel.
     expect(find.byKey(const ValueKey<String>('daily-title-list')), findsOneWidget);
     // Long font names stay inside the (expanded) field — no horizontal overflow.
@@ -452,7 +456,7 @@ void main() {
     // Dismiss the popup by tapping the scrim above the sheet.
     await tester.tapAt(const Offset(10, 10));
     await _settle(tester);
-    expect(find.text('خيارات ال sheet'), findsNothing);
+    expect(find.text('إعدادات الورقة'), findsNothing);
     await _settle(tester);
   });
 }

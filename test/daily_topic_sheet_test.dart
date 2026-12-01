@@ -1,9 +1,11 @@
 import 'package:bayan/app.dart';
 import 'package:bayan/core/theme/app_colors.dart';
 import 'package:bayan/domain/models/library.dart';
+import 'package:bayan/domain/models/question_print_settings.dart';
 import 'package:bayan/domain/models/study_plan.dart';
 import 'package:bayan/presentation/screens/daily_topic_sheet_screen.dart';
 import 'package:bayan/presentation/widgets/daily_topic_page.dart';
+import 'package:bayan/presentation/widgets/plan_page_viewer.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -228,7 +230,44 @@ void main() {
         matching: find.byKey(const ValueKey<String>('a4-topic-sheet')),
       );
       expect(paper, findsOneWidget);
-      // Editing occurs in the sheet itself and updates the plan model.
+      // The topic is shown as real A4 pages (the PDF composition).
+      expect(
+        find.descendant(of: paper, matching: find.byType(PlanPageViewer)),
+        findsOneWidget,
+      );
+      expect(find.descendant(of: sheet, matching: find.byTooltip('تكبير')), findsOneWidget);
+      expect(find.descendant(of: sheet, matching: find.byTooltip('تصغير')), findsOneWidget);
+      expect(find.descendant(of: sheet, matching: find.byTooltip('تصدير الموضوع إلى Word')), findsOneWidget);
+      expect(find.descendant(of: sheet, matching: find.byTooltip('تنزيل الموضوع PDF')), findsOneWidget);
+
+      // The "+" menu offers fit, settings and editing.
+      await tester.tap(find.byTooltip('خيارات الورقة'));
+      await _settle(tester);
+      expect(find.byTooltip('توسيط الورقة'), findsOneWidget);
+      expect(find.byTooltip('صفحة كاملة'), findsOneWidget);
+      expect(find.byTooltip('إعدادات الورقة'), findsOneWidget);
+      expect(find.byTooltip('تعديل'), findsOneWidget);
+      expect(find.byTooltip('إغلاق خيارات الورقة'), findsOneWidget);
+
+      // Sheet settings open from the menu and apply to the plan live.
+      await tester.tap(find.byTooltip('إعدادات الورقة'));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey<String>('plan-sheet-settings')), findsOneWidget);
+      expect(find.byType(DropdownButtonFormField<QuestionPrintFont>), findsOneWidget);
+      final before = state.studyPlans.plans.settings.headingFontSize;
+      await tester.drag(find.byKey(const ValueKey<String>('plan-heading-size')), const Offset(-80, 0));
+      await _settle(tester);
+      expect(state.studyPlans.plans.settings.headingFontSize, isNot(before));
+      await tester.tapAt(const Offset(10, 10));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey<String>('plan-sheet-settings')), findsNothing);
+
+      // Editing opens the sheet editor beside the live pages.
+      await tester.tap(find.byTooltip('خيارات الورقة'));
+      await _settle(tester);
+      await tester.tap(find.byTooltip('تعديل'));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey<String>('topic-sheet-editor')), findsOneWidget);
       final dayField = find.descendant(
         of: find.byKey(const ValueKey<String>('editable-dayLabel')),
         matching: find.byType(TextField),
@@ -248,16 +287,10 @@ void main() {
       tester.testTextInput.hide();
       FocusManager.instance.primaryFocus?.unfocus();
       await _settle(tester);
-      expect(find.descendant(of: sheet, matching: find.byTooltip('تصدير الموضوع إلى Word')), findsOneWidget);
-      expect(find.descendant(of: sheet, matching: find.byTooltip('تنزيل الموضوع PDF')), findsOneWidget);
-      await tester.tap(find.byTooltip('خيارات الورقة'));
+      await tester.tap(find.byTooltip('إغلاق المحرر'));
       await _settle(tester);
-      expect(find.byTooltip('تكبير وتصغير'), findsOneWidget);
-      expect(find.byTooltip('توسيط الورقة'), findsOneWidget);
-      expect(find.byTooltip('تعديل'), findsOneWidget);
-      expect(find.byTooltip('إغلاق خيارات الورقة'), findsOneWidget);
-      await tester.tap(find.byTooltip('إغلاق خيارات الورقة'));
-      await _settle(tester);
+      expect(find.byKey(const ValueKey<String>('topic-sheet-editor')), findsNothing);
+      expect(find.byTooltip('خيارات الورقة'), findsOneWidget);
 
       // Back returns to the plan sheet.
       await tester.tap(

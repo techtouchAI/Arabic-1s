@@ -132,7 +132,10 @@ abstract final class StudyPlanFocus {
   ];
 }
 
-/// Typography and content-visibility settings for the printed plan sheets.
+/// Typography, spacing and content-visibility settings for the plan sheets.
+///
+/// Every measurement is in PDF points (1/72 inch) so the on-screen A4 pages,
+/// the PDF export and the Word export all use the same physical sizes.
 class StudyPlanSettings {
   const StudyPlanSettings({
     this.font = QuestionPrintFont.plex,
@@ -140,6 +143,7 @@ class StudyPlanSettings {
     this.headingFontSize = 14,
     this.compactLines = false,
     this.lineSpacing = 0,
+    this.rowSpacing = defaultRowSpacing,
     this.visibleAnnualColumns = StudyPlanColumns.allAnnualIds,
     this.visibleDailyColumns = StudyPlanColumns.allDailyIds,
   });
@@ -148,6 +152,9 @@ class StudyPlanSettings {
   static const int maxFontSize = 20;
   static const double minLineSpacing = 0;
   static const double maxLineSpacing = 12;
+  static const double minRowSpacing = 0;
+  static const double maxRowSpacing = 16;
+  static const double defaultRowSpacing = 4;
 
   final QuestionPrintFont font;
   final int bodyFontSize;
@@ -156,18 +163,25 @@ class StudyPlanSettings {
 
   /// Additional spacing between lines, in PDF points.
   final double lineSpacing;
+
+  /// Vertical spacing, in PDF points, between consecutive rows: the gap
+  /// between daily-sheet fields and the top/bottom padding of every
+  /// annual-table row.
+  final double rowSpacing;
   final Set<String> visibleAnnualColumns;
   final Set<String> visibleDailyColumns;
 
   static bool isValidFontSize(int? value) =>
       value != null && value >= minFontSize && value <= maxFontSize;
 
+  static bool _inRange(double value, double min, double max) =>
+      value.isFinite && value >= min && value <= max;
+
   bool get isValid =>
       isValidFontSize(bodyFontSize) &&
       isValidFontSize(headingFontSize) &&
-      lineSpacing.isFinite &&
-      lineSpacing >= minLineSpacing &&
-      lineSpacing <= maxLineSpacing;
+      _inRange(lineSpacing, minLineSpacing, maxLineSpacing) &&
+      _inRange(rowSpacing, minRowSpacing, maxRowSpacing);
 
   StudyPlanSettings copyWith({
     QuestionPrintFont? font,
@@ -175,6 +189,7 @@ class StudyPlanSettings {
     int? headingFontSize,
     bool? compactLines,
     double? lineSpacing,
+    double? rowSpacing,
     Set<String>? visibleAnnualColumns,
     Set<String>? visibleDailyColumns,
   }) =>
@@ -184,9 +199,18 @@ class StudyPlanSettings {
         headingFontSize: headingFontSize ?? this.headingFontSize,
         compactLines: compactLines ?? this.compactLines,
         lineSpacing: lineSpacing ?? this.lineSpacing,
+        rowSpacing: rowSpacing ?? this.rowSpacing,
         visibleAnnualColumns:
             visibleAnnualColumns ?? this.visibleAnnualColumns,
         visibleDailyColumns: visibleDailyColumns ?? this.visibleDailyColumns,
+      );
+
+  /// Restores the typography and spacing defaults while keeping the font and
+  /// the teacher's column choices.
+  StudyPlanSettings resetTypography() => StudyPlanSettings(
+        font: font,
+        visibleAnnualColumns: visibleAnnualColumns,
+        visibleDailyColumns: visibleDailyColumns,
       );
 
   factory StudyPlanSettings.fromJson(Map<String, dynamic> json) {
@@ -196,13 +220,11 @@ class StudyPlanSettings {
     final heading = ((json['headingFontSize'] as int?) ?? d.headingFontSize)
         .clamp(minFontSize, maxFontSize);
     final fontName = json['font'] as String?;
-    final rawLineSpacing = json['lineSpacing'];
-    final parsedLineSpacing = rawLineSpacing is num
-        ? rawLineSpacing.toDouble()
-        : d.lineSpacing;
-    final lineSpacing = parsedLineSpacing.isFinite
-        ? parsedLineSpacing.clamp(minLineSpacing, maxLineSpacing).toDouble()
-        : d.lineSpacing;
+    double spacing(Object? raw, double fallback, double min, double max) {
+      final parsed = raw is num ? raw.toDouble() : fallback;
+      return parsed.isFinite ? parsed.clamp(min, max).toDouble() : fallback;
+    }
+
     return StudyPlanSettings(
       font: QuestionPrintFont.values.firstWhere(
         (f) => f.name == fontName,
@@ -211,7 +233,10 @@ class StudyPlanSettings {
       bodyFontSize: body,
       headingFontSize: heading,
       compactLines: (json['compactLines'] as bool?) ?? d.compactLines,
-      lineSpacing: lineSpacing,
+      lineSpacing: spacing(
+          json['lineSpacing'], d.lineSpacing, minLineSpacing, maxLineSpacing),
+      rowSpacing: spacing(
+          json['rowSpacing'], d.rowSpacing, minRowSpacing, maxRowSpacing),
       visibleAnnualColumns: ((json['visibleAnnualColumns'] as List<dynamic>?) ??
               const <dynamic>[])
           .map((e) => e as String)
@@ -229,9 +254,37 @@ class StudyPlanSettings {
         'headingFontSize': headingFontSize,
         'compactLines': compactLines,
         'lineSpacing': lineSpacing,
+        'rowSpacing': rowSpacing,
         'visibleAnnualColumns': visibleAnnualColumns.toList(growable: false),
         'visibleDailyColumns': visibleDailyColumns.toList(growable: false),
       };
+
+  static bool _sameSet(Set<String> a, Set<String> b) =>
+      identical(a, b) || (a.length == b.length && a.containsAll(b));
+
+  @override
+  bool operator ==(Object other) =>
+      other is StudyPlanSettings &&
+      other.font == font &&
+      other.bodyFontSize == bodyFontSize &&
+      other.headingFontSize == headingFontSize &&
+      other.compactLines == compactLines &&
+      other.lineSpacing == lineSpacing &&
+      other.rowSpacing == rowSpacing &&
+      _sameSet(other.visibleAnnualColumns, visibleAnnualColumns) &&
+      _sameSet(other.visibleDailyColumns, visibleDailyColumns);
+
+  @override
+  int get hashCode => Object.hash(
+        font,
+        bodyFontSize,
+        headingFontSize,
+        compactLines,
+        lineSpacing,
+        rowSpacing,
+        Object.hashAllUnordered(visibleAnnualColumns),
+        Object.hashAllUnordered(visibleDailyColumns),
+      );
 }
 
 /// One row of the annual plan: a curriculum unit with its teaching schedule.
@@ -512,6 +565,22 @@ abstract final class DailyPlanSheetDefaults {
   static const String aids = 'الكتاب ، قلم السبورة ، السبورة .';
   static const String grade = 'الأول';
   static const String separator = '****************************************';
+
+  /// Standard wording of every editable sheet label, keyed by label id.
+  /// A teacher's custom wording is stored in [DailyPlanEntry.sheetLabels].
+  static const Map<String, String> labels = <String, String>{
+    'dayDate': 'اليوم والتاريخ',
+    'subject': 'المادة',
+    'topicTitle': 'الموضوع',
+    'grade': 'الصف والشعبة',
+    'focus': 'محور الدرس',
+    'specificGoal': 'الهدف الخاص',
+    'warmup': 'التمهيد',
+    'displayHeading': 'العرض :-',
+    'aids': 'الوسائل التعليمية',
+    'homework': 'الواجب',
+    'notes': 'ملاحظات',
+  };
 }
 
 /// The teacher's complete plan set: annual rows, daily entries and settings.

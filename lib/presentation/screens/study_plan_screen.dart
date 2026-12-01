@@ -2,8 +2,9 @@
 ///
 /// The screen is the single place where a teacher designs and prints both
 /// plan sheets:
-/// - A faithful A4-ratio live preview of the sheet, so the A4 print is
-///   immediately visible while designing.
+/// - The annual plan as real A4 pages: the exact composition the PDF prints
+///   (pagination, font, sizes, line and row spacing), painted live with
+///   free pinch/drag/wheel zoom. Tapping a row opens its editor.
 /// - Full control over the content: every annual row and daily entry is
 ///   editable, rows/entries can be added or removed, and per-column
 ///   visibility plus typography are configurable.
@@ -13,21 +14,22 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:pdf/pdf.dart';
-import 'package:printing/printing.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/dimens.dart';
 import '../../core/utils/arabic_text.dart';
 import '../../core/widgets/app_page.dart';
 import '../../core/widgets/section_header.dart';
+import '../../data/plan_sheet_composer.dart';
 import '../../data/study_plan_pdf.dart';
 import '../../data/local/print_document_exporter.dart';
 import '../../data/local/exam_document_exporter.dart';
 import '../../data/local/pdf_file_exporter.dart';
-import '../../domain/models/question_print_settings.dart';
 import '../../domain/models/study_plan.dart';
 import '../state/app_state.dart';
+import '../widgets/plan_page_viewer.dart';
+import '../widgets/plan_sheet_pages.dart';
+import '../widgets/plan_sheet_settings_panel.dart';
 import 'daily_topic_sheet_screen.dart';
 
 class StudyPlanScreen extends StatefulWidget {
@@ -41,12 +43,14 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
   StudyPlanMode _mode = StudyPlanMode.daily;
   bool _printing = false;
   bool _showPages = true;
-  StudyPlans? _previewSource;
-  StudyPlanMode? _previewMode;
-  QuestionPrintFont? _previewFont;
-  String? _previewTeacher;
-  Future<Uint8List> Function(PdfPageFormat)? _previewBuilder;
+  final PlanViewerController _annualViewer = PlanViewerController();
   bool _initRequested = false;
+
+  @override
+  void dispose() {
+    _annualViewer.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -119,26 +123,12 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
     }
   }
 
-  /// Opens the sheet-options panel as a modal bottom sheet. The panel overlays
-  /// the preview/editor instead of taking a slice of the page layout, so the
-  /// plan content is never compressed or pushed down when the options open.
-  Future<void> _openPrintOptions() async {
-    final state = AppScope.of(context);
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (BuildContext context) => ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 480),
-        child: _PrintOptions(
-          mode: _mode,
-          onChanged: state.updatePlanSettings,
-          onToggleAnnual: state.toggleAnnualColumn,
-          onToggleDaily: state.toggleDailyColumn,
-        ),
-      ),
-    );
-  }
+  /// Opens the sheet settings as a modal bottom sheet. The panel overlays
+  /// the pages instead of taking a slice of the layout, and every change is
+  /// applied live to the pages behind it.
+  Future<void> _openPrintOptions() =>
+      PlanSheetSettingsPanel.show(context, mode: _mode);
+
 
   /// Opens the annual-row editor as a modal popup. Editing happens in a
   /// bottom sheet so the plan sheet itself is never split or resized.
@@ -294,24 +284,6 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
       );
     }
 
-    // A stable callback avoids rebuilding and rasterizing a potentially long
-    // plan when an unrelated notifier changes or a dialog opens. The model is
-    // immutable and replaced on every edit; the effective font is separate.
-    final source = state.studyPlans.plans;
-    final teacher = state.teacherProfile.teacherName;
-    if (!identical(_previewSource, source) || _previewMode != _mode ||
-        _previewFont != state.appFont || _previewTeacher != teacher) {
-      final snapshot = _plans;
-      final mode = _mode;
-      _previewSource = source;
-      _previewMode = mode;
-      _previewFont = state.appFont;
-      _previewTeacher = teacher;
-      _previewBuilder = (_) => StudyPlanPdf.buildPlanPdfBytes(
-        mode: mode, plans: snapshot, bundle: rootBundle, teacherName: teacher,
-      );
-    }
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('الخطط الدراسية'),
@@ -407,15 +379,18 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
                   : _showPages
                       ? KeyedSubtree(
                           key: const ValueKey<String>('plan-a4-pages'),
-                          child: PdfPreview(
-                            key: ObjectKey(_previewBuilder),
-                            initialPageFormat: PdfPageFormat.a4,
-                            canChangePageFormat: false,
-                            canChangeOrientation: false,
-                            canDebug: false,
-                            useActions: false,
-                            maxPageWidth: 860,
-                            build: _previewBuilder!,
+                          child: _AnnualPages(
+                            plans: _plans,
+                            teacherName: state.teacherProfile.teacherName,
+                            controller: _annualViewer,
+                            onEditRow: (String rowId) {
+                              for (final row in _plans.annualRows) {
+                                if (row.id == rowId) {
+                                  _openAnnualEditor(row);
+                                  return;
+                                }
+                              }
+                            },
                           ),
                         )
                       : _PlanDisplay(
@@ -428,6 +403,58 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The annual plan as live A4 pages — the exact composition of the PDF —
+/// with free zoom and pan. Tapping a unit row opens its editor.
+class _AnnualPages extends StatelessWidget {
+  const _AnnualPages({
+    required this.plans,
+    required this.teacherName,
+    required this.controller,
+    required this.onEditRow,
+  });
+
+  final StudyPlans plans;
+  final String teacherName;
+  final PlanViewerController controller;
+  final ValueChanged<String> onEditRow;
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = plans.settings;
+    final typeface = PlanTypeface.bundled(settings.font);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadii.md),
+      child: ColoredBox(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        child: Stack(children: <Widget>[
+          Positioned.fill(
+            child: PlanSheetPages(
+              // The row list is replaced on every edit, so identity suffices.
+              inputs: (plans.annualRows, settings, typeface, teacherName),
+              compose: () => PlanSheetComposer.annual(
+                plans: plans, typeface: typeface, teacherName: teacherName,
+              ),
+              builder: (BuildContext context, List<PlanSheetPage> pages) => PlanPageViewer(
+                pages: pages,
+                controller: controller,
+                onRegionTap: (PlanSheetRegion region) {
+                  final rowId = region.annualRowId;
+                  if (rowId != null) onEditRow(rowId);
+                },
+              ),
+            ),
+          ),
+          PositionedDirectional(
+            top: AppSpacing.sm,
+            end: AppSpacing.sm,
+            child: PlanZoomBar(controller: controller),
+          ),
+        ]),
       ),
     );
   }
@@ -567,7 +594,14 @@ class _PlanSheet extends StatelessWidget {
         : 'جدول التدريس اليومي — '
             '${toArabicDigits(plans.dailyEntries.length)} يوماً';
 
-    return Container(
+    // The sheet uses the print font and line spacing, so the editor reads
+    // like the printed plan.
+    return DefaultTextStyle.merge(
+      style: TextStyle(
+        fontFamily: settings.font.family,
+        height: 1.2 + settings.lineSpacing / bodySize,
+      ),
+      child: Container(
       width: double.infinity,
       height: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.sm),
@@ -623,6 +657,7 @@ class _PlanSheet extends StatelessWidget {
                       teal: teal,
                       border: border,
                       bodySize: bodySize,
+                      headingSize: headingSize,
                       onEditAnnual: onEditAnnual,
                     )
                     : _dailyChildren(
@@ -652,6 +687,7 @@ class _PlanSheet extends StatelessWidget {
           ],
         ),
       ),
+      ),
     );
   }
 
@@ -660,6 +696,7 @@ class _PlanSheet extends StatelessWidget {
     required Color teal,
     required Color border,
     required double bodySize,
+    required double headingSize,
     required void Function(AnnualPlanRow row) onEditAnnual,
   }) {
     final visible = plans.settings.visibleAnnualColumns;
@@ -677,7 +714,7 @@ class _PlanSheet extends StatelessWidget {
     for (final row in plans.annualRows) {
       if (row.sectionLabel != currentSection) {
         currentSection = row.sectionLabel;
-        children.add(_sectionDivider(currentSection, teal));
+        children.add(_sectionDivider(currentSection, teal, headingSize));
       }
       children.add(
         _AnnualUnitCard(
@@ -686,6 +723,8 @@ class _PlanSheet extends StatelessWidget {
           teal: teal,
           border: border,
           bodySize: bodySize,
+          headingSize: headingSize,
+          rowSpacing: plans.settings.rowSpacing,
           onEdit: () => onEditAnnual(row),
         ),
       );
@@ -779,7 +818,7 @@ class _PlanSheet extends StatelessWidget {
     ];
   }
 
-  Widget _sectionDivider(String label, Color teal) {
+  Widget _sectionDivider(String label, Color teal, double headingSize) {
     return Container(
       margin: const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.xs),
       padding: const EdgeInsets.symmetric(
@@ -792,7 +831,7 @@ class _PlanSheet extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 11,
+          fontSize: headingSize,
           fontWeight: FontWeight.w700,
           color: teal,
         ),
@@ -929,6 +968,8 @@ class _AnnualUnitCard extends StatelessWidget {
     required this.teal,
     required this.border,
     required this.bodySize,
+    required this.headingSize,
+    required this.rowSpacing,
     required this.onEdit,
   });
 
@@ -937,6 +978,10 @@ class _AnnualUnitCard extends StatelessWidget {
   final Color teal;
   final Color border;
   final double bodySize;
+  final double headingSize;
+
+  /// Row spacing from the sheet settings, in points.
+  final double rowSpacing;
   final VoidCallback onEdit;
 
   @override
@@ -953,8 +998,11 @@ class _AnnualUnitCard extends StatelessWidget {
         visible.contains('days');
 
     return Container(
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      padding: const EdgeInsets.all(AppSpacing.md),
+      margin: EdgeInsets.only(bottom: AppSpacing.xs + rowSpacing),
+      padding: EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.xs + rowSpacing * 1.5,
+      ),
       decoration: BoxDecoration(
         border: Border.all(color: border, width: 0.5),
         borderRadius: BorderRadius.circular(AppRadii.md),
@@ -975,7 +1023,7 @@ class _AnnualUnitCard extends StatelessWidget {
                     Text(
                       unitLabel,
                       style: TextStyle(
-                        fontSize: bodySize * 1.2,
+                        fontSize: headingSize,
                         fontWeight: FontWeight.w800,
                         color: ink,
                       ),
@@ -1011,7 +1059,7 @@ class _AnnualUnitCard extends StatelessWidget {
                   _chip('أيام التدريس', toArabicDigits(row.teachingDays), teal, border),
               ],
             ),
-            const SizedBox(height: AppSpacing.sm),
+            SizedBox(height: AppSpacing.xs + rowSpacing),
           ],
           _fieldsRow(<Widget>[
             if (visible.contains('reading'))
@@ -1031,7 +1079,7 @@ class _AnnualUnitCard extends StatelessWidget {
                 bodySize: bodySize,
               ),
           ]),
-          const SizedBox(height: AppSpacing.sm),
+          SizedBox(height: AppSpacing.xs + rowSpacing),
           _fieldsRow(<Widget>[
             if (visible.contains('orthography'))
               _labeledCell(
@@ -1050,7 +1098,7 @@ class _AnnualUnitCard extends StatelessWidget {
                 bodySize: bodySize,
               ),
           ]),
-          const SizedBox(height: AppSpacing.sm),
+          SizedBox(height: AppSpacing.xs + rowSpacing),
           if (visible.contains('notes'))
             _labeledCell(
               'ملاحظات',
@@ -1126,192 +1174,6 @@ class _EditorSheet extends StatelessWidget {
     );
   }
 }
-// ---- Print options -------------------------------------------------------
-
-class _PrintOptions extends StatelessWidget {
-  const _PrintOptions({
-    required this.mode,
-    required this.onChanged,
-    required this.onToggleAnnual,
-    required this.onToggleDaily,
-  });
-
-  final StudyPlanMode mode;
-  final ValueChanged<StudyPlanSettings> onChanged;
-  final void Function(String, bool) onToggleAnnual;
-  final void Function(String, bool) onToggleDaily;
-
-  @override
-  Widget build(BuildContext context) {
-    final state = AppScope.of(context);
-    final settings = state.effectiveStudyPlans.settings;
-    final columns =
-        mode == StudyPlanMode.annual ? StudyPlanColumns.annual : StudyPlanColumns.daily;
-    final visible = mode == StudyPlanMode.annual
-        ? settings.visibleAnnualColumns
-        : settings.visibleDailyColumns;
-    return Card(
-      child: ListView(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              const Icon(Icons.settings, size: 18),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text('خيارات ال sheet',
-                    style: Theme.of(context).textTheme.titleMedium,
-                    textAlign: TextAlign.start),
-              ),
-              TextButton(
-                onPressed: () =>
-                    onChanged(settings.copyWith(
-                      visibleAnnualColumns: StudyPlanColumns.annual
-                          .map((c) => c.id)
-                          .toSet(),
-                      visibleDailyColumns: StudyPlanColumns.daily
-                          .map((c) => c.id)
-                          .toSet(),
-                    )),
-                child: const Text('إظهار الكل'),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          DropdownButtonFormField<QuestionPrintFont>(
-            key: ValueKey<String>('plan-font-${settings.font.name}'),
-            initialValue: settings.font,
-            decoration: const InputDecoration(
-              labelText: 'خط الطباعة',
-              isDense: true,
-            ),
-            // Fill the full available width so long font names stay inside the
-            // field instead of overflowing horizontally.
-            isExpanded: true,
-            items: QuestionPrintFont.values
-                .map((f) => DropdownMenuItem<QuestionPrintFont>(
-                      value: f,
-                      child: Text(f.label),
-                    ))
-                .toList(growable: false),
-            onChanged: (QuestionPrintFont? value) {
-              if (value != null) {
-                state.setAppFont(value);
-              }
-            },
-          ),
-          const SizedBox(height: AppSpacing.md),
-          _FontSizeSlider(
-            label: 'حجم الخط',
-            value: settings.bodyFontSize,
-            onChanged: (int value) =>
-                onChanged(settings.copyWith(bodyFontSize: value)),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          _FontSizeSlider(
-            label: 'حجم العناوين',
-            value: settings.headingFontSize,
-            onChanged: (int value) =>
-                onChanged(settings.copyWith(headingFontSize: value)),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Row(
-            children: <Widget>[
-              SizedBox(
-                width: 120,
-                child: Text('تباعد الأسطر',
-                    style: Theme.of(context).textTheme.labelMedium),
-              ),
-              Expanded(
-                child: Slider(
-                  key: const ValueKey<String>('plan-line-spacing'),
-                  value: settings.lineSpacing,
-                  min: StudyPlanSettings.minLineSpacing,
-                  max: StudyPlanSettings.maxLineSpacing,
-                  divisions: 24,
-                  label: settings.lineSpacing.toStringAsFixed(1),
-                  onChanged: (double value) =>
-                      onChanged(settings.copyWith(lineSpacing: value)),
-                ),
-              ),
-              SizedBox(
-                width: 40,
-                child: Text(settings.lineSpacing.toStringAsFixed(1)),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          const Text('أعمدة ال sheet',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-          const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: columns
-                .map((c) {
-                  final isVisible = visible.contains(c.id);
-                  return FilterChip(
-                    label: Text(c.label),
-                    selected: isVisible,
-                    onSelected: (bool selected) {
-                      if (mode == StudyPlanMode.annual) {
-                        onToggleAnnual(c.id, selected);
-                      } else {
-                        onToggleDaily(c.id, selected);
-                      }
-                    },
-                  );
-                })
-                .toList(growable: false),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FontSizeSlider extends StatelessWidget {
-  const _FontSizeSlider({
-    required this.label,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String label;
-  final int value;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: <Widget>[
-        SizedBox(
-          width: 120,
-          child: Text(label, style: Theme.of(context).textTheme.labelMedium),
-        ),
-        Expanded(
-          child: Slider(
-            value: value.toDouble(),
-            min: StudyPlanSettings.minFontSize.toDouble(),
-            max: StudyPlanSettings.maxFontSize.toDouble(),
-            divisions: StudyPlanSettings.maxFontSize - StudyPlanSettings.minFontSize,
-            label: value.toString(),
-            onChanged: (double v) => onChanged(v.round()),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        SizedBox(
-          width: 40,
-          child: Text(
-            toArabicDigits(value),
-            style: Theme.of(context).textTheme.labelMedium,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 // ---- Annual row editor form (opened as a modal popup) -------------------
 
 class _AnnualRowCard extends StatefulWidget {
