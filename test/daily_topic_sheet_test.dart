@@ -234,7 +234,8 @@ void main() {
       expect(paper, findsOneWidget);
       // The screen previews the same PDF generator used for printing rather
       // than a separately laid out Flutter page.
-      final preview = tester.widget<PdfPreview>(paper);
+      final previewFinder = find.descendant(of: paper, matching: find.byType(PdfPreview));
+      final preview = tester.widget<PdfPreview>(previewFinder);
       expect(preview.initialPageFormat, PdfPageFormat.a4);
       expect(preview.canChangePageFormat, isFalse);
       final bytes = await tester.runAsync(() async => preview.build(PdfPageFormat.a4));
@@ -245,11 +246,13 @@ void main() {
       // document; changing the shared font must invalidate the PDF snapshot.
       state.setTextScale(1.3);
       await _settle(tester);
-      expect(tester.widget<PdfPreview>(paper).build, same(preview.build));
+      expect(tester.widget<PdfPreview>(previewFinder).build, same(preview.build));
       state.setAppFont(state.appFont == QuestionPrintFont.amiri
           ? QuestionPrintFont.plex : QuestionPrintFont.amiri);
       await _settle(tester);
-      expect(tester.widget<PdfPreview>(paper).build, isNot(same(preview.build)));
+      final updatedPreview = tester.widget<PdfPreview>(previewFinder);
+      expect(updatedPreview.build, isNot(same(preview.build)));
+      expect(updatedPreview.key, isNot(preview.key));
       expect(
         find.descendant(of: sheet, matching: find.byTooltip('طباعة الموضوع')),
         findsOneWidget,

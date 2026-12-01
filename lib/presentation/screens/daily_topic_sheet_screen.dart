@@ -144,15 +144,20 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> {
         ],
       ),
       body: SafeArea(
-        child: PdfPreview(
+        child: KeyedSubtree(
           key: const ValueKey<String>('a4-topic-sheet'),
-          initialPageFormat: PdfPageFormat.a4,
-          canChangePageFormat: false,
-          canChangeOrientation: false,
-          canDebug: false,
-          useActions: false,
-          maxPageWidth: 860,
-          build: _previewBuilder!,
+          child: PdfPreview(
+            // Discard in-flight preview state when the document changes so a
+            // delayed raster cannot leave an old snapshot on screen.
+            key: ObjectKey(_previewBuilder),
+            initialPageFormat: PdfPageFormat.a4,
+            canChangePageFormat: false,
+            canChangeOrientation: false,
+            canDebug: false,
+            useActions: false,
+            maxPageWidth: 860,
+            build: _previewBuilder!,
+          ),
         ),
       ),
     );

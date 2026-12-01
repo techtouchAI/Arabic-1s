@@ -395,15 +395,20 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
             ),
             Expanded(
               child: _showPages
-                  ? PdfPreview(
+                  ? KeyedSubtree(
                       key: const ValueKey<String>('plan-a4-pages'),
-                      initialPageFormat: PdfPageFormat.a4,
-                      canChangePageFormat: false,
-                      canChangeOrientation: false,
-                      canDebug: false,
-                      useActions: false,
-                      maxPageWidth: 860,
-                      build: _previewBuilder!,
+                      child: PdfPreview(
+                        // A new state for every document snapshot prevents an
+                        // in-flight raster from swallowing a later update.
+                        key: ObjectKey(_previewBuilder),
+                        initialPageFormat: PdfPageFormat.a4,
+                        canChangePageFormat: false,
+                        canChangeOrientation: false,
+                        canDebug: false,
+                        useActions: false,
+                        maxPageWidth: 860,
+                        build: _previewBuilder!,
+                      ),
                     )
                   : _PlanDisplay(
                       mode: _mode,
