@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import 'library.dart';
+import 'question_print_settings.dart';
 
 class TeacherProfile {
   const TeacherProfile({
@@ -116,6 +117,7 @@ class StudyProgress {
     this.teacherProfile = const TeacherProfile(),
     this.themeMode = ThemeMode.light,
     this.textScale = 1.0,
+    this.appFont = QuestionPrintFont.plex,
     this.lastUnitId,
     this.readUnitIds = const <String>{},
     this.bookmarks = const <BookmarkItem>[],
@@ -127,6 +129,7 @@ class StudyProgress {
   final TeacherProfile teacherProfile;
   final ThemeMode themeMode;
   final double textScale;
+  final QuestionPrintFont appFont;
   final String? lastUnitId;
   final Set<String> readUnitIds;
   final List<BookmarkItem> bookmarks;
@@ -138,6 +141,7 @@ class StudyProgress {
     TeacherProfile? teacherProfile,
     ThemeMode? themeMode,
     double? textScale,
+    QuestionPrintFont? appFont,
     String? lastUnitId,
     Set<String>? readUnitIds,
     List<BookmarkItem>? bookmarks,
@@ -149,6 +153,7 @@ class StudyProgress {
         teacherProfile: teacherProfile ?? this.teacherProfile,
         themeMode: themeMode ?? this.themeMode,
         textScale: textScale ?? this.textScale,
+        appFont: appFont ?? this.appFont,
         lastUnitId: lastUnitId ?? this.lastUnitId,
         readUnitIds: readUnitIds ?? this.readUnitIds,
         bookmarks: bookmarks ?? this.bookmarks,
@@ -161,6 +166,7 @@ class StudyProgress {
         'teacherProfile': teacherProfile.toJson(),
         'themeMode': themeMode.name,
         'textScale': textScale,
+        'appFont': appFont.name,
         'lastUnitId': lastUnitId,
         'readUnitIds': readUnitIds.toList(growable: false),
         'bookmarks': bookmarks.map((b) => b.toJson()).toList(growable: false),
@@ -191,6 +197,10 @@ class StudyProgress {
             : const TeacherProfile(),
         themeMode: mode,
         textScale: scale,
+        appFont: QuestionPrintFont.values.firstWhere(
+          (font) => font.name == map['appFont'],
+          orElse: () => QuestionPrintFont.plex,
+        ),
         lastUnitId: map['lastUnitId'] as String?,
         readUnitIds: ((map['readUnitIds'] as List<dynamic>?) ?? const <dynamic>[])
             .map((e) => e as String)

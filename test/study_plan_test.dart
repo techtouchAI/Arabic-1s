@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'test_harness.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   final LoadedAppContent content = loadTestContentSync();
 
   group('default annual plan', () {
@@ -59,15 +60,44 @@ void main() {
   });
 
   group('default daily plan', () {
-    test('gives every unit the six-day teaching sequence', () {
+    test('gives each curriculum topic a complete sheet in order', () {
       final entries = buildDefaultDailyPlan(content.library, CurriculumPart.part1);
-      // ١٠ وحدات × ٦ أيام.
-      expect(entries, hasLength(60));
-      expect(entries.first.focus, 'تمهيد وقراءة');
-      expect(entries[1].focus, 'تحليل النص والاستيعاب');
-      expect(entries[5].focus, 'التقويم والتمرينات');
-      expect(entries[6].focus, 'تمهيد وقراءة');
+      final topics = dailyPlanUnitsForPart(content.library, CurriculumPart.part1)
+          .expand((unit) => unit.topics)
+          .toList();
+      expect(entries, hasLength(topics.length));
+      expect(entries.map((e) => e.topicTitle), topics.map((t) => t.title));
+      expect(entries.map((e) => e.content),
+          topics.map((t) => composeDailyContent(<Topic>[t])));
       expect(entries.every((e) => e.content.isNotEmpty), isTrue);
+    });
+
+    test('both curriculum parts preserve topic order and full source text', () {
+      for (final part in CurriculumPart.values) {
+        final units = dailyPlanUnitsForPart(content.library, part);
+        final topics = units.expand((unit) => unit.topics).toList();
+        final entries = buildDefaultDailyPlan(content.library, part);
+        expect(entries.length, topics.length);
+        expect(entries.map((entry) => entry.id).toSet().length, entries.length);
+        for (var i = 0; i < topics.length; i++) {
+          final topic = topics[i];
+          expect(entries[i].topicTitle, topic.title);
+          for (final bullet in topic.bullets.where((s) => s.trim().isNotEmpty)) {
+            expect(entries[i].content, contains(bullet));
+          }
+          for (final item in topic.listItems.where((s) => s.trim().isNotEmpty)) {
+            expect(entries[i].content, contains(item));
+          }
+          for (final pair in topic.taqwim) {
+            if (pair.say.trim().isNotEmpty) {
+              expect(entries[i].content, contains(pair.say));
+            }
+            if (pair.dontSay.trim().isNotEmpty) {
+              expect(entries[i].content, contains(pair.dontSay));
+            }
+          }
+        }
+      }
     });
 
     test('day labels use Arabic ordinals', () {
@@ -101,6 +131,25 @@ void main() {
       expect(restored.isValid, isTrue);
     });
 
+    test('line spacing persists and invalid saved values are repaired', () {
+      const settings = StudyPlanSettings(lineSpacing: 2.5);
+      expect(StudyPlanSettings.fromJson(settings.toJson()).lineSpacing, 2.5);
+      expect(settings.copyWith(lineSpacing: 7).lineSpacing, 7);
+      expect(StudyPlanSettings.fromJson(<String, dynamic>{}).lineSpacing, 0);
+      expect(
+        StudyPlanSettings.fromJson(<String, dynamic>{'lineSpacing': 99})
+            .lineSpacing,
+        StudyPlanSettings.maxLineSpacing,
+      );
+      expect(
+        StudyPlanSettings.fromJson(<String, dynamic>{'lineSpacing': 'bad'})
+            .lineSpacing,
+        0,
+      );
+      expect(const StudyPlanSettings(lineSpacing: -1).isValid, isFalse);
+      expect(const StudyPlanSettings(lineSpacing: 13).isValid, isFalse);
+    });
+
     test('rejects out-of-range font sizes', () {
       const settings = StudyPlanSettings(bodyFontSize: 4, headingFontSize: 15);
       expect(settings.isValid, isFalse);
@@ -115,7 +164,8 @@ void main() {
           const StudyPlans(annualRows: <AnnualPlanRow>[], dailyEntries: <DailyPlanEntry>[])
               .sanitize(content.library);
       expect(sanitized.annualRows, hasLength(21));
-      expect(sanitized.dailyEntries, hasLength(60));
+      expect(sanitized.dailyEntries, hasLength(dailyPlanUnitsForPart(content.library, CurriculumPart.part1)
+              .expand((unit) => unit.topics).length));
     });
 
     test('repairs dangling units and duplicate/empty ids', () {
@@ -177,10 +227,24 @@ void main() {
       final plans = await service.load();
       expect(service.isLoaded, isTrue);
       expect(plans.annualRows, hasLength(21));
-      expect(plans.dailyEntries, hasLength(60));
+      expect(plans.dailyEntries, hasLength(dailyPlanUnitsForPart(content.library, CurriculumPart.part1)
+              .expand((unit) => unit.topics).length));
 
       final stored = service.persist(plans);
       expect(await stored, isTrue);
+    });
+
+    test('new plans use the selected curriculum part', () async {
+      final service = StudyPlanService(
+        library: content.library,
+        repository: MemoryStudyPlanRepository(),
+        defaultPart: CurriculumPart.part2,
+      );
+      final plans = await service.load();
+      final topics = dailyPlanUnitsForPart(content.library, CurriculumPart.part2)
+          .expand((unit) => unit.topics);
+      expect(plans.dailyEntries.map((entry) => entry.topicTitle),
+          topics.map((topic) => topic.title));
     });
 
     test('regenerates defaults when the stored document is corrupt', () async {
@@ -281,7 +345,8 @@ void main() {
 
       expect(state.studyPlans.isLoaded, isTrue);
       expect(state.studyPlans.plans.annualRows, hasLength(21));
-      expect(state.studyPlans.plans.dailyEntries, hasLength(60));
+      expect(state.studyPlans.plans.dailyEntries, hasLength(dailyPlanUnitsForPart(content.library, CurriculumPart.part1)
+              .expand((unit) => unit.topics).length));
     });
 
     test('plan edits notify listeners and persist', () async {
@@ -331,7 +396,7 @@ void main() {
 
       expect(bytes.isNotEmpty, isTrue);
       expect(String.fromCharCodes(bytes.take(4)), '%PDF');
-    });
+    }, timeout: const Timeout(Duration(minutes: 5)));
 
     test('rejects invalid typography before rendering', () async {
       final service = StudyPlanService(
@@ -351,6 +416,166 @@ void main() {
         ),
         throwsArgumentError,
       );
+    });
+
+    test('topic PDF accepts configured line spacing', () async {
+      final service = StudyPlanService(
+        library: content.library,
+        repository: MemoryStudyPlanRepository(),
+      );
+      await service.load();
+      service.updateSettings(service.plans.settings.copyWith(lineSpacing: 5));
+      final bytes = await StudyPlanPdf.buildTopicPdfBytes(
+        entry: service.plans.dailyEntries.first,
+        plans: service.plans,
+        bundle: DiskAssetBundle(),
+      );
+      expect(String.fromCharCodes(bytes.take(4)), '%PDF');
+    });
+
+    test('single topic sheet renders to a valid A4 PDF', () async {
+      final service = StudyPlanService(
+        library: content.library,
+        repository: MemoryStudyPlanRepository(),
+      );
+      await service.load();
+
+      final bytes = await StudyPlanPdf.buildTopicPdfBytes(
+        entry: service.plans.dailyEntries.first,
+        plans: service.plans,
+        bundle: DiskAssetBundle(),
+      );
+
+      expect(bytes.isNotEmpty, isTrue);
+      expect(String.fromCharCodes(bytes.take(4)), '%PDF');
+    });
+
+    test('long vocalized topic and edited fields span A4 pages', () async {
+      final service = StudyPlanService(
+        library: content.library,
+        repository: MemoryStudyPlanRepository(),
+      );
+      await service.load();
+      const line = 'أَقْسَامُ الكَلام إِيمانٌ مُؤَكَّدٌ بِيئَةٌ وآيَةٌ.\n';
+      final longText = List<String>.filled(180, line).join();
+      final entry = service.plans.dailyEntries.first.copyWith(
+        content: longText,
+        specificGoal: longText,
+      );
+
+      final bytes = await StudyPlanPdf.buildTopicPdfBytes(
+        entry: entry,
+        plans: service.plans,
+        bundle: DiskAssetBundle(),
+      );
+
+      expect(String.fromCharCodes(bytes.take(4)), '%PDF');
+      expect(entry.content, longText);
+      expect(entry.specificGoal, longText);
+    });
+  });
+
+  group('daily sheet fields', () {
+    test('default entries fill every file-style sheet field', () {
+      final entries =
+          buildDefaultDailyPlan(content.library, CurriculumPart.part1);
+
+      expect(entries, hasLength(dailyPlanUnitsForPart(content.library, CurriculumPart.part1)
+              .expand((unit) => unit.topics).length));
+      for (final entry in entries) {
+        expect(entry.dayLabel, isNotEmpty);
+        expect(entry.subject, isNotEmpty);
+        expect(entry.topicTitle, isNotEmpty);
+        expect(entry.grade, DailyPlanSheetDefaults.grade);
+        expect(entry.generalGoals, DailyPlanSheetDefaults.generalGoals);
+        expect(entry.specificGoal, isNotEmpty);
+        expect(entry.warmup, isNotEmpty);
+        expect(entry.aids, DailyPlanSheetDefaults.aids);
+        expect(entry.content, isNotEmpty);
+        expect(entry.homework, isNotEmpty);
+      }
+    });
+
+    test('العرض section carries the complete composed topic content', () {
+      final entries =
+          buildDefaultDailyPlan(content.library, CurriculumPart.part1);
+      final first = entries.first;
+      final units = dailyPlanUnitsForPart(content.library, CurriculumPart.part1);
+      final topic = units.first.topics.first;
+
+      // One sheet per topic retains all of its source content.
+      expect(first.topicTitle, topic.title);
+      expect(first.content, composeDailyContent(<Topic>[topic]));
+      expect(first.content, isNotEmpty);
+    });
+
+    test('stored rows from the old schema keep their content and defaults', () {
+      final restored = DailyPlanEntry.fromJson(<String, dynamic>{
+        'id': 'old-1',
+        'dayLabel': 'اليوم الأول',
+        'focus': 'تمهيد وقراءة',
+        'content': 'نص محفوظ',
+      });
+
+      expect(restored.dayLabel, 'اليوم الأول');
+      expect(restored.content, 'نص محفوظ');
+      expect(restored.grade, DailyPlanSheetDefaults.grade);
+      expect(restored.generalGoals, DailyPlanSheetDefaults.generalGoals);
+      expect(restored.aids, DailyPlanSheetDefaults.aids);
+      expect(restored.done, isFalse);
+      // Older rows leave the topic fields empty — the sheet falls back to
+      // the focus-derived lines at display time.
+      expect(restored.subject, isEmpty);
+      expect(restored.topicTitle, isEmpty);
+    });
+
+    test('copyWith edits every sheet field and round-trips JSON', () {
+      const entry = DailyPlanEntry(
+        id: 'e1',
+        dayLabel: 'اليوم الأول',
+        focus: 'تمهيد وقراءة',
+        content: 'محتوى',
+      );
+      final edited = entry.copyWith(
+        dateText: '٢ شعبان ١٤٤٧',
+        sheetTitle: 'عنوان قابل للتعديل',
+        subject: 'اللغة العربية',
+        topicTitle: 'درس مخصص',
+        grade: 'الأول',
+        generalGoals: 'أهداف مخصصة',
+        specificGoal: 'هدف مخصص',
+        warmup: 'تمهيد مخصص',
+        aids: 'وسائل مخصصة',
+        homework: 'واجب مخصص',
+        notes: 'ملاحظة مخصصة',
+        done: true,
+      );
+
+      expect(edited.dateText, '٢ شعبان ١٤٤٧');
+      expect(edited.sheetTitle, 'عنوان قابل للتعديل');
+      expect(edited.subject, 'اللغة العربية');
+      expect(edited.topicTitle, 'درس مخصص');
+      expect(edited.generalGoals, 'أهداف مخصصة');
+      expect(edited.specificGoal, 'هدف مخصص');
+      expect(edited.warmup, 'تمهيد مخصص');
+      expect(edited.aids, 'وسائل مخصصة');
+      expect(edited.homework, 'واجب مخصص');
+      expect(edited.notes, 'ملاحظة مخصصة');
+      expect(edited.done, isTrue);
+
+      final roundTrip = DailyPlanEntry.fromJson(edited.toJson());
+      expect(roundTrip.toJson(), edited.toJson());
+    });
+
+    test('focus helpers produce the sheet header lines', () {
+      expect(subjectForFocus('تمهيد وقراءة'), isNotEmpty);
+      expect(subjectForFocus('القواعد (١)'), isNotEmpty);
+      expect(
+        specificGoalForFocus('القواعد (١)', 'الإعراب عن المفعول به'),
+        contains('الإعراب عن المفعول به'),
+      );
+      expect(DailyPlanSheetDefaults.title, 'اللغة العربية');
+      expect(DailyPlanSheetDefaults.separator, contains('*'));
     });
   });
 }

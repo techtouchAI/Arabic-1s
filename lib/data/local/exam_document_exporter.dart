@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../domain/models/exam_paper.dart';
+import 'docx/embedded_docx_fonts.dart';
 import 'docx/exam_docx_builder.dart';
 
 enum ExportOutcomeKind { savedToFile, shared, cancelled }
@@ -38,10 +39,32 @@ class ExamDocumentExporter {
         : 'أسئلة_العربية_الأول_المتوسط_$sanitizedRound';
   }
 
-  Future<ExportOutcome> exportDocx(ArabicExamPaper paper) async {
-    final Uint8List bytes = ExamDocxBuilder.build(paper);
-    final suggestedName = '${_suggestedBaseName(paper)}.docx';
+  /// Bundled choices include both full faces; legacy system-font choices keep
+  /// their existing behaviour and cannot be embedded without a licensed file.
+  static Future<Uint8List> buildDocxBytes(ArabicExamPaper paper, {AssetBundle? bundle}) async {
+    final font = paper.typography.font.bundledFont;
+    if (font == null) return ExamDocxBuilder.build(paper);
+    final assets = bundle ?? rootBundle;
+    final regular = await assets.load(font.regularAsset);
+    final bold = await assets.load(font.boldAsset);
+    return ExamDocxBuilder.build(paper, embeddedFonts: EmbeddedDocxFonts(
+      regular: regular.buffer.asUint8List(regular.offsetInBytes, regular.lengthInBytes),
+      bold: bold.buffer.asUint8List(bold.offsetInBytes, bold.lengthInBytes),
+    ));
+  }
 
+  Future<ExportOutcome> exportDocx(ArabicExamPaper paper) async {
+    final Uint8List bytes = await buildDocxBytes(paper);
+    final suggestedName = '${_suggestedBaseName(paper)}.docx';
+    return exportDocxBytes(bytes, suggestedName: suggestedName,
+        subject: '${paper.header.examTitleLine} — اللغة العربية للأول المتوسط');
+  }
+
+  /// Shared file/share flow for already-built Word documents.
+  Future<ExportOutcome> exportDocxBytes(Uint8List bytes, {
+    required String suggestedName,
+    required String subject,
+  }) async {
     // Desktop platforms (Windows / Linux / macOS): native Save-As file dialog.
     if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
       final FileSaveLocation? location = await getSaveLocation(
@@ -81,7 +104,7 @@ class ExamDocumentExporter {
           name: suggestedName,
         ),
       ],
-      subject: '${paper.header.examTitleLine} — اللغة العربية للأول المتوسط',
+      subject: subject,
     );
     return ExportOutcome(
       kind: ExportOutcomeKind.shared,
@@ -93,7 +116,14 @@ class ExamDocumentExporter {
     Uint8List pngBytes,
     ArabicExamPaper paper,
   ) async {
-    final suggestedName = '${_suggestedBaseName(paper)}.png';
+    return exportPngBytes(pngBytes, suggestedName: '${_suggestedBaseName(paper)}.png',
+        subject: '${paper.header.examTitleLine} — صورة ورقة الأسئلة');
+  }
+
+  Future<ExportOutcome> exportPngBytes(Uint8List pngBytes, {
+    required String suggestedName,
+    required String subject,
+  }) async {
     final platform = defaultTargetPlatform;
     final isDesktop = !kIsWeb &&
         (platform == TargetPlatform.windows ||
@@ -143,6 +173,7 @@ class ExamDocumentExporter {
             filePath: savedPath,
           );
         }
+        return const ExportOutcome(kind: ExportOutcomeKind.cancelled);
       } on MissingPluginException {
         // Fall through to system share sheet when native channel is unavailable.
       } on PlatformException {
@@ -150,14 +181,18 @@ class ExamDocumentExporter {
       }
     }
 
-    return sharePng(pngBytes, paper);
+    return _sharePngBytes(pngBytes, suggestedName, subject);
   }
 
   Future<ExportOutcome> sharePng(
     Uint8List pngBytes,
     ArabicExamPaper paper,
   ) async {
-    final suggestedName = '${_suggestedBaseName(paper)}.png';
+    return _sharePngBytes(pngBytes, '${_suggestedBaseName(paper)}.png',
+        '${paper.header.examTitleLine} — صورة ورقة الأسئلة');
+  }
+
+  Future<ExportOutcome> _sharePngBytes(Uint8List pngBytes, String suggestedName, String subject) async {
     final tempDir = await getTemporaryDirectory();
     final tempFile = File('${tempDir.path}/$suggestedName');
     await tempFile.writeAsBytes(pngBytes, flush: true);
@@ -169,7 +204,7 @@ class ExamDocumentExporter {
           name: suggestedName,
         ),
       ],
-      subject: '${paper.header.examTitleLine} — صورة ورقة الأسئلة',
+      subject: subject,
     );
     return ExportOutcome(
       kind: ExportOutcomeKind.shared,

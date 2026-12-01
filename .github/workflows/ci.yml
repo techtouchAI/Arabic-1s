@@ -41,6 +41,26 @@ jobs:
           fi
           exit $status
 
+  textbook-acceptance:
+    name: Textbook completeness and documented source review (acceptance)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Require classified fragments and documented source review
+        run: python tools/audit_textbook_solutions.py --require-complete
+
+  font-document-acceptance:
+    name: Cross-screen font and real document acceptance
+    runs-on: ubuntu-latest
+    steps:
+      - name: Block until end-to-end font and reader verification exists
+        run: |
+          echo '::error::Acceptance blocked: legacy system-font choices remain outside the shared bundled fonts; offline Word rendering and PDF visual/print checks on target devices are not verified.'
+          exit 1
+
   analyze:
     name: Analyze and test
     runs-on: ubuntu-latest
@@ -87,6 +107,359 @@ jobs:
           status=$?
           python3 tools/ci_report.py test "$RUNNER_TEMP/tests.json" "$status"
           exit $status
+      - name: Measure first daily preview pages in three fresh processes
+        run: |
+          set -e
+          for iteration in 1 2 3; do
+            echo "Daily preview measurement $iteration"
+            export DAILY_PREVIEW_BENCHMARK="$RUNNER_TEMP/preview-$iteration.json"
+            flutter test test/daily_preview_benchmark_test.dart --reporter expanded
+            test -s "$DAILY_PREVIEW_BENCHMARK"
+            echo "::notice title=DAILY_PREVIEW_BENCHMARK::$(cat "$DAILY_PREVIEW_BENCHMARK")"
+          done
+      - name: Generate daily PDF review fixtures
+        env:
+          DAILY_PDF_FIXTURES: ${{ runner.temp }}/daily-pdf-review
+        run: flutter test test/daily_pdf_fixture_test.dart
+      - name: Record legacy text-extraction diagnostics (not an acceptance gate)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+          python3 -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2 pypdf==5.9.0
+          set +e
+          python3 tools/analyze_daily_pdf_structure.py "$RUNNER_TEMP/daily-pdf-review/single.pdf" "$RUNNER_TEMP/daily-pdf-review/structure.json"
+          forensic_status=$?
+          python3 tools/inspect_daily_pdf.py "$RUNNER_TEMP/daily-pdf-review" > "$RUNNER_TEMP/daily-pdf-review/text-diagnostics.log" 2>&1
+          status=$?
+          set -e
+          echo "Text diagnostics only: structure=$forensic_status reader=$status; neither determines visual acceptance."
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: daily-pdf-review
+          path: ${{ runner.temp }}/daily-pdf-review/
+          if-no-files-found: ignore
+
+  word-render-screening:
+    name: Word document external renderer screening (not acceptance)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore Flutter SDK
+        id: sdk
+        uses: actions/cache@v4
+        with:
+          path: ~/flutter
+          key: flutter-sdk-linux-${{ env.FLUTTER_VERSION }}
+      - name: Install official Flutter SDK if absent
+        if: steps.sdk.outputs.cache-hit != 'true'
+        run: |
+          curl -fL --retry 3 -o /tmp/flutter.tar.xz "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          tar xf /tmp/flutter.tar.xz -C "$HOME"
+      - name: Configure Flutter and LibreOffice
+        timeout-minutes: 12
+        run: |
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+          git config --global --add safe.directory "$HOME/flutter"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libreoffice-writer
+          python3 -m pip install --quiet pymupdf==1.25.5
+          mkdir -p "$HOME/.local/share/fonts/bayan"
+          cp assets/fonts/*.ttf "$HOME/.local/share/fonts/bayan/"
+          fc-cache -f "$HOME/.local/share/fonts/bayan"
+      - name: Generate synthetic editable Word documents
+        env:
+          WORD_RENDER_FIXTURES: ${{ runner.temp }}/word-render
+        run: |
+          flutter pub get
+          flutter test test/word_render_fixture_test.dart --reporter expanded
+      - name: Convert with LibreOffice and check rendered pages
+        run: |
+          mkdir -p "$RUNNER_TEMP/word-render/lo-profile"
+          libreoffice -env:UserInstallation="file://$RUNNER_TEMP/word-render/lo-profile" --headless --convert-to pdf --outdir "$RUNNER_TEMP/word-render" "$RUNNER_TEMP/word-render"/*.docx
+          python3 tools/inspect_word_render.py "$RUNNER_TEMP/word-render"
+          echo "::notice title=WORD_RENDER_SCREENING::$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1])), separators=(",", ":")))' "$RUNNER_TEMP/word-render/screening.json")"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: word-render-screening
+          path: |
+            ${{ runner.temp }}/word-render/*.docx
+            ${{ runner.temp }}/word-render/*.pdf
+            ${{ runner.temp }}/word-render/*.png
+            ${{ runner.temp }}/word-render/screening.json
+          if-no-files-found: warn
+
+  pdf-representation-lab:
+    name: Controlled PDF representation lab (research only)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install PDF lab dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq poppler-utils
+          python -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2 pypdf==5.9.0 fonttools==4.60.1 uharfbuzz==0.57.0 skia-pathops==0.8.0.post2 python-bidi==0.6.7 Pillow==11.3.0
+      - name: Test PDF lab invariants
+        run: python -m unittest discover -s tools -p 'test_pdf*lab.py' -v
+      - name: Compare controlled PDF structures with three readers
+        run: |
+          set +e
+          python tools/pdf_representation_lab.py --out "$RUNNER_TEMP/pdf-representation-lab" > "$RUNNER_TEMP/pdf-lab.log" 2>&1
+          status=$?
+          cat "$RUNNER_TEMP/pdf-lab.log"
+          if [ "$status" -ne 0 ]; then python tools/ci_report.py log "$RUNNER_TEMP/pdf-lab.log"; fi
+          exit "$status"
+      - name: Isolate ligature glyph-to-Unicode ambiguity
+        run: python tools/pdf_ligature_split_lab.py --out "$RUNNER_TEMP/pdf-representation-lab/ligature-split"
+      - name: Compare shaped words and mixed paragraphs
+        run: python tools/pdf_paragraph_lab.py --out "$RUNNER_TEMP/pdf-representation-lab/paragraphs"
+      - name: Compare paragraphs without optional Arabic marks (research only)
+        run: python tools/pdf_paragraph_lab.py --omit-optional-marks --out "$RUNNER_TEMP/pdf-representation-lab/paragraphs-unvowelled"
+      - name: Compare native Amiri ligature components (research only)
+        run: python tools/pdf_paragraph_lab.py --font assets/fonts/Amiri-Regular.ttf --omit-optional-marks --out "$RUNNER_TEMP/pdf-representation-lab/paragraphs-amiri"
+      - name: Isolate mark geometry from Unicode mapping
+        run: python tools/pdf_mark_composite_lab.py --out "$RUNNER_TEMP/pdf-representation-lab/mark-composite"
+      - name: Install desktop viewer automation
+        run: sudo apt-get install -y -qq xvfb openbox xdotool xclip scrot dbus-x11 evince mupdf libgl1-mesa-dri
+      - name: Exercise mouse selection and clipboard in actual viewers
+        run: |
+          xvfb-run -a -s '-screen 0 1600x1200x24' dbus-run-session -- python tools/pdf_interactive_lab.py \
+            --fixtures "$RUNNER_TEMP/pdf-representation-lab/paragraphs" \
+            --out "$RUNNER_TEMP/pdf-representation-lab/interactive"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: controlled-pdf-representation-lab
+          path: ${{ runner.temp }}/pdf-representation-lab/
+          if-no-files-found: ignore
+
+  native-daily-pdf:
+    name: Native daily-plan PDF research (candidate, not accepted)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Compile the actual native renderer
+        run: |
+          set +e
+          cargo test --locked --manifest-path native/daily_plan_pdf/Cargo.toml > "$RUNNER_TEMP/native-build.log" 2>&1 && \
+            cargo build --locked --release --manifest-path native/daily_plan_pdf/Cargo.toml >> "$RUNNER_TEMP/native-build.log" 2>&1
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            python3 tools/ci_report.py log "$RUNNER_TEMP/native-build.log"
+          fi
+          exit $status
+      - name: Restore the Flutter SDK
+        id: sdk
+        uses: actions/cache@v4
+        with:
+          path: ~/flutter
+          key: flutter-sdk-linux-${{ env.FLUTTER_VERSION }}
+      - name: Install the official Flutter SDK
+        if: steps.sdk.outputs.cache-hit != 'true'
+        run: |
+          curl -fL --retry 3 -o /tmp/flutter.tar.xz \
+            "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          tar xf /tmp/flutter.tar.xz -C "$HOME"
+      - name: Put Flutter on the PATH
+        run: |
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+          git config --global --add safe.directory "$HOME/flutter"
+      - name: Render application fixtures via Dart FFI
+        env:
+          NATIVE_DAILY_PDF_FIXTURES: ${{ runner.temp }}/native-daily-pdf
+          NATIVE_DAILY_PDF_LIBRARY: ${{ github.workspace }}/native/daily_plan_pdf/target/release/libbayan_daily_plan_pdf.so
+        run: |
+          flutter pub get
+          set +e
+          flutter test test/native_daily_pdf_fixture_test.dart > "$RUNNER_TEMP/native-fixture.log" 2>&1
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            python3 tools/ci_report.py log "$RUNNER_TEMP/native-fixture.log"
+          fi
+          exit $status
+      - name: Record legacy text-extraction diagnostics (not an acceptance gate)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+          python3 -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2
+          set +e
+          python3 tools/analyze_native_pdf_structure.py "$RUNNER_TEMP/native-daily-pdf/single.pdf" "$RUNNER_TEMP/native-daily-pdf/structure.json"
+          forensic_status=$?
+          python3 tools/inspect_daily_pdf.py "$RUNNER_TEMP/native-daily-pdf" > "$RUNNER_TEMP/native-daily-pdf/text-diagnostics.log" 2>&1
+          status=$?
+          set -e
+          echo "Text diagnostics only: structure=$forensic_status reader=$status; neither determines visual acceptance."
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-daily-pdf-review
+          path: ${{ runner.temp }}/native-daily-pdf/
+          if-no-files-found: ignore
+
+  pdf-visual-acceptance:
+    name: PDF reference fixture screening (not acceptance)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build the existing isolated vector candidate
+        run: cargo build --locked --release --manifest-path native/daily_plan_pdf/Cargo.toml
+      - name: Restore Flutter SDK
+        id: sdk
+        uses: actions/cache@v4
+        with:
+          path: ~/flutter
+          key: flutter-sdk-linux-${{ env.FLUTTER_VERSION }}
+      - name: Install Flutter SDK on cache miss
+        if: steps.sdk.outputs.cache-hit != 'true'
+        run: |
+          curl -fL --retry 3 -o /tmp/flutter.tar.xz "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          tar xf /tmp/flutter.tar.xz -C "$HOME"
+      - name: Put Flutter on PATH
+        run: |
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+          git config --global --add safe.directory "$HOME/flutter"
+      - name: Generate actual preview, raster, vector and table fixtures
+        env:
+          PDF_VISUAL_FIXTURES: ${{ runner.temp }}/visual-pdf
+          NATIVE_DAILY_PDF_LIBRARY: ${{ github.workspace }}/native/daily_plan_pdf/target/release/libbayan_daily_plan_pdf.so
+        run: |
+          flutter pub get
+          set +e
+          flutter test --reporter json test/pdf_visual_fixture_test.dart > "$RUNNER_TEMP/visual-fixture.json" 2>&1
+          status=$?
+          python3 tools/ci_report.py test "$RUNNER_TEMP/visual-fixture.json" "$status"
+          exit $status
+      - name: Capture actual editable sheet reference
+        env:
+          PDF_VISUAL_FIXTURES: ${{ runner.temp }}/visual-pdf
+        run: |
+          set +e
+          flutter test test/daily_editor_export_fixture_test.dart --reporter json > "$RUNNER_TEMP/editor-fixture.json" 2>&1
+          status=$?
+          python3 tools/ci_report.py test "$RUNNER_TEMP/editor-fixture.json" "$status"
+          exit $status
+      - name: Generate long question, answer and summary PDFs
+        env:
+          LONG_QUESTION_PDF_FIXTURES: ${{ runner.temp }}/long-question-pdf
+        run: flutter test test/long_question_pdf_test.dart --reporter expanded
+      - name: Generate long daily label and value fixture
+        env:
+          LONG_DAILY_FIELDS_FIXTURES: ${{ runner.temp }}/long-question-pdf
+        run: |
+          set +e
+          flutter test test/long_daily_fields_test.dart --reporter json > "$RUNNER_TEMP/long-daily-fields-test.json" 2>&1
+          status=$?
+          python3 tools/ci_report.py test "$RUNNER_TEMP/long-daily-fields-test.json" "$status"
+          exit $status
+      - name: Check long synthetic PDFs in two readers
+        run: |
+          python -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2 Pillow==11.3.0
+          python tools/inspect_long_question_pdf.py "$RUNNER_TEMP/long-question-pdf"
+          python tools/inspect_daily_fields_pdf.py "$RUNNER_TEMP/long-question-pdf"
+      - name: Measure each daily renderer in three fresh test processes
+        env:
+          PDF_BENCH_OUTPUT: ${{ runner.temp }}/visual-pdf/benchmark
+          NATIVE_DAILY_PDF_LIBRARY: ${{ github.workspace }}/native/daily_plan_pdf/target/release/libbayan_daily_plan_pdf.so
+        run: |
+          set -euo pipefail
+          for engine in raster vector; do
+            for iteration in 1 2 3; do
+              PDF_BENCH_ENGINE="$engine" PDF_BENCH_ITERATION="$iteration" \
+                flutter test test/pdf_performance_fixture_test.dart
+            done
+          done
+          python tools/summarize_pdf_benchmark.py "$PDF_BENCH_OUTPUT"
+      - name: Render and screen A4 fixtures in two PDF readers
+        run: |
+          python -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2 Pillow==11.3.0
+          python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf"
+      - name: Record editor and exported page difference
+        run: python tools/compare_daily_editor_fixture.py "$RUNNER_TEMP/visual-pdf"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdf-visual-comparison
+          path: ${{ runner.temp }}/visual-pdf/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: long-question-pdf-screening
+          path: ${{ runner.temp }}/long-question-pdf/
+          if-no-files-found: ignore
+
+  pdf-reference-pages:
+    name: PDF reference pages — ${{ matrix.fixture }}
+    needs: pdf-visual-acceptance
+    if: always()
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        fixture: [daily-basic, daily-short, daily-long, daily-bidi, raster-basic, raster-short, raster-long, raster-bidi, vector-basic, vector-short, vector-long, vector-bidi, annual-table, questions]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: pdf-visual-comparison
+          path: ${{ runner.temp }}/visual-pdf
+      - run: python -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2 Pillow==11.3.0
+      # One page per step, to stay within the annotation limit. The full
+      # resolution images for every page and both readers remain in the artifact.
+      - name: Page 1
+        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image "${{ matrix.fixture }}-page-1"
+      - name: Page 2
+        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image "${{ matrix.fixture }}-page-2"
+      - name: Page 3
+        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image "${{ matrix.fixture }}-page-3"
+      - name: Page 4
+        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image "${{ matrix.fixture }}-page-4"
+      - name: Detail when available
+        run: python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf" --emit-image "${{ matrix.fixture }}-zoom"
+
+  pdf-display-acceptance:
+    name: PDF acceptance — display
+    needs: pdf-visual-acceptance
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo '::error::Blocked: all-page independent review of Arabic shaping, RTL, mixed text, marks and preview correspondence is not complete.'
+          exit 1
+
+  pdf-layout-acceptance:
+    name: PDF acceptance — layout
+    needs: pdf-visual-acceptance
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo '::error::Blocked: margins, pagination, cells, wrapping, repeated headers and all-page completeness are not independently verified.'
+          exit 1
+
+  pdf-print-acceptance:
+    name: PDF acceptance — physical A4 print
+    needs: pdf-visual-acceptance
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo '::error::Blocked: physical A4 printing on target devices has not been performed and documented.'
+          exit 1
+
+  pdf-performance-acceptance:
+    name: PDF acceptance — performance
+    needs: pdf-visual-acceptance
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo '::error::Blocked: representative target-device size, repeated timing and peak-memory comparisons with agreed limits are not verified.'
+          exit 1
 
   android:
     name: Android APK
@@ -141,7 +514,16 @@ jobs:
             assets/content/lessons.json \
             assets/content/glossary.json \
             assets/content/exam_bank.json \
+            assets/content/textbook_exercise_solutions.json \
             assets/fonts/Almarai-Regular.ttf \
+            assets/fonts/Almarai-Bold.ttf \
+            assets/fonts/Almarai-Light.ttf \
+            assets/fonts/Almarai-ExtraBold.ttf \
+            assets/fonts/Amiri-Bold.ttf \
+            assets/fonts/Cairo-Bold.ttf \
+            assets/fonts/IBMPlexSansArabic-Bold.ttf \
+            assets/fonts/NotoKufiArabic-Bold.ttf \
+            assets/fonts/Tajawal-Bold.ttf \
             assets/fonts/Amiri-Regular.ttf \
             assets/fonts/Cairo-Regular.ttf \
             assets/fonts/IBMPlexSansArabic-Regular.ttf \
@@ -230,7 +612,9 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
-          flutter build windows --release 2>&1 | Tee-Object -FilePath windows-build.log
+          # Verbose output exposes the PDFium download/configure failure rather
+          # than only CMake's generic "Build step for pdfium failed" wrapper.
+          flutter build windows --release --verbose 2>&1 | Tee-Object -FilePath windows-build.log
           $status = $LASTEXITCODE
           if ($status -ne 0) {
             python tools/ci_report.py log windows-build.log
@@ -254,8 +638,21 @@ jobs:
             'pdfium.dll',
             'data\flutter_assets\assets\content\curriculum.json',
             'data\flutter_assets\assets\content\exam_bank.json',
+            'data\flutter_assets\assets\content\textbook_exercise_solutions.json',
             'data\flutter_assets\assets\fonts\Almarai-Regular.ttf',
+            'data\flutter_assets\assets\fonts\Almarai-Light.ttf',
+            'data\flutter_assets\assets\fonts\Almarai-Bold.ttf',
+            'data\flutter_assets\assets\fonts\Almarai-ExtraBold.ttf',
             'data\flutter_assets\assets\fonts\Amiri-Regular.ttf',
+            'data\flutter_assets\assets\fonts\Amiri-Bold.ttf',
+            'data\flutter_assets\assets\fonts\Cairo-Regular.ttf',
+            'data\flutter_assets\assets\fonts\Cairo-Bold.ttf',
+            'data\flutter_assets\assets\fonts\IBMPlexSansArabic-Regular.ttf',
+            'data\flutter_assets\assets\fonts\IBMPlexSansArabic-Bold.ttf',
+            'data\flutter_assets\assets\fonts\NotoKufiArabic-Regular.ttf',
+            'data\flutter_assets\assets\fonts\NotoKufiArabic-Bold.ttf',
+            'data\flutter_assets\assets\fonts\Tajawal-Regular.ttf',
+            'data\flutter_assets\assets\fonts\Tajawal-Bold.ttf',
             'data\flutter_assets\assets\illustrations\speech-parts.svg'
           )
           foreach ($item in $required) {

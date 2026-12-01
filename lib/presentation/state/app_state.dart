@@ -7,6 +7,7 @@ import '../../data/local/saved_exam_store.dart';
 import '../../domain/models/exam_paper.dart';
 import '../../domain/models/library.dart';
 import '../../domain/models/progress.dart';
+import '../../domain/models/question_print_settings.dart';
 import '../../domain/models/study_plan.dart';
 import '../../domain/services/search_engine.dart';
 import '../../domain/services/study_plan_service.dart';
@@ -83,6 +84,7 @@ class AppState extends ChangeNotifier {
   TeacherProfile get teacherProfile => _progress.teacherProfile;
   ThemeMode get themeMode => _progress.themeMode;
   double get textScale => _progress.textScale;
+  QuestionPrintFont get appFont => _progress.appFont;
 
   /// Units belonging to the currently active semester (`part1` or `part2`).
   List<Unit> get partUnits => library.unitsForPart(activePart);
@@ -160,6 +162,10 @@ class AppState extends ChangeNotifier {
     _update(_progress.copyWith(themeMode: mode));
   }
 
+  void setAppFont(QuestionPrintFont font) {
+    _update(_progress.copyWith(appFont: font));
+  }
+
   void setTextScale(double scale) {
     final clamped = scale.clamp(0.85, 1.40);
     _update(_progress.copyWith(textScale: clamped));
@@ -223,6 +229,7 @@ class AppState extends ChangeNotifier {
       teacherProfile: _progress.teacherProfile,
       themeMode: _progress.themeMode,
       textScale: _progress.textScale,
+      appFont: _progress.appFont,
     );
     notifyListeners();
     await _store.write(_progress);
@@ -242,9 +249,17 @@ class AppState extends ChangeNotifier {
       _planService ??= StudyPlanService(
         library: library,
         repository: _planRepository,
+        defaultPart: activePart,
       );
 
   StudyPlanService? _planService;
+
+  /// Apply the shared font without overwriting an existing plan's stored
+  /// typography. All other plan settings and content stay unchanged.
+  StudyPlans get effectiveStudyPlans {
+    final plans = studyPlans.plans;
+    return plans.copyWith(settings: plans.settings.copyWith(font: appFont));
+  }
 
   /// Loads the persisted plans, regenerating defaults on first run or when
   /// the stored document is unreadable.
@@ -257,14 +272,14 @@ class AppState extends ChangeNotifier {
 
   /// Resets the plan content back to the generated defaults.
   Future<void> resetStudyPlans() async {
-    await studyPlans.resetToDefaults();
+    await studyPlans.resetToDefaults(part: activePart);
     notifyListeners();
   }
 
   /// Regenerates the plan set, resetting daily entries to the standard
   /// sequence for [mode].
   void regeneratePlans(StudyPlanMode mode) {
-    studyPlans.regenerateFor(mode);
+    studyPlans.regenerateFor(mode, part: activePart);
     notifyListeners();
   }
 
@@ -283,8 +298,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateDailyEntry(DailyPlanEntry entry) {
-    studyPlans.updateDailyEntry(entry);
+  void updateDailyEntry(DailyPlanEntry entry, {bool persistChange = true}) {
+    studyPlans.updateDailyEntry(entry, persistChange: persistChange);
     notifyListeners();
   }
 
@@ -299,7 +314,8 @@ class AppState extends ChangeNotifier {
   }
 
   void updatePlanSettings(StudyPlanSettings settings) {
-    studyPlans.updateSettings(settings);
+    // The shared font is an effective view, not a migration of stored plans.
+    studyPlans.updateSettings(settings.copyWith(font: studyPlans.plans.settings.font));
     notifyListeners();
   }
 

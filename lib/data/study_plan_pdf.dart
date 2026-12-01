@@ -6,6 +6,12 @@
 /// pipeline) keeps printing deterministic, offline and unit-testable, and
 /// lets the teacher's column visibility and typography settings map directly
 /// onto the printed sheet.
+///
+/// The daily plan follows the arrangement of the sample خطة يومية file:
+/// a cover page (خطة يومية / اللغة العربية / للصف الأول المتوسط / الأستاذ)
+/// followed by one A4 page per topic with the header rows, the colored
+/// section headings (الأهداف العامة، الهدف الخاص، التمهيد، العرض، الوسائل
+/// التعليمية) and the complete topic content under العرض.
 library;
 
 import 'package:flutter/services.dart';
@@ -14,6 +20,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../core/utils/arabic_text.dart';
 import '../domain/models/study_plan.dart';
+import 'daily_plan_shaped_pdf.dart';
 
 class StudyPlanPdf {
   const StudyPlanPdf._();
@@ -24,21 +31,59 @@ class StudyPlanPdf {
   static const PdfColor _line = PdfColor(0x94 / 255, 0xA3 / 255, 0xB8 / 255);
   static const PdfColor _total = PdfColor(0xCC / 255, 0xFB / 255, 0xF1 / 255);
 
+  /// Pre-decompose Arabic hamza/madda letters to their canonically equivalent
+  /// sequences. This works around a source-offset bug in bidi's normalizer
+  /// when such a letter is followed by tashkeel; unlike stripping marks it
+  /// preserves the complete text. Stored and on-screen content is unchanged.
+  static String _pdfSafe(String text) {
+    const decompositions = <int, String>{
+      0x0622: '\u0627\u0653', // آ
+      0x0623: '\u0627\u0654', // أ
+      0x0624: '\u0648\u0654', // ؤ
+      0x0625: '\u0627\u0655', // إ
+      0x0626: '\u064a\u0654', // ئ
+    };
+    final buffer = StringBuffer();
+    for (final rune in text.runes) {
+      final decomposition = decompositions[rune];
+      if (decomposition == null) {
+        buffer.writeCharCode(rune);
+      } else {
+        buffer.write(decomposition);
+      }
+    }
+    return buffer.toString();
+  }
+
   /// Renders [plans] for [mode] to A4 PDF bytes. [settings] controls
   /// typography and column visibility; an invalid setting is rejected before
-  /// rendering so the printed sheet is never malformed.
+  /// rendering so the printed sheet is never malformed. [teacherName] is
+  /// printed on the daily-plan cover page.
   static Future<Uint8List> buildPlanPdfBytes({
     required StudyPlanMode mode,
     required StudyPlans plans,
     required AssetBundle bundle,
+    String? teacherName,
   }) async {
     final settings = plans.settings;
     if (!settings.isValid) {
       throw ArgumentError.value(
         settings,
         'settings',
-        'bodyFontSize and headingFontSize must be within '
-        '${StudyPlanSettings.minFontSize}..${StudyPlanSettings.maxFontSize}',
+        'Font sizes must be within '
+            '${StudyPlanSettings.minFontSize}..${StudyPlanSettings.maxFontSize}; '
+            'line spacing must be within '
+            '${StudyPlanSettings.minLineSpacing}..${StudyPlanSettings.maxLineSpacing}',
+      );
+    }
+
+    if (mode == StudyPlanMode.daily) {
+      return DailyPlanShapedPdf.build(
+        plans: plans,
+        bundle: bundle,
+        entries: plans.dailyEntries,
+        includeCover: true,
+        teacherName: teacherName,
       );
     }
 
@@ -49,11 +94,13 @@ class StudyPlanPdf {
     final bodyStyle = pw.TextStyle(
       font: regular,
       fontSize: bodySize,
+      lineSpacing: plans.settings.lineSpacing,
       color: _ink,
     );
     final boldBody = pw.TextStyle(
       font: bold,
       fontSize: bodySize,
+      lineSpacing: settings.lineSpacing,
       fontWeight: pw.FontWeight.bold,
       color: _ink,
     );
@@ -69,72 +116,100 @@ class StudyPlanPdf {
       color: _muted,
     );
 
-    final title = mode == StudyPlanMode.annual
-        ? 'الخطة السنوية'
-        : 'الخطة اليومية';
-    final subtitle = mode == StudyPlanMode.annual
-        ? 'المنهج التكاملي — اللغة العربية للصف الأول المتوسط'
-        : 'جدول التدريس اليومي — ${toArabicDigits(plans.dailyEntries.length)} يوماً';
-
-    final body = mode == StudyPlanMode.annual
-        ? _annualTable(plans, bodyStyle, boldBody)
-        : _dailyTable(plans, bodyStyle, boldBody);
+    const title = 'الخطة السنوية';
+    const subtitle = 'المنهج التكاملي — اللغة العربية للصف الأول المتوسط';
 
     final doc = pw.Document(
       title: title,
       author: 'بَيَان — الأول المتوسط',
     );
-    doc.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(28),
-        textDirection: pw.TextDirection.rtl,
-        theme: pw.ThemeData.withFont(base: regular, bold: bold),
-        header: (pw.Context ctx) => pw.Container(
-          padding: const pw.EdgeInsets.all(10),
-          decoration: const pw.BoxDecoration(
-            color: _teal,
-            borderRadius: pw.BorderRadius.only(
-              topLeft: pw.Radius.circular(8),
-              topRight: pw.Radius.circular(8),
-            ),
-          ),
-          child: pw.Column(
-            children: <pw.Widget>[
-              pw.Text(title, style: titleStyle.copyWith(color: const PdfColor(1.0, 1.0, 1.0))),
-              pw.Padding(
-                padding: const pw.EdgeInsets.only(top: 4),
-                child: pw.Text(subtitle, style: subtitleStyle.copyWith(color: const PdfColor(0xE6 / 255, 0xF4 / 255, 0xF5 / 255))),
+
+    {
+      doc.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(28),
+          textDirection: pw.TextDirection.rtl,
+          theme: pw.ThemeData.withFont(base: regular, bold: bold),
+          header: (pw.Context ctx) => pw.Container(
+            padding: const pw.EdgeInsets.all(10),
+            decoration: const pw.BoxDecoration(
+              color: _teal,
+              borderRadius: pw.BorderRadius.only(
+                topLeft: pw.Radius.circular(8),
+                topRight: pw.Radius.circular(8),
               ),
-            ],
-          ),
-        ),
-        build: (pw.Context ctx) => <pw.Widget>[
-          pw.Padding(
-            padding: const pw.EdgeInsets.only(top: 10),
-            child: body,
-          ),
-        ],
-        footer: (pw.Context ctx) => pw.Container(
-          margin: const pw.EdgeInsets.only(top: 12),
-          padding: const pw.EdgeInsets.only(top: 6),
-          decoration: const pw.BoxDecoration(
-            border: pw.Border(
-              top: pw.BorderSide(color: _line, width: 0.5),
+            ),
+            child: pw.Column(
+              children: <pw.Widget>[
+                pw.Text(title,
+                    style:
+                        titleStyle.copyWith(color: const PdfColor(1.0, 1.0, 1.0))),
+                pw.Padding(
+                  padding: const pw.EdgeInsets.only(top: 4),
+                  child: pw.Text(subtitle,
+                      style: subtitleStyle.copyWith(
+                          color: const PdfColor(
+                              0xE6 / 255, 0xF4 / 255, 0xF5 / 255))),
+                ),
+              ],
             ),
           ),
-          child: pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            children: <pw.Widget>[
-              pw.Text('منصة بيان للتعليم — $title', style: subtitleStyle),
-              pw.Text('الطباعة: A4', style: subtitleStyle),
-            ],
+          build: (pw.Context ctx) => <pw.Widget>[
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(top: 10),
+              child: _annualTable(plans, bodyStyle, boldBody),
+            ),
+            _annualTotals(plans, boldBody),
+          ],
+          footer: (pw.Context ctx) => pw.Container(
+            margin: const pw.EdgeInsets.only(top: 12),
+            padding: const pw.EdgeInsets.only(top: 6),
+            decoration: const pw.BoxDecoration(
+              border: pw.Border(
+                top: pw.BorderSide(color: _line, width: 0.5),
+              ),
+            ),
+            child: pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              children: <pw.Widget>[
+                pw.Text('منصة بيان للتعليم — $title', style: subtitleStyle),
+                pw.Text('الطباعة: A4', style: subtitleStyle),
+              ],
+            ),
           ),
         ),
-      ),
-    );
+      );
+    }
 
     return doc.save();
+  }
+
+  /// Renders a single daily-plan topic to its own A4 PDF — the same
+  /// arranged sheet page the whole-plan export prints for this entry.
+  static Future<Uint8List> buildTopicPdfBytes({
+    required DailyPlanEntry entry,
+    required StudyPlans plans,
+    required AssetBundle bundle,
+  }) async {
+    final settings = plans.settings;
+    if (!settings.isValid) {
+      throw ArgumentError.value(
+        settings,
+        'settings',
+        'Font sizes must be within '
+            '${StudyPlanSettings.minFontSize}..${StudyPlanSettings.maxFontSize}; '
+            'line spacing must be within '
+            '${StudyPlanSettings.minLineSpacing}..${StudyPlanSettings.maxLineSpacing}',
+      );
+    }
+
+    return DailyPlanShapedPdf.build(
+      plans: plans,
+      bundle: bundle,
+      entries: <DailyPlanEntry>[entry],
+      includeCover: false,
+    );
   }
 
   static Future<(pw.Font, pw.Font)> _loadFonts(
@@ -168,12 +243,13 @@ class StudyPlanPdf {
         ),
         child: pw.Align(
           alignment: center ? pw.Alignment.center : pw.Alignment.topRight,
-          child: pw.Text(text, style: bold ? boldStyle : bodyStyle),
+          child: pw.Text(_pdfSafe(text), style: bold ? boldStyle : bodyStyle),
         ),
       );
     }
 
     final header = pw.TableRow(
+      repeat: true,
       decoration: const pw.BoxDecoration(color: _teal),
       children: visible
           .map((c) => cell(c.label, bold: true, center: true, background: _teal))
@@ -218,20 +294,6 @@ class StudyPlanPdf {
                   ))
               .toList(growable: false),
         ),
-      pw.TableRow(
-        decoration: const pw.BoxDecoration(color: _total),
-        children: <pw.Widget>[
-          for (var i = 0; i < visible.length; i++)
-            cell(
-              i == 0
-                  ? 'المجموع: ${toArabicDigits(plans.totalTeachingDays)} يوماً دراسياً'
-                  : (i == 1 ? '— الفصول: ${toArabicDigits(plans.totalWeeks)} أسبوعاً' : ''),
-              bold: true,
-              center: true,
-              background: _total,
-            ),
-        ],
-      ),
     ];
 
     final columnWidths = <int, pw.TableColumnWidth>{
@@ -246,82 +308,22 @@ class StudyPlanPdf {
     );
   }
 
-  static pw.Widget _dailyTable(
-    StudyPlans plans,
-    pw.TextStyle bodyStyle,
-    pw.TextStyle boldStyle,
-  ) {
-    final visible = StudyPlanColumns.daily
-        .where((c) => plans.settings.visibleDailyColumns.contains(c.id))
-        .toList(growable: false);
-    final totalWeight = visible.fold<double>(0.0, (sum, c) => sum + c.weight);
-
-    final compact = plans.settings.compactLines;
-    final pad = compact ? 3.0 : 6.0;
-
-    pw.Widget cell(String text, {bool bold = false, bool center = false, PdfColor? background}) {
-      return pw.Container(
-        padding: pw.EdgeInsets.all(pad),
-        decoration: pw.BoxDecoration(
-          color: background,
-          border: pw.Border.all(color: _line, width: 0.5),
-        ),
-        child: pw.Align(
-          alignment: center ? pw.Alignment.center : pw.Alignment.topRight,
-          child: pw.Text(text, style: bold ? boldStyle : bodyStyle),
-        ),
-      );
-    }
-
-    final header = pw.TableRow(
-      decoration: const pw.BoxDecoration(color: _teal),
-      children: visible
-          .map((c) => cell(c.label, bold: true, center: true, background: _teal))
-          .toList(growable: false),
-    );
-
-    String dailyText(DailyPlanEntry entry, String id) {
-      switch (id) {
-        case 'day':
-          return entry.dayLabel;
-        case 'date':
-          return entry.dateText.isEmpty ? '—' : entry.dateText;
-        case 'focus':
-          return entry.focus;
-        case 'content':
-          return entry.content;
-        case 'homework':
-          return entry.homework.isEmpty ? '—' : entry.homework;
-        case 'notes':
-          return entry.notes;
-        default:
-          return entry.done ? '✓' : '—';
-      }
-    }
-
-    final centered = <String>{'date', 'done'};
-    final dataRows = <pw.TableRow>[
-      for (final entry in plans.dailyEntries)
-        pw.TableRow(
-          children: visible
-              .map((c) => cell(
-                    dailyText(entry, c.id),
-                    center: centered.contains(c.id),
-                    bold: c.id == 'done',
-                  ))
-              .toList(growable: false),
-        ),
-    ];
-
-    final columnWidths = <int, pw.TableColumnWidth>{
-      for (var i = 0; i < visible.length; i++)
-        i: pw.FractionColumnWidth(visible[i].weight / totalWeight),
-    };
-
-    return pw.Table(
-      columnWidths: columnWidths,
-      border: pw.TableBorder.all(color: _line, width: 0.5),
-      children: <pw.TableRow>[header, ...dataRows],
+  /// Totals are not table cells: the first visible column may be the narrow
+  /// index column, and the summary must remain legible with any column set.
+  static pw.Widget _annualTotals(StudyPlans plans, pw.TextStyle style) {
+    return pw.Container(
+      padding: const pw.EdgeInsets.all(6),
+      decoration: pw.BoxDecoration(
+        color: _total,
+        border: pw.Border.all(color: _line, width: 0.5),
+      ),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        children: <pw.Widget>[
+          pw.Text(_pdfSafe('المجموع: ${toArabicDigits(plans.totalTeachingDays)} يوماً دراسياً'), style: style),
+          pw.Text(_pdfSafe('الفصول: ${toArabicDigits(plans.totalWeeks)} أسبوعاً'), style: style),
+        ],
+      ),
     );
   }
 }

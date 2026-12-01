@@ -1,11 +1,17 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:bayan/data/local/docx/embedded_docx_fonts.dart';
 import 'package:bayan/data/local/docx/exam_docx_builder.dart';
+import 'package:bayan/data/local/exam_document_exporter.dart';
+import 'package:bayan/data/local/textbook_review_exporter.dart';
+import 'package:bayan/domain/models/exam_paper.dart';
 import 'package:bayan/data/local/question_pdf.dart';
 import 'package:bayan/domain/models/library.dart';
 import 'package:bayan/domain/models/progress.dart';
 import 'package:bayan/domain/models/question_print_settings.dart';
+import 'package:bayan/domain/services/textbook_review_plan.dart';
 import 'package:bayan/domain/services/question_print_plan.dart';
 import 'package:bayan/presentation/state/exam_composer_state.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -100,6 +106,57 @@ void main() {
       expect(fullPlain, contains('قواعد اللغة العربية :'));
       expect(fullPlain, contains('الاملاء :'));
     }
+  });
+
+  test('bundled exam fonts embed both matching faces and use Word family names', () async {
+    final content = await loadTestContent();
+    final original = content.examBank.officialTemplates.first.toExamPaper(
+      schoolName: 'المدرسة', directorate: 'التربية', teacherName: 'المدرس',
+    );
+    final bundle = DiskAssetBundle();
+    for (final font in QuestionPrintFont.values) {
+      final choice = ExamFontChoice.fromAppFont(font);
+      final paper = original.copyWith(typography: original.typography.copyWith(font: choice));
+      final bytes = await ExamDocumentExporter.buildDocxBytes(paper, bundle: bundle);
+      final archive = ZipDecoder().decodeBytes(bytes);
+      String xml(String path) => utf8.decode(archive.findFile(path)!.content as List<int>);
+      final table = xml('word/fontTable.xml');
+      expect(table, contains('w:name="${font.wordFamily}"'));
+      expect(table, contains('w:embedRegular'));
+      expect(table, contains('w:embedBold'));
+      expect(xml('word/_rels/fontTable.xml.rels'), contains('fonts/regular.odttf'));
+      expect(xml('[Content_Types].xml'), contains('Extension="odttf"'));
+      expect(xml('word/settings.xml').indexOf('embedTrueTypeFonts'),
+          lessThan(xml('word/settings.xml').indexOf('defaultTabStop')));
+      expect(xml('word/document.xml'), contains('w:cs="${font.wordFamily}"'));
+      for (final face in <(String, String, String)>[
+        ('regular', font.regularAsset, EmbeddedDocxFonts.regularKey),
+        ('bold', font.boldAsset, EmbeddedDocxFonts.boldKey),
+      ]) {
+        final embedded = archive.findFile('word/fonts/${face.$1}.odttf')!.content as List<int>;
+        final originalFace = await bundle.load(face.$2);
+        final decoded = EmbeddedDocxFonts.obfuscate(Uint8List.fromList(embedded), face.$3);
+        expect(decoded, equals(originalFace.buffer.asUint8List(originalFace.offsetInBytes, originalFace.lengthInBytes)));
+      }
+    }
+  });
+
+  test('review Word export is explicitly partial, traceable, and embeds the chosen font', () async {
+    final content = await loadTestContent();
+    final unit = content.library.unitById('p1-u1')!;
+    final plan = TextbookReviewPlan.forUnit(content.library, unit);
+    final bytes = await TextbookReviewExporter.buildDocxBytes(plan, QuestionPrintFont.plex, bundle: DiskAssetBundle());
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final document = utf8.decode(archive.findFile('word/document.xml')!.content as List<int>);
+    expect(document, contains('لا تمثل هذه الوثيقة حلولاً كاملة'));
+    expect(document, contains('لم تُعتمد بمراجعة تربوية مستقلة'));
+    expect(document, contains('المادة غير كافية للإجابة'));
+    expect(document, contains('المصدر:'));
+    expect(document, contains('IBM Plex Sans Arabic'));
+    expect(document, contains('\u2408')); // Existing OCR control is made visible in XML.
+    expect(document, isNot(contains('\u0008')));
+    expect(archive.findFile('word/fonts/regular.odttf'), isNotNull);
+    expect(archive.findFile('word/fonts/bold.odttf'), isNotNull);
   });
 
   test('smart exam generator builds balanced 80-mark papers for part1, part2, and both', () async {

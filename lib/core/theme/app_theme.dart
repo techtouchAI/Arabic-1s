@@ -4,14 +4,15 @@ import 'app_colors.dart';
 import 'dimens.dart';
 
 abstract final class AppTheme {
-  static const String uiFont = 'Almarai';
-  static const String literaryFont = 'Amiri';
+  static const String defaultFont = 'IBMPlexSansArabic';
 
-  static ThemeData light() => _build(Brightness.light);
+  static ThemeData light({String fontFamily = defaultFont}) =>
+      _build(Brightness.light, fontFamily);
 
-  static ThemeData dark() => _build(Brightness.dark);
+  static ThemeData dark({String fontFamily = defaultFont}) =>
+      _build(Brightness.dark, fontFamily);
 
-  static ThemeData _build(Brightness brightness) {
+  static ThemeData _build(Brightness brightness, String uiFont) {
     final isDark = brightness == Brightness.dark;
     final scheme = ColorScheme(
       brightness: brightness,
@@ -42,7 +43,7 @@ abstract final class AppTheme {
 
     final textTheme = TextTheme(
       displaySmall: TextStyle(
-        fontFamily: literaryFont,
+        fontFamily: uiFont,
         fontSize: 30,
         fontWeight: FontWeight.w700,
         height: 1.35,

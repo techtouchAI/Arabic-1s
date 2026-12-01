@@ -26,12 +26,14 @@ class ContentLoader {
       _bundle.loadString('assets/content/lessons.json'),
       _bundle.loadString('assets/content/glossary.json'),
       _bundle.loadString('assets/content/exam_bank.json'),
+      _bundle.loadString('assets/content/textbook_exercise_solutions.json'),
     ]);
 
     final curriculumJson = jsonDecode(results[0]) as Map<String, dynamic>;
     final lessonsJson = jsonDecode(results[1]) as Map<String, dynamic>;
     final glossaryJson = jsonDecode(results[2]) as Map<String, dynamic>;
     final examBankJson = jsonDecode(results[3]) as Map<String, dynamic>;
+    final solutionsJson = jsonDecode(results[4]) as Map<String, dynamic>;
 
     final sections = (curriculumJson['sections'] as List<dynamic>)
         .map((e) => SectionMeta.fromJson(e as Map<String, dynamic>))
@@ -53,6 +55,12 @@ class ContentLoader {
       units: units,
       lessons: lessons,
       glossary: glossary,
+      exerciseSolutions: (solutionsJson['entries'] as List<dynamic>)
+          .where((e) => const <String>{'answered', 'insufficient'}.contains(
+                (e as Map<String, dynamic>)['status'],
+              ))
+          .map((e) => TextbookExerciseSolution.fromJson(e as Map<String, dynamic>))
+          .toList(growable: false),
     );
 
     final examBank = ExamBank.fromJson(examBankJson);

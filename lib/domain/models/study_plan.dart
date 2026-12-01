@@ -139,17 +139,23 @@ class StudyPlanSettings {
     this.bodyFontSize = 11,
     this.headingFontSize = 14,
     this.compactLines = false,
+    this.lineSpacing = 0,
     this.visibleAnnualColumns = StudyPlanColumns.allAnnualIds,
     this.visibleDailyColumns = StudyPlanColumns.allDailyIds,
   });
 
   static const int minFontSize = 9;
   static const int maxFontSize = 20;
+  static const double minLineSpacing = 0;
+  static const double maxLineSpacing = 12;
 
   final QuestionPrintFont font;
   final int bodyFontSize;
   final int headingFontSize;
   final bool compactLines;
+
+  /// Additional spacing between lines, in PDF points.
+  final double lineSpacing;
   final Set<String> visibleAnnualColumns;
   final Set<String> visibleDailyColumns;
 
@@ -157,13 +163,18 @@ class StudyPlanSettings {
       value != null && value >= minFontSize && value <= maxFontSize;
 
   bool get isValid =>
-      isValidFontSize(bodyFontSize) && isValidFontSize(headingFontSize);
+      isValidFontSize(bodyFontSize) &&
+      isValidFontSize(headingFontSize) &&
+      lineSpacing.isFinite &&
+      lineSpacing >= minLineSpacing &&
+      lineSpacing <= maxLineSpacing;
 
   StudyPlanSettings copyWith({
     QuestionPrintFont? font,
     int? bodyFontSize,
     int? headingFontSize,
     bool? compactLines,
+    double? lineSpacing,
     Set<String>? visibleAnnualColumns,
     Set<String>? visibleDailyColumns,
   }) =>
@@ -172,6 +183,7 @@ class StudyPlanSettings {
         bodyFontSize: bodyFontSize ?? this.bodyFontSize,
         headingFontSize: headingFontSize ?? this.headingFontSize,
         compactLines: compactLines ?? this.compactLines,
+        lineSpacing: lineSpacing ?? this.lineSpacing,
         visibleAnnualColumns:
             visibleAnnualColumns ?? this.visibleAnnualColumns,
         visibleDailyColumns: visibleDailyColumns ?? this.visibleDailyColumns,
@@ -184,6 +196,13 @@ class StudyPlanSettings {
     final heading = ((json['headingFontSize'] as int?) ?? d.headingFontSize)
         .clamp(minFontSize, maxFontSize);
     final fontName = json['font'] as String?;
+    final rawLineSpacing = json['lineSpacing'];
+    final parsedLineSpacing = rawLineSpacing is num
+        ? rawLineSpacing.toDouble()
+        : d.lineSpacing;
+    final lineSpacing = parsedLineSpacing.isFinite
+        ? parsedLineSpacing.clamp(minLineSpacing, maxLineSpacing).toDouble()
+        : d.lineSpacing;
     return StudyPlanSettings(
       font: QuestionPrintFont.values.firstWhere(
         (f) => f.name == fontName,
@@ -192,6 +211,7 @@ class StudyPlanSettings {
       bodyFontSize: body,
       headingFontSize: heading,
       compactLines: (json['compactLines'] as bool?) ?? d.compactLines,
+      lineSpacing: lineSpacing,
       visibleAnnualColumns: ((json['visibleAnnualColumns'] as List<dynamic>?) ??
               const <dynamic>[])
           .map((e) => e as String)
@@ -208,6 +228,7 @@ class StudyPlanSettings {
         'bodyFontSize': bodyFontSize,
         'headingFontSize': headingFontSize,
         'compactLines': compactLines,
+        'lineSpacing': lineSpacing,
         'visibleAnnualColumns': visibleAnnualColumns.toList(growable: false),
         'visibleDailyColumns': visibleDailyColumns.toList(growable: false),
       };
@@ -328,14 +349,26 @@ class AnnualPlanRow {
       };
 }
 
-/// One day entry of the daily plan.
+/// One day entry of the daily plan, laid out on screen and on paper like the
+/// sample خطة يومية sheet: a title, a header (اليوم/الموضوع/المادة/الصف),
+/// الأهداف العامة، الهدف الخاص، التمهيد، العرض (the complete topic content)
+/// and الوسائل التعليمية — every field freely editable by the teacher.
 class DailyPlanEntry {
   const DailyPlanEntry({
     required this.id,
     required this.dayLabel,
     this.dateText = '',
+    this.sheetTitle = DailyPlanSheetDefaults.title,
+    this.sheetLabels = const <String, String>{},
     required this.focus,
     required this.content,
+    this.subject = '',
+    this.topicTitle = '',
+    this.grade = DailyPlanSheetDefaults.grade,
+    this.generalGoals = DailyPlanSheetDefaults.generalGoals,
+    this.specificGoal = '',
+    this.warmup = '',
+    this.aids = DailyPlanSheetDefaults.aids,
     this.homework = '',
     this.notes = '',
     this.done = false,
@@ -352,8 +385,22 @@ class DailyPlanEntry {
       id: (json['id'] as String?) ?? d.id,
       dayLabel: (json['dayLabel'] as String?) ?? d.dayLabel,
       dateText: (json['dateText'] as String?) ?? d.dateText,
+      sheetTitle: (json['sheetTitle'] as String?) ?? d.sheetTitle,
+      sheetLabels: (json['sheetLabels'] is Map)
+          ? Map<String, String>.unmodifiable(Map<String, String>.fromEntries(
+              (json['sheetLabels'] as Map).entries
+                  .where((e) => e.key is String && e.value is String)
+                  .map((e) => MapEntry(e.key as String, e.value as String))))
+          : const <String, String>{},
       focus: (json['focus'] as String?) ?? d.focus,
       content: (json['content'] as String?) ?? d.content,
+      subject: (json['subject'] as String?) ?? d.subject,
+      topicTitle: (json['topicTitle'] as String?) ?? d.topicTitle,
+      grade: (json['grade'] as String?) ?? d.grade,
+      generalGoals: (json['generalGoals'] as String?) ?? d.generalGoals,
+      specificGoal: (json['specificGoal'] as String?) ?? d.specificGoal,
+      warmup: (json['warmup'] as String?) ?? d.warmup,
+      aids: (json['aids'] as String?) ?? d.aids,
       homework: (json['homework'] as String?) ?? d.homework,
       notes: (json['notes'] as String?) ?? d.notes,
       done: (json['done'] as bool?) ?? d.done,
@@ -363,7 +410,35 @@ class DailyPlanEntry {
   final String id;
   final String dayLabel;
   final String dateText;
+  final String sheetTitle;
+
+  /// Optional, persisted custom labels; missing keys use the standard wording.
+  final Map<String, String> sheetLabels;
   final String focus;
+
+  /// المادة shown in the sheet header (القواعد / المطالعة / الإملاء / التقويم).
+  final String subject;
+
+  /// الموضوع shown in the sheet header — the curriculum topic of the day.
+  final String topicTitle;
+
+  /// الصف والشعبة shown in the sheet header.
+  final String grade;
+
+  /// الأهداف العامة heading line (defaults to the fixed sample text).
+  final String generalGoals;
+
+  /// الهدف الخاص line.
+  final String specificGoal;
+
+  /// التمهيد line.
+  final String warmup;
+
+  /// الوسائل التعليمية line (defaults to the sample aids list).
+  final String aids;
+
+  /// The العرض section — the complete content of the day's topics, never
+  /// truncated.
   final String content;
   final String homework;
   final String notes;
@@ -373,7 +448,16 @@ class DailyPlanEntry {
     String? id,
     String? dayLabel,
     String? dateText,
+    String? sheetTitle,
+    Map<String, String>? sheetLabels,
     String? focus,
+    String? subject,
+    String? topicTitle,
+    String? grade,
+    String? generalGoals,
+    String? specificGoal,
+    String? warmup,
+    String? aids,
     String? content,
     String? homework,
     String? notes,
@@ -383,7 +467,16 @@ class DailyPlanEntry {
         id: id ?? this.id,
         dayLabel: dayLabel ?? this.dayLabel,
         dateText: dateText ?? this.dateText,
+        sheetTitle: sheetTitle ?? this.sheetTitle,
+        sheetLabels: sheetLabels ?? this.sheetLabels,
         focus: focus ?? this.focus,
+        subject: subject ?? this.subject,
+        topicTitle: topicTitle ?? this.topicTitle,
+        grade: grade ?? this.grade,
+        generalGoals: generalGoals ?? this.generalGoals,
+        specificGoal: specificGoal ?? this.specificGoal,
+        warmup: warmup ?? this.warmup,
+        aids: aids ?? this.aids,
         content: content ?? this.content,
         homework: homework ?? this.homework,
         notes: notes ?? this.notes,
@@ -394,12 +487,31 @@ class DailyPlanEntry {
         'id': id,
         'dayLabel': dayLabel,
         'dateText': dateText,
+        'sheetTitle': sheetTitle,
+        'sheetLabels': sheetLabels,
         'focus': focus,
+        'subject': subject,
+        'topicTitle': topicTitle,
+        'grade': grade,
+        'generalGoals': generalGoals,
+        'specificGoal': specificGoal,
+        'warmup': warmup,
+        'aids': aids,
         'content': content,
         'homework': homework,
         'notes': notes,
         'done': done,
       };
+}
+
+/// Fixed strings shared by the on-screen daily sheet and the printed PDF,
+/// matching the sample خطة يومية file.
+abstract final class DailyPlanSheetDefaults {
+  static const String title = 'اللغة العربية';
+  static const String generalGoals = 'الأهداف العامة ثابتة.';
+  static const String aids = 'الكتاب ، قلم السبورة ، السبورة .';
+  static const String grade = 'الأول';
+  static const String separator = '****************************************';
 }
 
 /// The teacher's complete plan set: annual rows, daily entries and settings.
@@ -460,11 +572,14 @@ class StudyPlans {
   /// Fills a fully empty plan with the generated defaults (first open), then
   /// fixes structural inconsistencies (dangling unit references, empty ids,
   /// duplicate ids) so the printed sheet is always well-formed.
-  StudyPlans sanitize(StudyLibrary library) {
+  StudyPlans sanitize(
+    StudyLibrary library, {
+    CurriculumPart defaultPart = CurriculumPart.part1,
+  }) {
     if (annualRows.isEmpty && dailyEntries.isEmpty) {
       return StudyPlans(
         annualRows: buildDefaultAnnualPlan(library),
-        dailyEntries: buildDefaultDailyPlan(library, CurriculumPart.part1),
+        dailyEntries: buildDefaultDailyPlan(library, defaultPart),
       );
     }
     final usedIds = <String>{};
@@ -625,24 +740,220 @@ String activityForFocus(String focus, Unit unit) {
   }
 }
 
-/// Builds a default daily plan for [part]: every unit of the part gets the
-/// official six-day teaching sequence (تمهيد، تحليل، قواعد ١، قواعد ٢،
-/// إملاء وتعبير، تقويم وتمرينات).
+/// Subject (المادة) shown in the daily sheet header for a focus label.
+String subjectForFocus(String focus) {
+  switch (focus) {
+    case 'القواعد (١)':
+    case 'القواعد (٢)':
+      return 'القواعد';
+    case 'الإملاء والتعبير':
+      return 'الإملاء';
+    case 'التقويم والتمرينات':
+      return 'التقويم';
+    case 'تمهيد وقراءة':
+    case 'تحليل النص والاستيعاب':
+      return 'المطالعة';
+    default:
+      return 'المطالعة';
+  }
+}
+
+/// Curriculum topics of [unit] that belong to [focus] — the official mapping
+/// used to compose the complete العرض content of one day.
+List<Topic> topicsForFocus(Unit unit, String focus) {
+  bool hasAnalysis(String title) => title.contains('التحليل');
+  switch (focus) {
+    case 'تمهيد وقراءة':
+      return [
+        for (final topic in unit.topics)
+          if (topic.category == 'opener' ||
+              (topic.category == 'reading' && !hasAnalysis(topic.title)))
+            topic,
+      ];
+    case 'تحليل النص والاستيعاب':
+      return [
+        for (final topic in unit.topics)
+          if (topic.category == 'reading' &&
+              (hasAnalysis(topic.title) || topic.kind == 'exercises'))
+            topic,
+      ];
+    case 'القواعد (١)':
+      return [
+        for (final topic in unit.topics)
+          if (topic.category == 'grammar' && topic.kind == 'prose') topic,
+      ];
+    case 'القواعد (٢)':
+      return [
+        for (final topic in unit.topics)
+          if (topic.category == 'grammar' &&
+              (topic.kind == 'rules' || topic.kind == 'exercises'))
+            topic,
+      ];
+    case 'الإملاء والتعبير':
+      return [
+        for (final topic in unit.topics)
+          if (topic.category == 'orthography' ||
+              topic.category == 'expression')
+            topic,
+      ];
+    case 'التقويم والتمرينات':
+      return [
+        for (final topic in unit.topics)
+          if (topic.category == 'evaluative') topic,
+      ];
+    default:
+      return unit.topics;
+  }
+}
+
+/// Composes the complete, untruncated text of [topics] (bullets, list and
+/// تقويم pairs) — the body of the العرض section.
+String composeDailyContent(List<Topic> topics) {
+  final buffer = StringBuffer();
+  for (final topic in topics) {
+    if (buffer.isNotEmpty) {
+      buffer.write('\n\n');
+    }
+    final parts = <String>[
+      for (final bullet in topic.bullets)
+        if (bullet.trim().isNotEmpty) bullet,
+    ];
+    final listTitle = topic.listTitle;
+    if (listTitle != null && listTitle.trim().isNotEmpty) {
+      parts.add(listTitle);
+    }
+    parts.addAll(topic.listItems.where((item) => item.trim().isNotEmpty));
+    for (final pair in topic.taqwim) {
+      if (pair.say.trim().isNotEmpty) {
+        parts.add('قُلْ: ${pair.say}');
+      }
+      if (pair.dontSay.trim().isNotEmpty) {
+        parts.add('ولا تَقُلْ: ${pair.dontSay}');
+      }
+    }
+    buffer.write(parts.join('\n'));
+  }
+  return buffer.toString();
+}
+
+/// الموضوع shown in the daily sheet header for a focus inside [unit].
+String topicTitleForFocus(Unit unit, String focus) {
+  switch (focus) {
+    case 'تمهيد وقراءة':
+    case 'تحليل النص والاستيعاب':
+      return unit.readingTitle.isNotEmpty ? unit.readingTitle : unit.displayTitle;
+    case 'القواعد (١)':
+    case 'القواعد (٢)':
+      return unit.grammarTitle.isNotEmpty ? unit.grammarTitle : unit.displayTitle;
+    case 'الإملاء والتعبير':
+      final third = unit.thirdLessonTitle;
+      return third != null && third.isNotEmpty ? third : unit.displayTitle;
+    case 'التقويم والتمرينات':
+      final evaluative = unit.evaluativeTitle;
+      return evaluative != null && evaluative.isNotEmpty
+          ? evaluative
+          : unit.displayTitle;
+    default:
+      return unit.displayTitle;
+  }
+}
+
+/// Deterministic الهدف الخاص line for a focus and its topic title.
+String specificGoalForFocus(String focus, String topicTitle) {
+  switch (focus) {
+    case 'تمهيد وقراءة':
+      return 'تعريف الطالب بموضوع «$topicTitle» وتمهيده لقراءة النص.';
+    case 'تحليل النص والاستيعاب':
+      return 'تحليل نص «$topicTitle» واستنتاج أهدافه وأفكاره.';
+    case 'القواعد (١)':
+    case 'القواعد (٢)':
+      return 'توضيح أحكام «$topicTitle» وتطبيقها في جمل مفيدة.';
+    case 'الإملاء والتعبير':
+      return 'تدريب الطلاب على كتابة «$topicTitle» كتابة صحيحة.';
+    case 'التقويم والتمرينات':
+      return 'قياس مدى إتقان الطلاب لمحتوى «$topicTitle».';
+    default:
+      return 'مراجعة شاملة لمحتوى «$topicTitle».';
+  }
+}
+
+/// Deterministic التمهيد line for a focus inside [unit].
+String warmupForFocus(String focus, Unit unit) {
+  switch (focus) {
+    case 'تمهيد وقراءة':
+      return 'التحية والافتتاح وربط الدرس السابق بموضوع ${unit.displayTitle}.';
+    case 'تحليل النص والاستيعاب':
+      return 'مراجعة سريعة لأهم أفكار نص ${unit.readingTitle}.';
+    case 'القواعد (١)':
+    case 'القواعد (٢)':
+      return 'استرجاع أمثلة من نص ${unit.readingTitle} يلاحظ فيها الطلاب أثر القواعد.';
+    case 'الإملاء والتعبير':
+      return 'تدريب سريع على كلمات من ${unit.displayTitle}.';
+    case 'التقويم والتمرينات':
+      return 'أسئلة شفوية قصيرة حول ${unit.displayTitle}.';
+    default:
+      return 'تهيئة الطلاب لدرس ${unit.displayTitle}.';
+  }
+}
+
+/// Focus used for an individual curriculum topic. Existing focus labels remain
+/// supported for plans saved before topic-by-topic generation.
+String focusForTopic(Topic topic) {
+  switch (topic.category) {
+    case 'opener':
+      return 'تمهيد وقراءة';
+    case 'reading':
+      return topic.kind == 'exercises' || topic.title.contains('التحليل')
+          ? 'تحليل النص والاستيعاب'
+          : 'تمهيد وقراءة';
+    case 'grammar':
+      return topic.kind == 'rules' || topic.kind == 'exercises'
+          ? 'القواعد (٢)'
+          : 'القواعد (١)';
+    case 'orthography':
+    case 'expression':
+      return 'الإملاء والتعبير';
+    case 'evaluative':
+      return 'التقويم والتمرينات';
+    default:
+      return topic.category;
+  }
+}
+
+/// Units visible to a teacher for this part, including the shared introduction
+/// and the orthography reference in the same order as the rest of the app.
+List<Unit> dailyPlanUnitsForPart(StudyLibrary library, CurriculumPart part) {
+  final intro = library.unitById('intro');
+  final reference = library.unitById('orthography-expression');
+  return <Unit>[
+    if (intro != null) intro,
+    ...library.unitsForPart(part),
+    if (reference != null) reference,
+  ];
+}
+
+/// Builds one editable sheet per curriculum topic, in unit and topic order.
+/// Existing persisted plans are not silently regenerated or overwritten.
 List<DailyPlanEntry> buildDefaultDailyPlan(
   StudyLibrary library,
   CurriculumPart part,
 ) {
   final entries = <DailyPlanEntry>[];
-  var counter = 0;
-  for (final unit in library.unitsForPart(part)) {
-    for (final focus in StudyPlanFocus.defaultSequence) {
-      counter++;
+  for (final unit in dailyPlanUnitsForPart(library, part)) {
+    for (final topic in unit.topics) {
+      final focus = focusForTopic(topic);
+      final content = composeDailyContent(<Topic>[topic]);
       entries.add(
         DailyPlanEntry(
-          id: 'daily-$counter',
-          dayLabel: dayLabelFor(counter),
+          id: 'daily-${unit.id}-${topic.id}',
+          dayLabel: dayLabelFor(entries.length + 1),
           focus: focus,
-          content: '${unit.displayTitle} — ${activityForFocus(focus, unit)}',
+          subject: subjectForFocus(focus),
+          topicTitle: topic.title,
+          specificGoal: specificGoalForFocus(focus, topic.title),
+          warmup: warmupForFocus(focus, unit),
+          content: content,
+          homework: '${unit.displayTitle} — ${activityForFocus(focus, unit)}',
         ),
       );
     }

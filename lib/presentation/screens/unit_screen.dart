@@ -5,8 +5,12 @@ import '../../core/theme/dimens.dart';
 import '../../core/utils/arabic_text.dart';
 import '../../core/widgets/app_page.dart';
 import '../../core/widgets/section_header.dart';
+import '../../data/local/exam_document_exporter.dart';
+import '../../data/local/question_pdf.dart';
+import '../../data/local/textbook_review_exporter.dart';
 import '../../domain/models/library.dart';
 import '../../domain/models/progress.dart';
+import '../../domain/services/textbook_review_plan.dart';
 import '../state/app_state.dart';
 import '../widgets/illustration_figure.dart';
 import '../widgets/text_scale_controls.dart';
@@ -68,6 +72,7 @@ class _UnitScreenState extends State<UnitScreen> {
     final accent = AppColors.resolveAccent(unit.accent, theme.brightness);
     final bookmarkKey = 'unit:${unit.id}';
     final saved = state.isBookmarked(bookmarkKey);
+    final reviewPlan = TextbookReviewPlan.forUnit(state.library, unit);
 
     final linkedLesson = state.library.lessons
         .where((l) => l.unitId == unit.id)
@@ -110,6 +115,39 @@ class _UnitScreenState extends State<UnitScreen> {
       appBar: AppBar(
         title: Text(unit.displayTitle, overflow: TextOverflow.ellipsis),
         actions: <Widget>[
+          if (reviewPlan.items.isNotEmpty)
+            IconButton(
+              tooltip: 'طباعة المسودات غير المعتمدة / PDF',
+              icon: const Icon(Icons.print_outlined),
+              onPressed: () async {
+                try {
+                  await QuestionPrinter.printTextbookReview(reviewPlan, state.appFont);
+                } catch (error) {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذّرت طباعة المسودات: $error')));
+                }
+              },
+            ),
+          if (reviewPlan.items.isNotEmpty)
+            IconButton(
+              tooltip: 'تصدير المسودات غير المعتمدة إلى Word',
+              icon: const Icon(Icons.description_outlined),
+              onPressed: () async {
+                try {
+                  final result = await const TextbookReviewExporter()
+                      .exportDocx(reviewPlan, state.appFont);
+                  if (!context.mounted || result.kind == ExportOutcomeKind.cancelled) return;
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text('تم إعداد مستند جزئي بإجابات مقترحة غير معتمدة تربويًا.'),
+                  ));
+                } catch (error) {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text('تعذّر تصدير Word: $error'),
+                  ));
+                }
+              },
+            ),
           const TextScaleControls(),
           if (unitGlossary.isNotEmpty)
             IconButton(

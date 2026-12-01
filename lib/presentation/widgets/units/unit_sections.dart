@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/dimens.dart';
 import '../../../core/utils/arabic_text.dart';
 import '../../../domain/models/library.dart';
@@ -102,6 +101,16 @@ class TopicCard extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.md),
 
+            // Reviewed solutions are intentionally partial; unanswered book
+            // fragments are not presented as verified or as lacking evidence.
+            if (topic.kind == 'exercises')
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Text(
+                  'مراجعة حلول تمارين الكتاب لم تكتمل بعد؛ الإجابات المعروضة مقترحة وغير معتمدة تربويًا.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
             // Bullets / Verses / Paragraphs
             for (var i = 0; i < topic.bullets.length; i++) ...<Widget>[
               if (i > 0) const SizedBox(height: AppSpacing.sm),
@@ -113,6 +122,9 @@ class TopicCard extends StatelessWidget {
                   accent: accent,
                   isExercise: topic.kind == 'exercises',
                 ),
+              if (state.library.textbookSolution(unit.id, topic.id, i, topic.bullets[i])
+                  case final solution?)
+                _SolutionDetails(solution: solution, unit: unit),
             ],
 
             // تقويم اللسان structured comparison cards
@@ -176,6 +188,9 @@ class TopicCard extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (state.library.textbookSolution(unit.id, topic.id, j, topic.listItems[j],
+                          field: 'listItems') case final solution?)
+                        _SolutionDetails(solution: solution, unit: unit),
                     ],
                   ],
                 ),
@@ -184,6 +199,35 @@ class TopicCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _SolutionDetails extends StatelessWidget {
+  const _SolutionDetails({required this.solution, required this.unit});
+
+  final TextbookExerciseSolution solution;
+  final Unit unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ExpansionTile(
+      title: Text(solution.status == 'insufficient'
+          ? 'المادة غير كافية للإجابة'
+          : 'إجابة مقترحة غير معتمدة تربويًا'),
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      children: <Widget>[
+        SelectableText(
+          solution.status == 'insufficient' ? solution.reason : solution.answer,
+          style: theme.textTheme.bodyMedium,
+        ),
+        Text(
+          'المصدر: ${unit.topics.where((t) => solution.sourceTopicIds.contains(t.id)).map((t) => t.title).join('، ')}',
+          style: theme.textTheme.bodySmall,
+        ),
+      ],
     );
   }
 }
@@ -238,7 +282,7 @@ class _VerseRow extends StatelessWidget {
     final ajuz = parts.length > 1 ? parts.sublist(1).join(' ') : '';
     final scheme = Theme.of(context).colorScheme;
     final verseStyle = TextStyle(
-      fontFamily: AppTheme.literaryFont,
+      fontFamily: Theme.of(context).textTheme.bodyLarge?.fontFamily,
       fontSize: 18.5,
       height: 1.7,
       fontWeight: FontWeight.w700,

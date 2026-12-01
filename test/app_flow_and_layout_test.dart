@@ -281,8 +281,17 @@ void main() {
           await tester.pump();
         }
 
-        // Switch to the requested plan via its TabBar tab.
+        // Daily opens as an index; the annual editor remains a separate view.
         await tester.tap(find.text(mode.tab).first, warnIfMissed: false);
+        await _settle(tester);
+        if (mode.tab == 'الخطة اليومية') {
+          final first = state.studyPlans.plans.dailyEntries.first;
+          expect(find.byKey(const ValueKey<String>('daily-title-list')), findsOneWidget);
+          expect(find.byKey(ValueKey<String>('daily-topic-${first.id}')), findsOneWidget);
+          expect(find.byKey(const ValueKey<String>('plan-a4-pages')), findsNothing);
+          continue;
+        }
+        await tester.tap(find.byKey(const ValueKey<String>('toggle-plan-editor')));
         await _settle(tester);
 
         const sheetKey = ValueKey<String>('a4-sheet');
@@ -325,16 +334,16 @@ void main() {
           reason: 'plan content must be present inside the sheet',
         );
 
-        // Daily topics are shown in full inside the sheet.
+        // The index shows the topic title; the full content opens on tap.
         if (mode.tab == 'الخطة اليومية') {
-          final firstContent = state.studyPlans.plans.dailyEntries.first.content;
+          final first = state.studyPlans.plans.dailyEntries.first;
           expect(
             find.descendant(
-              of: find.byKey(sheetKey),
-              matching: find.text(firstContent),
+              of: find.byKey(ValueKey<String>('daily-topic-${first.id}')),
+              matching: find.text(first.topicTitle),
             ),
             findsOneWidget,
-            reason: 'the daily topic content must be shown in full',
+            reason: 'the daily topic index must show the topic title',
           );
         }
 
@@ -382,7 +391,7 @@ void main() {
     await _settle(tester);
     expect(find.text('تحرير اليوم'), findsOneWidget);
     // The plan sheet stays in place while the editor overlays it.
-    expect(find.byKey(const ValueKey<String>('a4-sheet')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('daily-title-list')), findsOneWidget);
 
     // Dismiss the popup via the scrim — layout restores cleanly.
     await tester.tapAt(const Offset(10, 10));
@@ -393,6 +402,8 @@ void main() {
     await tester.tap(
       find.descendant(of: tabBar, matching: find.text('الخطة السنوية')),
     );
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey<String>('toggle-plan-editor')));
     await _settle(tester);
     await tester.ensureVisible(find.byTooltip('تعديل').first);
     await tester.tap(find.byTooltip('تعديل').first);
@@ -433,8 +444,8 @@ void main() {
     await _settle(tester);
     expect(find.text('خيارات ال sheet'), findsOneWidget);
     expect(find.byType(DropdownButtonFormField<QuestionPrintFont>), findsOneWidget);
-    // The plan content stays in place (page is not split or pushed down).
-    expect(find.byKey(const ValueKey<String>('a4-sheet')), findsOneWidget);
+    // The daily index stays in place behind the options panel.
+    expect(find.byKey(const ValueKey<String>('daily-title-list')), findsOneWidget);
     // Long font names stay inside the (expanded) field — no horizontal overflow.
     await _settle(tester);
 

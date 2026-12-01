@@ -1,0 +1,143 @@
+import 'package:flutter/services.dart';
+
+import '../../core/utils/arabic_text.dart';
+import '../../domain/models/daily_plan_document.dart';
+import '../../domain/models/library.dart';
+import '../../domain/models/question_print_settings.dart';
+import '../../domain/models/study_plan.dart';
+import '../../domain/services/question_print_plan.dart';
+import 'docx/embedded_docx_fonts.dart';
+import 'docx/print_document_docx.dart';
+import 'exam_document_exporter.dart';
+
+/// One Word document pipeline for the question bank, student summary and plans.
+abstract final class PrintDocumentExporter {
+  static Future<PrintDocumentDocx> _document(QuestionPrintFont font, int body,
+      int heading, bool compact, double spacing, AssetBundle? bundle) async {
+    final assets = bundle ?? rootBundle;
+    final regular = await assets.load(font.regularAsset);
+    final bold = await assets.load(font.boldAsset);
+    return PrintDocumentDocx(font: font, bodySize: body, headingSize: heading,
+        compact: compact, extraLineSpacing: spacing,
+        faces: EmbeddedDocxFonts(
+          regular: regular.buffer.asUint8List(regular.offsetInBytes, regular.lengthInBytes),
+          bold: bold.buffer.asUint8List(bold.offsetInBytes, bold.lengthInBytes),
+        ));
+  }
+
+  static Future<Uint8List> questions(QuestionPrintPlan plan, String partTitle,
+      {AssetBundle? bundle}) async {
+    if (!plan.settings.isValid) throw ArgumentError('Invalid print settings');
+    final s = plan.settings;
+    final doc = await _document(s.font, s.bodyFontSize, s.headingFontSize, s.compactLines, 0, bundle);
+    doc.paragraph('اللغة العربية للصف الأول المتوسط — $partTitle', heading: true);
+    doc.paragraph(s.includeAnswers ? 'أسئلة المراجعة مع الأجوبة النموذجية' : 'ورقة أسئلة بدون أجوبة');
+    for (final section in plan.sections) {
+      if (section.questions.isEmpty) continue;
+      doc.paragraph(section.heading, heading: true);
+      for (final (index, question) in section.questions.indexed) {
+        final options = question.kind == QuestionKind.choice && question.options.isNotEmpty
+            ? ' ( ${question.options.join(' – ')} )' : '';
+        doc.paragraph('${toArabicDigits(index + 1)}- ${question.prompt.trim()}$options',
+            bold: true, underlines: true);
+        if (s.includeAnswers && question.displayAnswer.trim().isNotEmpty) {
+          doc.paragraph('الجواب: ${question.displayAnswer}', underlines: true);
+        }
+      }
+    }
+    return doc.save();
+  }
+
+  static Future<Uint8List> summary(StudentSummaryPlan plan, String partTitle,
+      {AssetBundle? bundle}) async {
+    if (!plan.settings.isValid) throw ArgumentError('Invalid print settings');
+    final s = plan.settings;
+    final doc = await _document(s.font, s.bodyFontSize, s.headingFontSize, s.compactLines, 0, bundle);
+    doc.paragraph('اللغة العربية للصف الأول المتوسط — $partTitle', heading: true);
+    doc.paragraph('ملخص للطالب — قواعد فقط بدون أسئلة');
+    for (final item in plan.units) {
+      doc.paragraph('${item.unit.displayTitle} — ${item.lessonTitle}', heading: true);
+      if (item.summary.trim().isNotEmpty) doc.paragraph(item.summary.trim(), underlines: true);
+      for (final topic in item.topics) {
+        doc.paragraph(topic.heading, heading: true, underlines: true);
+        for (final line in topic.lines) {
+          doc.paragraph('${line.isBullet ? '• ' : ''}${line.text}', underlines: true);
+        }
+      }
+    }
+    return doc.save();
+  }
+
+  static Future<Uint8List> plan(StudyPlans plans, StudyPlanMode mode,
+      {DailyPlanEntry? topic, String? teacherName, AssetBundle? bundle}) async {
+    final s = plans.settings;
+    if (!s.isValid) throw ArgumentError('Invalid plan settings');
+    if (topic != null && mode != StudyPlanMode.daily) throw ArgumentError('Topic requires daily mode');
+    final doc = await _document(s.font, s.bodyFontSize, s.headingFontSize,
+        s.compactLines, s.lineSpacing, bundle);
+    if (mode == StudyPlanMode.daily) {
+      if (topic == null) {
+        doc.paragraph('خطة يومية', heading: true, centered: true);
+        doc.paragraph(DailyPlanSheetDefaults.title, heading: true, centered: true);
+        doc.paragraph('للصف الأول المتوسط', centered: true);
+        if (teacherName != null && teacherName.trim().isNotEmpty) {
+          doc.paragraph('الأستاذ: ${teacherName.trim()}', centered: true);
+        }
+        doc.pageBreak();
+      }
+      final entries = topic == null ? plans.dailyEntries : [topic];
+      if (entries.isEmpty) doc.paragraph('لا توجد أيام مجدولة بعد — أضف يوماً من التطبيق.');
+      for (final (index, entry) in entries.indexed) {
+        if (index > 0) doc.pageBreak();
+        final sheet = DailyPlanDocument.fromEntry(entry: entry, visibleColumns: s.visibleDailyColumns);
+        doc.sheetParagraph(sheet.title, heading: true, centered: true);
+        void field(DailyPlanField f) => doc.sheetField(f.label, f.value);
+        for (final item in sheet.sheetMetadata) {
+          if (item.labelId == null) {
+            if (item.value.isNotEmpty) doc.sheetParagraph(item.value);
+          } else {
+            doc.sheetField(item.label, item.value);
+          }
+        }
+        if (sheet.focus != null) field(sheet.focus!);
+        doc.paragraph(sheet.separator, centered: true);
+        for (final block in sheet.blocks) {
+          switch (block.kind) {
+            case DailyPlanBlockKind.field:
+              field(DailyPlanField(block.label!, block.text));
+            case DailyPlanBlockKind.goals:
+            case DailyPlanBlockKind.displayHeading:
+              doc.sheetParagraph(block.text, heading: true, accent: true);
+            case DailyPlanBlockKind.content:
+              doc.sheetParagraph(block.text);
+          }
+        }
+      }
+    } else {
+      doc.paragraph('الخطة السنوية', heading: true, centered: true);
+      doc.paragraph('المنهج التكاملي — اللغة العربية للصف الأول المتوسط', centered: true);
+      final visible = StudyPlanColumns.annual.where((c) => s.visibleAnnualColumns.contains(c.id)).toList();
+      String cell(AnnualPlanRow r, String id) => switch (id) {
+        'index' => toArabicDigits(r.id.split('-').last),
+        'unit' => r.unitLabel,
+        'pages' => r.pages,
+        'reading' => r.readingTitle,
+        'grammar' => r.grammarTitle,
+        'orthography' => r.orthographyTitle.isEmpty ? '—' : r.orthographyTitle,
+        'days' => toArabicDigits(r.teachingDays),
+        'week' => toArabicDigits(r.startWeek),
+        'exam' => r.examFocus,
+        _ => r.notes,
+      };
+      doc.table(visible.map((c) => c.label).toList(),
+          [for (final row in plans.annualRows) [for (final c in visible) cell(row, c.id)]],
+          visible.map((c) => c.weight).toList());
+      doc.paragraph('المجموع: ${toArabicDigits(plans.totalTeachingDays)} يوماً دراسياً', bold: true);
+      doc.paragraph('الفصول: ${toArabicDigits(plans.totalWeeks)} أسبوعاً', bold: true);
+    }
+    return doc.save();
+  }
+
+  static Future<ExportOutcome> share(Uint8List bytes, String filename, String subject) =>
+      const ExamDocumentExporter().exportDocxBytes(bytes, suggestedName: filename, subject: subject);
+}

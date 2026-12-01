@@ -23,6 +23,7 @@ class StudyPlanService {
   StudyPlanService({
     required StudyLibrary library,
     required StudyPlanRepository repository,
+    this.defaultPart = CurriculumPart.part1,
   })  : _library = library,
         _repository = repository;
 
@@ -30,7 +31,9 @@ class StudyPlanService {
 
   final StudyLibrary _library;
   final StudyPlanRepository _repository;
+  final CurriculumPart defaultPart;
   StudyPlans? _plans;
+  Future<void> _persistenceTail = Future<void>.value();
 
   bool get isLoaded => _plans != null;
 
@@ -45,12 +48,11 @@ class StudyPlanService {
         annualRows: buildDefaultAnnualPlan(_library),
         dailyEntries: buildDefaultDailyPlan(
           _library,
-          CurriculumPart.part1,
+          defaultPart,
         ),
       );
 
-  /// Builds the default daily plan for [part] (each unit gets the official
-  /// six-day teaching sequence).
+  /// Builds an editable daily sheet for each topic in [part], in order.
   StudyPlans buildDefaultDaily(CurriculumPart part) => StudyPlans(
         annualRows: buildDefaultAnnualPlan(_library),
         dailyEntries: buildDefaultDailyPlan(_library, part),
@@ -58,9 +60,9 @@ class StudyPlanService {
 
   /// Regenerates the current plan set, resetting daily entries to the
   /// standard sequence for [mode].
-  StudyPlans regenerateFor(StudyPlanMode mode) {
+  StudyPlans regenerateFor(StudyPlanMode mode, {CurriculumPart? part}) {
     final generated = mode == StudyPlanMode.daily
-        ? buildDefaultDaily(CurriculumPart.part1)
+        ? buildDefaultDaily(part ?? defaultPart)
         : buildDefaultAnnual();
     _plans = generated;
     unawaited(persist(generated));
@@ -89,13 +91,19 @@ class StudyPlanService {
       return _plans!;
     }
 
-    final loaded = StudyPlans.fromJson(json).sanitize(_library);
+    final loaded = StudyPlans.fromJson(json).sanitize(_library, defaultPart: defaultPart);
     _plans = loaded;
     return loaded;
   }
 
-  Future<bool> persist(StudyPlans plans) =>
-      _repository.setString(key, jsonEncode(plans.toJson()));
+  /// Queue immutable snapshots so a slower earlier write cannot overwrite a
+  /// newer edit. A failure is propagated to its caller without blocking later writes.
+  Future<bool> persist(StudyPlans plans) {
+    final snapshot = jsonEncode(plans.toJson());
+    final result = _persistenceTail.then((_) => _repository.setString(key, snapshot));
+    _persistenceTail = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return result;
+  }
 
   /// Restores a backup document produced by [exportBackupJson], ignoring the
   /// envelope and reusing the same sanitize/load path as a normal load.
@@ -115,7 +123,7 @@ class StudyPlanService {
       return load();
     }
 
-    final restored = StudyPlans.fromJson(json).sanitize(_library);
+    final restored = StudyPlans.fromJson(json).sanitize(_library, defaultPart: defaultPart);
     _plans = restored;
     await persist(restored);
     return restored;
@@ -155,14 +163,14 @@ class StudyPlanService {
     unawaited(persist(_plans!));
   }
 
-  void updateDailyEntry(DailyPlanEntry entry) {
+  void updateDailyEntry(DailyPlanEntry entry, {bool persistChange = true}) {
     final plans = _plans ?? buildDefaultAnnual();
     _plans = plans.copyWith(
       dailyEntries: plans.dailyEntries
           .map((e) => e.id == entry.id ? entry : e)
           .toList(growable: false),
     );
-    unawaited(persist(_plans!));
+    if (persistChange) unawaited(persist(_plans!));
   }
 
   void appendDailyEntry(DailyPlanEntry entry) {
@@ -215,8 +223,8 @@ class StudyPlanService {
     unawaited(persist(_plans!));
   }
 
-  Future<void> resetToDefaults() async {
-    _plans = buildDefaultAnnual();
+  Future<void> resetToDefaults({CurriculumPart? part}) async {
+    _plans = part == null ? buildDefaultAnnual() : buildDefaultDaily(part);
     await persist(_plans!);
   }
 }
