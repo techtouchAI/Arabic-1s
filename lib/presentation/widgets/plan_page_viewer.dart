@@ -114,8 +114,7 @@ class _PlanPageViewerState extends State<PlanPageViewer> with TickerProviderStat
 
   final ValueNotifier<_View> _view = ValueNotifier<_View>(const _View(1, Offset.zero));
   final FocusNode _focusNode = FocusNode(debugLabel: 'PlanPageViewer');
-  late final AnimationController _zoomAnimation =
-      AnimationController(vsync: this, duration: _zoomDuration)..addListener(_onZoomTick);
+  late final AnimationController _zoomAnimation;
   Ticker? _inertia;
 
   Size _viewport = Size.zero;
@@ -174,6 +173,9 @@ class _PlanPageViewerState extends State<PlanPageViewer> with TickerProviderStat
   @override
   void initState() {
     super.initState();
+    // Created eagerly: a ticker must never be created during dispose.
+    _zoomAnimation = AnimationController(vsync: this, duration: _zoomDuration)
+      ..addListener(_onZoomTick);
     widget.controller?._attach(this);
   }
 

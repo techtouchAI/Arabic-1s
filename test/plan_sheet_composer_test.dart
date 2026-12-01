@@ -220,9 +220,11 @@ void main() {
       final a = await tester.startGesture(center - const Offset(40, 0));
       final b = await tester.startGesture(center + const Offset(40, 0));
       await tester.pump();
-      await a.moveBy(const Offset(-60, 0));
-      await b.moveBy(const Offset(60, 0));
-      await tester.pump();
+      for (var i = 0; i < 12; i++) {
+        await a.moveBy(const Offset(-5, 0));
+        await b.moveBy(const Offset(5, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
       await a.up();
       await b.up();
       await tester.pumpAndSettle();
