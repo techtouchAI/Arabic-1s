@@ -40,6 +40,11 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
   StudyPlanMode _mode = StudyPlanMode.annual;
   bool _printing = false;
   bool _showPages = true;
+  StudyPlans? _previewSource;
+  StudyPlanMode? _previewMode;
+  QuestionPrintFont? _previewFont;
+  String? _previewTeacher;
+  Future<Uint8List> Function(PdfPageFormat)? _previewBuilder;
   bool _initRequested = false;
 
   @override
@@ -286,6 +291,24 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
       );
     }
 
+    // A stable callback avoids rebuilding and rasterizing a potentially long
+    // plan when an unrelated notifier changes or a dialog opens. The model is
+    // immutable and replaced on every edit; the effective font is separate.
+    final source = state.studyPlans.plans;
+    final teacher = state.teacherProfile.teacherName;
+    if (!identical(_previewSource, source) || _previewMode != _mode ||
+        _previewFont != state.appFont || _previewTeacher != teacher) {
+      final snapshot = _plans;
+      final mode = _mode;
+      _previewSource = source;
+      _previewMode = mode;
+      _previewFont = state.appFont;
+      _previewTeacher = teacher;
+      _previewBuilder = (_) => StudyPlanPdf.buildPlanPdfBytes(
+        mode: mode, plans: snapshot, bundle: rootBundle, teacherName: teacher,
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('الخطط الدراسية'),
@@ -379,14 +402,8 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
                       canChangeOrientation: false,
                       canDebug: false,
                       useActions: false,
-                      shouldRepaint: true,
                       maxPageWidth: 860,
-                      build: (_) => StudyPlanPdf.buildPlanPdfBytes(
-                        mode: _mode,
-                        plans: _plans,
-                        bundle: rootBundle,
-                        teacherName: state.teacherProfile.teacherName,
-                      ),
+                      build: _previewBuilder!,
                     )
                   : _PlanDisplay(
                       mode: _mode,

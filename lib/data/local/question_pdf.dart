@@ -7,6 +7,7 @@ import '../../core/utils/arabic_text.dart';
 import '../../domain/models/library.dart';
 import '../../domain/models/question_print_settings.dart';
 import '../../domain/services/question_print_plan.dart';
+import '../../domain/services/textbook_review_plan.dart';
 import 'pdf_print_style.dart';
 
 abstract final class QuestionPrinter {
@@ -293,6 +294,54 @@ abstract final class QuestionPrinter {
     );
 
     return doc.save();
+  }
+
+  /// Review drafts use the same PDF library and bundled font settings as the
+  /// question bank. They are not independently reviewed or complete answers.
+  static Future<Uint8List> buildTextbookReviewPdfBytes(
+    TextbookReviewPlan plan, QuestionPrintFont font, {AssetBundle? bundle}
+  ) async {
+    if (plan.items.isEmpty) throw ArgumentError('No reviewed fragments');
+    final settings = QuestionPrintSettings(font: font);
+    final style = await PdfPrintStyle.load(settings, bundle ?? rootBundle);
+    pw.Widget line(String value, {bool heading = false}) => pw.Padding(
+      padding: pw.EdgeInsets.only(bottom: settings.pdfItemGap),
+      child: pw.Text(value, style: heading ? style.heading : style.body,
+          textDirection: pw.TextDirection.rtl, overflow: pw.TextOverflow.span),
+    );
+    final content = <pw.Widget>[
+      line('مسودات إجابات الكتاب غير المعتمدة — ${plan.unit.displayTitle}', heading: true),
+      line('الإجابات مقترحة ولم تُعتمد بمراجعة تربوية مستقلة. مراجعة الكتاب لم تكتمل. لا تمثل هذه الوثيقة حلولاً كاملة.'),
+    ];
+    String? previousTopic;
+    for (final item in plan.items) {
+      if (previousTopic != item.topic.id) {
+        content.add(line('${item.topic.lessonBadge} — ${item.topic.title}', heading: true));
+        previousTopic = item.topic.id;
+      }
+      content.add(line(item.prompt, heading: true));
+      final solution = item.solution;
+      content.add(line(solution.status == 'insufficient'
+          ? 'المادة غير كافية للإجابة: ${solution.reason}' : 'إجابة مقترحة: ${solution.answer}'));
+      final sources = plan.unit.topics.where((topic) => solution.sourceTopicIds.contains(topic.id))
+          .map((topic) => topic.title).join('، ');
+      content.add(line('المصدر: $sources'));
+    }
+    final document = pw.Document(title: 'مسودات إجابات الكتاب', author: 'بَيَان — الأول المتوسط');
+    document.addPage(pw.MultiPage(
+      pageFormat: PdfPrintStyle.pageFormat, margin: PdfPrintStyle.margin,
+      textDirection: pw.TextDirection.rtl, theme: style.theme,
+      footer: (context) => pw.Align(alignment: pw.Alignment.center,
+        child: pw.Text('صفحة ${toArabicDigits(context.pageNumber)} من ${toArabicDigits(context.pagesCount)}',
+            style: style.body)),
+      build: (_) => content,
+    ));
+    return document.save();
+  }
+
+  static Future<void> printTextbookReview(TextbookReviewPlan plan, QuestionPrintFont font) async {
+    await Printing.layoutPdf(name: 'مسودات_مراجعة_الكتاب.pdf', format: PdfPageFormat.a4,
+      onLayout: (_) => buildTextbookReviewPdfBytes(plan, font));
   }
 
   static Future<void> printSummary(

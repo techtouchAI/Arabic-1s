@@ -1,6 +1,7 @@
 import 'package:bayan/app.dart';
 import 'package:bayan/core/theme/app_colors.dart';
 import 'package:bayan/domain/models/library.dart';
+import 'package:bayan/domain/models/question_print_settings.dart';
 import 'package:bayan/domain/models/study_plan.dart';
 import 'package:bayan/presentation/screens/daily_topic_sheet_screen.dart';
 import 'package:bayan/presentation/widgets/daily_topic_page.dart';
@@ -239,6 +240,16 @@ void main() {
       final bytes = await tester.runAsync(() async => preview.build(PdfPageFormat.a4));
       expect(bytes, isNotNull);
       expect(String.fromCharCodes(bytes!.take(4)), '%PDF');
+      expect(find.descendant(of: sheet, matching: find.byTooltip('تصدير الموضوع إلى Word')), findsOneWidget);
+      // Rebuilding for unrelated screen settings must not rerasterize a long
+      // document; changing the shared font must invalidate the PDF snapshot.
+      state.setTextScale(1.3);
+      await _settle(tester);
+      expect(tester.widget<PdfPreview>(paper).build, same(preview.build));
+      state.setAppFont(state.appFont == QuestionPrintFont.amiri
+          ? QuestionPrintFont.plex : QuestionPrintFont.amiri);
+      await _settle(tester);
+      expect(tester.widget<PdfPreview>(paper).build, isNot(same(preview.build)));
       expect(
         find.descendant(of: sheet, matching: find.byTooltip('طباعة الموضوع')),
         findsOneWidget,

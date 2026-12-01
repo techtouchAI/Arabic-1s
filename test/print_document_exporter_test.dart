@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:archive/archive.dart';
 import 'package:bayan/data/local/print_document_exporter.dart';
+import 'package:bayan/data/local/question_pdf.dart';
+import 'package:bayan/domain/services/textbook_review_plan.dart';
 import 'package:bayan/domain/models/question_print_settings.dart';
 import 'package:bayan/domain/models/study_plan.dart';
 import 'package:bayan/domain/services/question_print_plan.dart';
@@ -64,6 +66,14 @@ void main() {
     expect(text(doc), contains('عنوان'));
     expect(text(doc), isNot(contains('SECRET NOTE')));
     expect(doc.findAllElements('w:tc'), hasLength(4));
+  });
+
+  test('draft review PDF uses the question PDF pipeline', () async {
+    final library = loadTestContentSync().library;
+    final plan = TextbookReviewPlan.forUnit(library, library.unitById('p1-u1')!);
+    final bytes = await QuestionPrinter.buildTextbookReviewPdfBytes(plan, QuestionPrintFont.plex,
+        bundle: DiskAssetBundle());
+    expect(String.fromCharCodes(bytes.take(4)), '%PDF');
   });
 
   test('questions and summary use selected data and answer option', () async {

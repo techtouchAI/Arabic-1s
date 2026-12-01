@@ -7,6 +7,7 @@ import '../../data/study_plan_pdf.dart';
 import '../../data/local/print_document_exporter.dart';
 import '../../data/local/exam_document_exporter.dart';
 import '../../domain/models/study_plan.dart';
+import '../../domain/models/question_print_settings.dart';
 import '../state/app_state.dart';
 
 /// A4 PDF preview of one daily topic. The preview and printing both use the
@@ -30,6 +31,10 @@ class DailyTopicSheetScreen extends StatefulWidget {
 
 class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> {
   bool _printing = false;
+  StudyPlans? _previewSource;
+  DailyPlanEntry? _previewEntry;
+  QuestionPrintFont? _previewFont;
+  Future<Uint8List> Function(PdfPageFormat)? _previewBuilder;
 
   Future<void> _export(DailyPlanEntry entry) async {
     if (_printing) {
@@ -99,7 +104,17 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> {
       return const Scaffold(body: SizedBox.shrink());
     }
 
-    final plans = state.effectiveStudyPlans;
+    final source = state.studyPlans.plans;
+    if (!identical(_previewSource, source) || !identical(_previewEntry, entry) ||
+        _previewFont != state.appFont) {
+      final plans = state.effectiveStudyPlans;
+      _previewSource = source;
+      _previewEntry = entry;
+      _previewFont = state.appFont;
+      _previewBuilder = (_) => StudyPlanPdf.buildTopicPdfBytes(
+        entry: entry, plans: plans, bundle: rootBundle,
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -136,11 +151,8 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> {
           canChangeOrientation: false,
           canDebug: false,
           useActions: false,
-          shouldRepaint: true,
           maxPageWidth: 860,
-          build: (_) => StudyPlanPdf.buildTopicPdfBytes(
-            entry: entry, plans: plans, bundle: rootBundle,
-          ),
+          build: _previewBuilder!,
         ),
       ),
     );
