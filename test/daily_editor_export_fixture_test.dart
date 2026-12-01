@@ -17,7 +17,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final key = GlobalKey();
     await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: Scaffold(
-      body: Align(alignment: Alignment.topLeft, child: RepaintBoundary(key: key,
+      body: SingleChildScrollView(child: RepaintBoundary(key: key,
         child: SizedBox(width: 595, child: EditableDailyTopicPage(
           entry: fixture.shortEntry, settings: fixture.settings,
           onFieldChanged: (_, __) {}, onLabelChanged: (_, __) {},
