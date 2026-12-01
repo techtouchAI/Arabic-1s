@@ -15,6 +15,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../core/theme/app_colors.dart';
 import '../core/theme/dimens.dart';
+import '../core/theme/daily_plan_sheet_style.dart';
 import '../domain/models/daily_plan_document.dart';
 import '../domain/models/study_plan.dart';
 import '../domain/services/pdf_page_balance.dart';
@@ -433,12 +434,17 @@ class _PageWriter {
 
   // Match the editor's 2:3 label/value columns. Each column advances on
   // whole line boundaries; long labels and values may both span A4 pages.
-  static const _fieldSeparatorWidth = 24.0;
-  double get _labelWidth => (_width - _fieldSeparatorWidth) * 2 / 5;
-  double get _valueWidth => (_width - _fieldSeparatorWidth) * 3 / 5;
+  double get _fieldSeparatorWidth => _paragraph(
+    [const _Span(' :- ', bold: true, color: DailyPlanSheetStyle.label)],
+    width: _width, fontSize: _bodySize,
+  ).paragraph.maxIntrinsicWidth;
+  double get _labelWidth => (_width - _fieldSeparatorWidth) *
+      DailyPlanSheetStyle.labelFlex / DailyPlanSheetStyle.totalFlex;
+  double get _valueWidth => (_width - _fieldSeparatorWidth) *
+      DailyPlanSheetStyle.valueFlex / DailyPlanSheetStyle.totalFlex;
 
   (_ShapedParagraph, _ShapedParagraph) _fieldParagraphs(String label, String value) => (
-    _paragraph([_Span(label, bold: true, color: red)], width: _labelWidth, fontSize: _bodySize),
+    _paragraph([_Span(label, bold: true, color: DailyPlanSheetStyle.label)], width: _labelWidth, fontSize: _bodySize),
     _paragraph([_Span(value.isEmpty ? '—' : value)], width: _valueWidth, fontSize: _bodySize),
   );
 
@@ -495,7 +501,7 @@ class _PageWriter {
         top[column] = bottoms[column];
       }
       if (first && label.isNotEmpty) {
-        final separator = _paragraph([const _Span(' :- ', bold: true, color: red)],
+        final separator = _paragraph([const _Span(' :- ', bold: true, color: DailyPlanSheetStyle.label)],
             width: _fieldSeparatorWidth, fontSize: _bodySize);
         _canvas!.drawParagraph(separator.paragraph, ui.Offset(margin + _valueWidth, _cursor));
       }
@@ -552,11 +558,11 @@ class _PageWriter {
       final block = sheet.blocks[index];
       switch (block.kind) {
         case DailyPlanBlockKind.goals:
-          await text(block.text, isBold: true, color: red, gap: 5, boxed: true);
+          await text(block.text, isBold: true, color: DailyPlanSheetStyle.label, gap: 5, boxed: true);
         case DailyPlanBlockKind.field:
           await field(block.label!, block.text);
         case DailyPlanBlockKind.displayHeading:
-          await text(block.text, isBold: true, color: red, gap: 3, boxed: true);
+          await text(block.text, isBold: true, color: DailyPlanSheetStyle.label, gap: 3, boxed: true);
         case DailyPlanBlockKind.content:
           // Measure the actual subsequent fields at the same width and size.
           // Rebalance only a paragraph that already spans pages and whose

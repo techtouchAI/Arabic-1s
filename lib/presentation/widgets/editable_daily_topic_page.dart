@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/daily_plan_sheet_style.dart';
 import '../../domain/models/study_plan.dart';
 import '../../domain/models/daily_plan_document.dart';
 
@@ -22,13 +23,13 @@ class EditableDailyTopicPage extends StatelessWidget {
     final body = settings.bodyFontSize.toDouble();
     final textStyle = TextStyle(fontFamily: settings.font.family, fontSize: body,
       height: 1.2 + settings.lineSpacing / body, color: const Color(0xff232229));
-    final labelStyle = textStyle.copyWith(color: const Color(0xffa13e2c), fontWeight: FontWeight.bold);
+    final labelStyle = textStyle.copyWith(color: DailyPlanSheetStyle.label, fontWeight: FontWeight.bold);
     Widget field(String id, String label, String value, {bool heading = false, String? labelId}) =>
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (label.isNotEmpty || labelId != null) ...[
-            Expanded(flex: 2, child: _InlineField(
+            Expanded(flex: DailyPlanSheetStyle.labelFlex, child: _InlineField(
               key: ValueKey<String>('editable-label-${labelId ?? id}'),
               value: entry.sheetLabels[labelId ?? id] ?? label,
               label: 'عنوان $label', style: labelStyle,
@@ -36,7 +37,7 @@ class EditableDailyTopicPage extends StatelessWidget {
             )),
             Text(' :- ', style: labelStyle),
           ],
-          Expanded(flex: 3, child: _InlineField(
+          Expanded(flex: DailyPlanSheetStyle.valueFlex, child: _InlineField(
             key: ValueKey<String>('editable-$id'),
             value: value,
             label: label.isEmpty ? id : label,

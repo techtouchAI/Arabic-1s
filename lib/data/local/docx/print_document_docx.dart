@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/daily_plan_sheet_style.dart';
 import '../../../core/utils/arabic_text.dart';
 import '../../../domain/models/question_print_settings.dart';
 import 'embedded_docx_fonts.dart';
@@ -41,7 +42,7 @@ class PrintDocumentDocx {
   static String _rgb(int argb) => (argb & 0xffffff).toRadixString(16).padLeft(6, '0').toUpperCase();
   static String get _sheetFill => _rgb(AppColors.paperElevated.toARGB32());
   static String get _sheetBorder => _rgb(AppColors.border.toARGB32());
-  static String get _sheetAccent => _rgb(AppColors.terracotta.toARGB32());
+  static String get _sheetAccent => _rgb(DailyPlanSheetStyle.label.toARGB32());
 
   /// Editable paragraph with the daily sheet's paper tint and border.
   void sheetParagraph(String text, {bool heading = false, bool centered = false, bool accent = false}) {
@@ -53,7 +54,7 @@ class PrintDocumentDocx {
   /// Word may split a large row across pages to retain all the text.
   void sheetField(String label, String value) {
     const width = 10466;
-    const labelWidth = 4186;
+    const labelWidth = width * DailyPlanSheetStyle.labelFlex ~/ DailyPlanSheetStyle.totalFlex;
     const valueWidth = width - labelWidth;
     String cell(int cellWidth, String paragraph) => '<w:tc><w:tcPr>'
         '<w:tcW w:w="$cellWidth" w:type="dxa"/>'
