@@ -27,6 +27,7 @@ import '../../data/local/exam_document_exporter.dart';
 import '../../domain/models/question_print_settings.dart';
 import '../../domain/models/study_plan.dart';
 import '../state/app_state.dart';
+import '../widgets/daily_plan_paged_preview.dart';
 import 'daily_topic_sheet_screen.dart';
 
 class StudyPlanScreen extends StatefulWidget {
@@ -37,10 +38,11 @@ class StudyPlanScreen extends StatefulWidget {
 }
 
 class _StudyPlanScreenState extends State<StudyPlanScreen> {
-  StudyPlanMode _mode = StudyPlanMode.annual;
+  StudyPlanMode _mode = StudyPlanMode.daily;
   bool _printing = false;
   bool _showPages = true;
   StudyPlans? _previewSource;
+  StudyPlans? _previewSnapshot;
   StudyPlanMode? _previewMode;
   QuestionPrintFont? _previewFont;
   String? _previewTeacher;
@@ -301,6 +303,7 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
       final snapshot = _plans;
       final mode = _mode;
       _previewSource = source;
+      _previewSnapshot = snapshot;
       _previewMode = mode;
       _previewFont = state.appFont;
       _previewTeacher = teacher;
@@ -397,18 +400,23 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
               child: _showPages
                   ? KeyedSubtree(
                       key: const ValueKey<String>('plan-a4-pages'),
-                      child: PdfPreview(
-                        // A new state for every document snapshot prevents an
-                        // in-flight raster from swallowing a later update.
-                        key: ObjectKey(_previewBuilder),
-                        initialPageFormat: PdfPageFormat.a4,
-                        canChangePageFormat: false,
-                        canChangeOrientation: false,
-                        canDebug: false,
-                        useActions: false,
-                        maxPageWidth: 860,
-                        build: _previewBuilder!,
-                      ),
+                      child: _mode == StudyPlanMode.daily
+                          ? DailyPlanPagedPreview(
+                              key: ObjectKey(_previewBuilder),
+                              plans: _previewSnapshot!,
+                              bundle: rootBundle,
+                              teacherName: teacher,
+                            )
+                          : PdfPreview(
+                              key: ObjectKey(_previewBuilder),
+                              initialPageFormat: PdfPageFormat.a4,
+                              canChangePageFormat: false,
+                              canChangeOrientation: false,
+                              canDebug: false,
+                              useActions: false,
+                              maxPageWidth: 860,
+                              build: _previewBuilder!,
+                            ),
                     )
                   : _PlanDisplay(
                       mode: _mode,

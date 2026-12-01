@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:bayan/data/daily_plan_native_pdf.dart';
+import 'package:bayan/data/daily_plan_shaped_pdf.dart';
 import 'package:bayan/data/local/question_pdf.dart';
 import 'package:bayan/data/local/daily_plan_pdf.dart';
 import 'package:bayan/data/study_plan_pdf.dart';
@@ -84,6 +85,15 @@ void main() {
       await save('raster-$suffix', () => StudyPlanPdf.buildTopicPdfBytes(
         entry: entry, plans: plans, bundle: bundle,
       ));
+      var previewPage = 0;
+      await DailyPlanShapedPdf.previewPages(
+        plans: plans, bundle: bundle, cover: false, entry: entry,
+        onPage: (png) {
+          previewPage++;
+          File('${dir.path}/lazy-$suffix-page-$previewPage.png').writeAsBytesSync(png);
+          return true;
+        },
+      );
     }
     const basic = DailyPlanEntry(id: 'basic', dayLabel: 'الأحد', focus: 'محور مخفي',
       topicTitle: 'عنوان أول', content: 'أَقْسَامُ الكَلام إِيمانٌ مُؤَكَّدٌ بِيئَةٌ وآيَةٌ.',

@@ -59,6 +59,11 @@ def inspect(path, output):
     errors = []
     pages = []
     with fitz.open(path) as doc:
+        if path.stem in ('raster-short', 'raster-long', 'raster-bidi'):
+            suffix = path.stem.removeprefix('raster-')
+            previews = list(output.glob(f'lazy-{suffix}-page-*.png'))
+            if len(previews) != len(doc):
+                errors.append(f'preview page count {len(previews)} differs from PDF page count {len(doc)}')
         other = pdfium.PdfDocument(str(path))
         try:
             if len(doc) != len(other):
@@ -83,6 +88,22 @@ def inspect(path, output):
                                                 'size_pt': [round(box.width, 1), round(box.height, 1)]})
                 pix = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
                 a = Image.frombytes('RGB', (pix.width, pix.height), pix.samples)
+                if path.stem in ('raster-short', 'raster-long', 'raster-bidi'):
+                    suffix = path.stem.removeprefix('raster-')
+                    preview_path = output / f'lazy-{suffix}-page-{i + 1}.png'
+                    if not preview_path.exists():
+                        errors.append(f'page {i + 1}: lazy preview page missing')
+                    else:
+                        with Image.open(preview_path) as preview:
+                            preview = preview.convert('RGB')
+                            if preview.size != a.size:
+                                errors.append(f'page {i + 1}: lazy preview dimensions differ')
+                            else:
+                                difference = ImageChops.difference(a, preview)
+                                mean = sum(ImageStat.Stat(difference).mean) / 3
+                                entry['lazy_preview_mean_abs_rgb_difference'] = round(mean, 4)
+                                if mean > 5:
+                                    errors.append(f'page {i + 1}: lazy preview differs from PDF rendering')
                 inverse = ImageChops.invert(a).convert('L')
                 bbox = inverse.point(lambda value: 255 if value > 30 else 0).getbbox()
                 entry['ink_bbox_px_144dpi'] = list(bbox) if bbox else None

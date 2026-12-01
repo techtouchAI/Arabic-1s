@@ -38,6 +38,45 @@ abstract final class DailyPlanShapedPdf {
     });
   }
 
+  /// Paint a single cover, topic, or empty-plan sheet on demand using the
+  /// very same page writer as PDF export, without constructing a PDF or
+  /// retaining every page in a whole plan. Returning false cancels at a page
+  /// boundary (for example when the list item leaves the viewport).
+  static Future<void> previewPages({
+    required StudyPlans plans,
+    required AssetBundle bundle,
+    required bool cover,
+    DailyPlanEntry? entry,
+    String? teacherName,
+    required bool Function(Uint8List png) onPage,
+  }) async {
+    if (!plans.settings.isValid) throw ArgumentError.value(plans.settings, 'settings');
+    if (cover && entry != null) throw ArgumentError('A cover cannot contain a topic');
+    final font = plans.settings.font;
+    final regular = 'BayanPlan_${font.name}_regular';
+    final bold = 'BayanPlan_${font.name}_bold';
+    await Future.wait(<Future<void>>[
+      _loadFont(regular, font.regularAsset, bundle),
+      _loadFont(bold, font.boldAsset, bundle),
+    ]);
+    final writer = _PageWriter(
+      settings: plans.settings, regular: regular, bold: bold, onPreviewPage: onPage,
+    );
+    try {
+      if (cover) {
+        await writer.cover(teacherName);
+      } else if (entry != null) {
+        await writer.topic(entry);
+      } else {
+        writer.startPage();
+        await writer.text('لا توجد أيام مجدولة بعد — أضف يوماً من التطبيق.');
+        await writer.finishPage();
+      }
+    } on _PreviewCancelled {
+      // The list item was disposed or superseded while a page was rendering.
+    }
+  }
+
   static Future<Uint8List> build({
     required StudyPlans plans,
     required AssetBundle bundle,
@@ -102,20 +141,24 @@ class _SemanticLine {
   final double width;
 }
 
+class _PreviewCancelled implements Exception {}
+
 class _PageWriter {
   _PageWriter({
-    required this.document,
+    this.document,
     required this.settings,
     required this.regular,
     required this.bold,
-    required this.semanticFont,
-  });
+    this.semanticFont,
+    this.onPreviewPage,
+  }) : assert((document != null && semanticFont != null) != (onPreviewPage != null));
 
-  final pw.Document document;
+  final pw.Document? document;
   final StudyPlanSettings settings;
   final String regular;
   final String bold;
-  final pw.Font semanticFont;
+  final pw.Font? semanticFont;
+  final bool Function(Uint8List png)? onPreviewPage;
 
   static final double pageWidth = PdfPageFormat.a4.width;
   static final double pageHeight = PdfPageFormat.a4.height;
@@ -207,9 +250,14 @@ class _PageWriter {
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       if (bytes == null) throw StateError('تعذر ترميز صفحة الخطة.');
       final png = bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
+      final preview = onPreviewPage;
+      if (preview != null) {
+        if (!preview(png)) throw _PreviewCancelled();
+        return;
+      }
       final pdfImage = pw.MemoryImage(png);
       final semanticLines = List<_SemanticLine>.of(_semanticLines);
-      document.addPage(pw.Page(
+      document!.addPage(pw.Page(
         pageFormat: PdfPageFormat.a4,
         margin: pw.EdgeInsets.zero,
         build: (pw.Context context) => pw.CustomPaint(
@@ -221,7 +269,7 @@ class _PageWriter {
             fit: pw.BoxFit.fill,
           ),
           foregroundPainter: (PdfGraphics canvas, PdfPoint size) {
-            final font = semanticFont.getFont(context);
+            final font = semanticFont!.getFont(context);
             for (final line in semanticLines) {
               final width = font.stringMetrics(line.text).advanceWidth * line.size;
               canvas.drawString(
