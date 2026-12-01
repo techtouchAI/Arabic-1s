@@ -57,14 +57,18 @@ int balancePenultimateParagraphBreak({
 }) {
   final end = lineBottoms.length;
   if (firstLine < 0 || fittingEnd <= firstLine || fittingEnd >= end ||
-      followingHeight < 0 || pageCapacity <= 0) return fittingEnd;
+      followingHeight < 0 || pageCapacity <= 0) {
+    return fittingEnd;
+  }
   final total = lineBottoms.last - sourceTop;
   var chosen = fittingEnd;
   var bestDifference = double.infinity;
   for (var split = firstLine + 1; split <= fittingEnd; split++) {
     final kept = lineBottoms[split - 1] - sourceTop;
     final moved = total - kept;
-    if (kept > available + 0.001 || moved + followingHeight > pageCapacity + 0.001) continue;
+    if (kept > available + 0.001 || moved + followingHeight > pageCapacity + 0.001) {
+      continue;
+    }
     final difference = (usedOnPage + kept - moved - followingHeight).abs();
     if (difference < bestDifference) {
       bestDifference = difference;
