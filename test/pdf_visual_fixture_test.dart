@@ -3,8 +3,8 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:bayan/data/daily_plan_native_pdf.dart';
-import 'package:bayan/data/daily_plan_shaped_pdf.dart';
 import 'package:bayan/data/local/question_pdf.dart';
+import 'package:bayan/data/local/daily_plan_pdf.dart';
 import 'package:bayan/data/study_plan_pdf.dart';
 import 'package:bayan/domain/services/question_print_plan.dart';
 import 'package:bayan/domain/models/question_print_settings.dart';
@@ -76,11 +76,13 @@ void main() {
     }
     for (final entry in <DailyPlanEntry>[shortEntry, longEntry, bidiEntry]) {
       final suffix = entry.id.substring('visual-'.length);
-      await save('daily-$suffix', () => StudyPlanPdf.buildTopicPdfBytes(entry: entry, plans: plans, bundle: bundle));
-      // Keep the previous image renderer explicitly as research only, never as
-      // the production result now that daily plans use the question engine.
-      await save('raster-$suffix', () => DailyPlanShapedPdf.build(
+      // The requested student-printer path is an isolated candidate until its
+      // Arabic visual gate passes. The current production path stays raster.
+      await save('daily-$suffix', () => DailyPlanPdf.build(
         entries: [entry], plans: plans, bundle: bundle, includeCover: false,
+      ));
+      await save('raster-$suffix', () => StudyPlanPdf.buildTopicPdfBytes(
+        entry: entry, plans: plans, bundle: bundle,
       ));
     }
     const basic = DailyPlanEntry(id: 'basic', dayLabel: 'الأحد', focus: 'محور مخفي',
@@ -88,9 +90,11 @@ void main() {
       specificGoal: 'هدف للتجربة', warmup: 'تمهيد', homework: 'HIDDENHOMEWORK');
     const basicPlans = StudyPlans(annualRows: [], dailyEntries: [basic],
       settings: StudyPlanSettings(lineSpacing: 5, visibleDailyColumns: {}));
-    await save('daily-basic', () => StudyPlanPdf.buildTopicPdfBytes(entry: basic, plans: basicPlans, bundle: bundle));
-    await save('raster-basic', () => DailyPlanShapedPdf.build(
+    await save('daily-basic', () => DailyPlanPdf.build(
       entries: [basic], plans: basicPlans, bundle: bundle, includeCover: false,
+    ));
+    await save('raster-basic', () => StudyPlanPdf.buildTopicPdfBytes(
+      entry: basic, plans: basicPlans, bundle: bundle,
     ));
     if (native != null) {
       try {

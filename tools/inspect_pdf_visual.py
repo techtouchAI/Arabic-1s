@@ -123,13 +123,15 @@ def inspect(path, output):
                 # Retain every page, not just selected thumbnails, for review.
                 a.save(output / f'{path.stem}-page-{i + 1}.png')
                 if i == 0 and path.stem in ('daily-bidi', 'raster-bidi', 'vector-bidi'):
-                    detail = page.get_pixmap(matrix=fitz.Matrix(4, 4),
-                                             clip=fitz.Rect(200, 160, 570, 330), alpha=False)
+                    clip = (fitz.Rect(200, 280, 570, 450) if path.stem == 'daily-bidi'
+                            else fitz.Rect(200, 160, 570, 330))
+                    detail = page.get_pixmap(matrix=fitz.Matrix(4, 4), clip=clip, alpha=False)
                     Image.frombytes('RGB', (detail.width, detail.height), detail.samples).save(
                         output / f'{path.stem}-zoom.png')
                 if i == 0 and path.stem in ('daily-basic', 'raster-basic', 'vector-basic'):
-                    detail = page.get_pixmap(matrix=fitz.Matrix(4, 4),
-                                             clip=fitz.Rect(390, 185, 570, 260), alpha=False)
+                    clip = (fitz.Rect(300, 255, 570, 355) if path.stem == 'daily-basic'
+                            else fitz.Rect(390, 185, 570, 260))
+                    detail = page.get_pixmap(matrix=fitz.Matrix(4, 4), clip=clip, alpha=False)
                     Image.frombytes('RGB', (detail.width, detail.height), detail.samples).save(
                         output / f'{path.stem}-zoom.png')
                 if i == len(doc) // 2 and len(doc) > 1 and path.stem in ('daily-long', 'raster-long', 'vector-long'):

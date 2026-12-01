@@ -1,5 +1,4 @@
 import 'package:flutter/services.dart';
-import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../core/utils/arabic_text.dart';
@@ -8,8 +7,9 @@ import '../../domain/models/question_print_settings.dart';
 import '../../domain/models/study_plan.dart';
 import 'pdf_print_style.dart';
 
-/// Daily plans use the same A4 PDF widgets, RTL context, embedded fonts and
-/// compact spacing policy as the student summary and question printer.
+/// Experimental daily-plan candidate using the student summary and question
+/// printer's A4 PDF widgets and fonts. Not selected for production: mixed
+/// direction and vocalized Arabic visual fidelity are not yet accepted.
 abstract final class DailyPlanPdf {
   static Future<Uint8List> build({
     required StudyPlans plans,
