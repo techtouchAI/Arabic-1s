@@ -90,11 +90,11 @@ abstract final class PrintDocumentExporter {
       for (final (index, entry) in entries.indexed) {
         if (index > 0) doc.pageBreak();
         final sheet = DailyPlanDocument.fromEntry(entry: entry, visibleColumns: s.visibleDailyColumns);
-        doc.paragraph(sheet.title, heading: true, centered: true);
+        doc.sheetParagraph(sheet.title, heading: true, centered: true);
         void field(DailyPlanField f) => doc.sheetField(f.label, f.value);
         for (final item in sheet.sheetMetadata) {
           if (item.labelId == null) {
-            if (item.value.isNotEmpty) doc.paragraph(item.value);
+            if (item.value.isNotEmpty) doc.sheetParagraph(item.value);
           } else {
             doc.sheetField(item.label, item.value);
           }
@@ -107,9 +107,9 @@ abstract final class PrintDocumentExporter {
               field(DailyPlanField(block.label!, block.text));
             case DailyPlanBlockKind.goals:
             case DailyPlanBlockKind.displayHeading:
-              doc.paragraph(block.text, heading: true);
+              doc.sheetParagraph(block.text, heading: true, accent: true);
             case DailyPlanBlockKind.content:
-              doc.paragraph(block.text);
+              doc.sheetParagraph(block.text);
           }
         }
       }

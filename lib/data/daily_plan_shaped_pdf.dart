@@ -13,6 +13,8 @@ import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../core/theme/app_colors.dart';
+import '../core/theme/dimens.dart';
 import '../domain/models/daily_plan_document.dart';
 import '../domain/models/study_plan.dart';
 import '../domain/services/pdf_page_balance.dart';
@@ -325,7 +327,17 @@ class _PageWriter {
     }
   }
 
-  Future<void> paragraph(_ShapedParagraph shaped, {double gap = 3, double followingHeight = 0}) async {
+  void _sheetBox(double x, double y, double width, double height) {
+    if (height <= 0) return;
+    final rect = ui.RRect.fromRectAndRadius(
+      ui.Rect.fromLTWH(x, y, width, height), const ui.Radius.circular(AppRadii.md));
+    _canvas!.drawRRect(rect, ui.Paint()..color = AppColors.paperElevated);
+    _canvas!.drawRRect(rect, ui.Paint()..color = AppColors.border
+      ..style = ui.PaintingStyle.stroke..strokeWidth = 1);
+  }
+
+  Future<void> paragraph(_ShapedParagraph shaped, {double gap = 3,
+      double followingHeight = 0, bool boxed = false}) async {
     final paragraph = shaped.paragraph;
     final metrics = paragraph.computeLineMetrics();
     if (metrics.isEmpty) return;
@@ -385,6 +397,7 @@ class _PageWriter {
       }
       final height = sourceBottom - sourceTop;
       final canvas = _canvas!;
+      if (boxed) _sheetBox(margin, _cursor, _width, height);
       canvas.save();
       canvas.clipRect(ui.Rect.fromLTWH(margin, _cursor, _width, height));
       canvas.drawParagraph(paragraph, ui.Offset(margin, _cursor - sourceTop));
@@ -409,11 +422,13 @@ class _PageWriter {
     ui.TextAlign align = ui.TextAlign.right,
     double gap = 3,
     double followingHeight = 0,
+    bool boxed = false,
   }) => paragraph(
         _paragraph(<_Span>[_Span(value, bold: isBold, color: color)],
             width: _width, fontSize: size ?? _bodySize, align: align),
         gap: gap,
         followingHeight: followingHeight,
+        boxed: boxed,
       );
 
   // Match the editor's 2:3 label/value columns. Each column advances on
@@ -467,6 +482,7 @@ class _PageWriter {
         if (h > height) height = h;
         if (end[column] == line[column]) continue;
         final canvas = _canvas!;
+        _sheetBox(xs[column], _cursor, widths[column], h);
         canvas.save();
         canvas.clipRect(ui.Rect.fromLTWH(xs[column], _cursor, widths[column], h));
         canvas.drawParagraph(columns[column].paragraph, ui.Offset(xs[column], _cursor - top[column]));
@@ -521,10 +537,10 @@ class _PageWriter {
         isBold: true,
         size: settings.headingFontSize * 1.5,
         align: ui.TextAlign.center,
-        gap: 10);
+        gap: 10, boxed: true);
     for (final item in sheet.sheetMetadata) {
       if (item.labelId == null) {
-        if (item.value.isNotEmpty) await text(item.value, gap: 4);
+        if (item.value.isNotEmpty) await text(item.value, gap: 4, boxed: true);
       } else {
         await field(item.label, item.value);
       }
@@ -536,11 +552,11 @@ class _PageWriter {
       final block = sheet.blocks[index];
       switch (block.kind) {
         case DailyPlanBlockKind.goals:
-          await text(block.text, isBold: true, color: red, gap: 5);
+          await text(block.text, isBold: true, color: red, gap: 5, boxed: true);
         case DailyPlanBlockKind.field:
           await field(block.label!, block.text);
         case DailyPlanBlockKind.displayHeading:
-          await text(block.text, isBold: true, color: red, gap: 3);
+          await text(block.text, isBold: true, color: red, gap: 3, boxed: true);
         case DailyPlanBlockKind.content:
           // Measure the actual subsequent fields at the same width and size.
           // Rebalance only a paragraph that already spans pages and whose
@@ -552,7 +568,7 @@ class _PageWriter {
               followingHeight += _fieldHeight(item.label!, item.text) + 4;
             }
           }
-          await text(block.text, gap: 6, followingHeight: followingHeight);
+          await text(block.text, gap: 6, followingHeight: followingHeight, boxed: true);
       }
     }
     await finishPage();

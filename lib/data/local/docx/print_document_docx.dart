@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/arabic_text.dart';
 import '../../../domain/models/question_print_settings.dart';
 import 'embedded_docx_fonts.dart';
@@ -37,6 +38,17 @@ class PrintDocumentDocx {
     _body.write(_paragraph(value.isEmpty ? '—' : value, fieldLabel: label));
   }
 
+  static String _rgb(int argb) => (argb & 0xffffff).toRadixString(16).padLeft(6, '0').toUpperCase();
+  static String get _sheetFill => _rgb(AppColors.paperElevated.toARGB32());
+  static String get _sheetBorder => _rgb(AppColors.border.toARGB32());
+  static String get _sheetAccent => _rgb(AppColors.terracotta.toARGB32());
+
+  /// Editable paragraph with the daily sheet's paper tint and border.
+  void sheetParagraph(String text, {bool heading = false, bool centered = false, bool accent = false}) {
+    _body.write(_paragraph(text, heading: heading, centered: centered,
+      boxed: true, color: accent ? _sheetAccent : null));
+  }
+
   /// Editable two-column daily sheet row, ordered right-to-left like the editor.
   /// Word may split a large row across pages to retain all the text.
   void sheetField(String label, String value) {
@@ -44,7 +56,13 @@ class PrintDocumentDocx {
     const labelWidth = 4186;
     const valueWidth = width - labelWidth;
     String cell(int cellWidth, String paragraph) => '<w:tc><w:tcPr>'
-        '<w:tcW w:w="$cellWidth" w:type="dxa"/></w:tcPr>$paragraph</w:tc>';
+        '<w:tcW w:w="$cellWidth" w:type="dxa"/>'
+        '<w:shd w:val="clear" w:fill="$_sheetFill"/><w:tcBorders>'
+        '<w:top w:val="single" w:sz="4" w:color="$_sheetBorder"/>'
+        '<w:left w:val="single" w:sz="4" w:color="$_sheetBorder"/>'
+        '<w:bottom w:val="single" w:sz="4" w:color="$_sheetBorder"/>'
+        '<w:right w:val="single" w:sz="4" w:color="$_sheetBorder"/>'
+        '</w:tcBorders></w:tcPr>$paragraph</w:tc>';
     _body.write('<w:tbl><w:tblPr><w:tblW w:w="$width" w:type="dxa"/>'
         '<w:bidiVisual/><w:tblLayout w:type="fixed"/></w:tblPr>'
         '<w:tblGrid><w:gridCol w:w="$labelWidth"/><w:gridCol w:w="$valueWidth"/></w:tblGrid>'
@@ -97,7 +115,8 @@ class PrintDocumentDocx {
   }
 
   String _paragraph(String text, {bool heading = false, bool bold = false,
-      bool centered = false, bool underlines = false, String? fieldLabel}) {
+      bool centered = false, bool underlines = false, String? fieldLabel,
+      bool boxed = false, String? color}) {
     final size = (heading ? headingSize : bodySize) * 2;
     final family = _escape(font.wordFamily);
     final segments = underlines ? parseUnderlinedSegments(text) : null;
@@ -108,7 +127,7 @@ class PrintDocumentDocx {
         if (i > 0) runs.write('<w:r><w:br/></w:r>');
         runs.write('<w:r><w:rPr><w:rFonts w:ascii="$family" w:hAnsi="$family" w:cs="$family"/>'
             '${(bold || heading || label) ? '<w:b/><w:bCs/>' : ''}'
-            '${label ? '<w:color w:val="A13E2C"/>' : ''}'
+            '${label ? '<w:color w:val="A13E2C"/>' : color != null ? '<w:color w:val="$color"/>' : ''}'
             '<w:sz w:val="$size"/><w:szCs w:val="$size"/>'
             '${underline ? '<w:u w:val="single"/>' : ''}'
             '<w:rtl/><w:lang w:bidi="ar-IQ"/></w:rPr>'
@@ -122,7 +141,13 @@ class PrintDocumentDocx {
     final after = compact ? 40 : 100;
     // Word's "atLeast" line height is in twentieths of a point.
     final line = ((heading ? headingSize : bodySize) * 1.2 * 20 + extraLineSpacing * 20).round();
-    return '<w:p><w:pPr><w:bidi/>'
+    final decoration = boxed ? '<w:shd w:val="clear" w:fill="$_sheetFill"/><w:pBdr>'
+        '<w:top w:val="single" w:sz="4" w:color="$_sheetBorder"/>'
+        '<w:left w:val="single" w:sz="4" w:color="$_sheetBorder"/>'
+        '<w:bottom w:val="single" w:sz="4" w:color="$_sheetBorder"/>'
+        '<w:right w:val="single" w:sz="4" w:color="$_sheetBorder"/>'
+        '</w:pBdr>' : '';
+    return '<w:p><w:pPr><w:bidi/>$decoration'
         '<w:spacing w:after="$after" w:line="$line" w:lineRule="atLeast"/>'
         '<w:jc w:val="${centered ? 'center' : 'right'}"/></w:pPr>$runs</w:p>';
   }

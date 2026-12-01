@@ -86,6 +86,9 @@ void main() {
     expect(cells[0].innerText, contains('CUSTOM LABEL'));
     expect(cells[1].innerText, contains('DAY'));
     expect(firstRow.findAllElements('w:bidiVisual'), isNotEmpty);
+    expect(firstRow.findAllElements('w:tcBorders'), hasLength(2));
+    expect(firstRow.findAllElements('w:shd'), hasLength(2));
+    expect(doc.findAllElements('w:pBdr'), isNotEmpty);
   });
 
   test('annual Word has repeated header and obeys visible columns', () async {

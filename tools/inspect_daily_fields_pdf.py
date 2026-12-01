@@ -29,6 +29,12 @@ def inspect(root):
             rendered = Image.frombytes('RGB', (pix.width, pix.height), pix.samples)
             with Image.open(preview) as original:
                 original = original.convert('RGB')
+                if i == 1:
+                    colors = original.getcolors(maxcolors=original.width * original.height) or []
+                    counts = {color: count for count, color in colors}
+                    for color, label in (((255, 252, 246), 'sheet fill'), ((226, 216, 197), 'sheet border')):
+                        if counts.get(color, 0) < 100:
+                            errors.append(f'page 1: expected {label} color not found')
                 if original.size != rendered.size:
                     errors.append(f'page {i}: PNG dimensions differ')
                 else:
