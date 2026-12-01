@@ -359,6 +359,7 @@ class DailyPlanEntry {
     required this.dayLabel,
     this.dateText = '',
     this.sheetTitle = DailyPlanSheetDefaults.title,
+    this.sheetLabels = const <String, String>{},
     required this.focus,
     required this.content,
     this.subject = '',
@@ -385,6 +386,12 @@ class DailyPlanEntry {
       dayLabel: (json['dayLabel'] as String?) ?? d.dayLabel,
       dateText: (json['dateText'] as String?) ?? d.dateText,
       sheetTitle: (json['sheetTitle'] as String?) ?? d.sheetTitle,
+      sheetLabels: (json['sheetLabels'] is Map)
+          ? Map<String, String>.unmodifiable(Map<String, String>.fromEntries(
+              (json['sheetLabels'] as Map).entries
+                  .where((e) => e.key is String && e.value is String)
+                  .map((e) => MapEntry(e.key as String, e.value as String))))
+          : const <String, String>{},
       focus: (json['focus'] as String?) ?? d.focus,
       content: (json['content'] as String?) ?? d.content,
       subject: (json['subject'] as String?) ?? d.subject,
@@ -404,6 +411,9 @@ class DailyPlanEntry {
   final String dayLabel;
   final String dateText;
   final String sheetTitle;
+
+  /// Optional, persisted custom labels; missing keys use the standard wording.
+  final Map<String, String> sheetLabels;
   final String focus;
 
   /// المادة shown in the sheet header (القواعد / المطالعة / الإملاء / التقويم).
@@ -439,6 +449,7 @@ class DailyPlanEntry {
     String? dayLabel,
     String? dateText,
     String? sheetTitle,
+    Map<String, String>? sheetLabels,
     String? focus,
     String? subject,
     String? topicTitle,
@@ -457,6 +468,7 @@ class DailyPlanEntry {
         dayLabel: dayLabel ?? this.dayLabel,
         dateText: dateText ?? this.dateText,
         sheetTitle: sheetTitle ?? this.sheetTitle,
+        sheetLabels: sheetLabels ?? this.sheetLabels,
         focus: focus ?? this.focus,
         subject: subject ?? this.subject,
         topicTitle: topicTitle ?? this.topicTitle,
@@ -476,6 +488,7 @@ class DailyPlanEntry {
         'dayLabel': dayLabel,
         'dateText': dateText,
         'sheetTitle': sheetTitle,
+        'sheetLabels': sheetLabels,
         'focus': focus,
         'subject': subject,
         'topicTitle': topicTitle,

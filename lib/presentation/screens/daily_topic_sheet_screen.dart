@@ -102,6 +102,17 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> with Widg
     _saveTimer = Timer(const Duration(milliseconds: 500), _flushPending);
   }
 
+  void _updateLabel(AppState state, String key, String value) {
+    final entries = state.studyPlans.plans.dailyEntries.where((item) => item.id == widget.entryId);
+    if (entries.isEmpty) return;
+    final entry = entries.first;
+    final labels = Map<String, String>.unmodifiable({...entry.sheetLabels, key: value});
+    state.updateDailyEntry(entry.copyWith(sheetLabels: labels), persistChange: false);
+    _pendingService = state.studyPlans;
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 500), _flushPending);
+  }
+
   Future<void> _saveImage(DailyPlanEntry entry, StudyPlans plans) async {
     _flushPending();
     if (_printing) return;
@@ -260,6 +271,7 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> with Widg
                   entry: entry,
                   settings: state.effectiveStudyPlans.settings,
                   onFieldChanged: (field, value) => _updateField(state, field, value),
+                  onLabelChanged: (label, value) => _updateLabel(state, label, value),
                 ),
               ),
             );

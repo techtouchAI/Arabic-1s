@@ -31,35 +31,37 @@ class DailyPlanDocument {
         : entry.generalGoals;
     final aids = entry.aids.isEmpty ? DailyPlanSheetDefaults.aids : entry.aids;
 
+    String label(String key, String fallback) => entry.sheetLabels[key] ?? fallback;
+
     return DailyPlanDocument._(
       title: entry.sheetTitle,
       metadataRows: List<DailyPlanMetadataRow>.unmodifiable(
         <DailyPlanMetadataRow>[
           DailyPlanMetadataRow(
-            right: DailyPlanField('اليوم والتاريخ', date),
-            left: DailyPlanField('المادة', subject),
+            right: DailyPlanField(label('dayDate', 'اليوم والتاريخ'), date),
+            left: DailyPlanField(label('subject', 'المادة'), subject),
           ),
           DailyPlanMetadataRow(
-            right: DailyPlanField('الموضوع', topic),
-            left: DailyPlanField('الصف والشعبة', grade),
+            right: DailyPlanField(label('topicTitle', 'الموضوع'), topic),
+            left: DailyPlanField(label('grade', 'الصف والشعبة'), grade),
           ),
         ],
       ),
       focus: visibleColumns.contains('focus')
-          ? DailyPlanField('محور الدرس', entry.focus)
+          ? DailyPlanField(label('focus', 'محور الدرس'), entry.focus)
           : null,
       separator: DailyPlanSheetDefaults.separator,
       blocks: List<DailyPlanBlock>.unmodifiable(<DailyPlanBlock>[
         DailyPlanBlock.goals(goals),
-        DailyPlanBlock.field('الهدف الخاص', entry.specificGoal),
-        DailyPlanBlock.field('التمهيد', entry.warmup),
-        const DailyPlanBlock.displayHeading('العرض :-'),
+        DailyPlanBlock.field(label('specificGoal', 'الهدف الخاص'), entry.specificGoal),
+        DailyPlanBlock.field(label('warmup', 'التمهيد'), entry.warmup),
+        DailyPlanBlock.displayHeading(label('displayHeading', 'العرض :-')),
         DailyPlanBlock.content(entry.content),
-        DailyPlanBlock.field('الوسائل التعليمية', aids),
+        DailyPlanBlock.field(label('aids', 'الوسائل التعليمية'), aids),
         if (visibleColumns.contains('homework'))
-          DailyPlanBlock.field('الواجب', entry.homework),
+          DailyPlanBlock.field(label('homework', 'الواجب'), entry.homework),
         if (visibleColumns.contains('notes') && entry.notes.isNotEmpty)
-          DailyPlanBlock.field('ملاحظات', entry.notes),
+          DailyPlanBlock.field(label('notes', 'ملاحظات'), entry.notes),
       ]),
       completed: visibleColumns.contains('done') && entry.done,
     );

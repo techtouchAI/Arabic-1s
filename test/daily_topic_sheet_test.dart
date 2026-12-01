@@ -237,6 +237,14 @@ void main() {
       await tester.enterText(dayField, 'يوم معدّل');
       await _settle(tester);
       expect(state.studyPlans.plans.dailyEntries.first.dayLabel, 'يوم معدّل');
+      final labelField = find.descendant(
+        of: find.byKey(const ValueKey<String>('editable-label-dayDate')),
+        matching: find.byType(TextField),
+      );
+      await tester.ensureVisible(labelField);
+      await tester.enterText(labelField, 'الحصة والتاريخ');
+      await _settle(tester);
+      expect(state.studyPlans.plans.dailyEntries.first.sheetLabels['dayDate'], 'الحصة والتاريخ');
       tester.testTextInput.hide();
       FocusManager.instance.primaryFocus?.unfocus();
       await _settle(tester);

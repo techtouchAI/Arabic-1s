@@ -6,11 +6,12 @@ import '../../domain/models/study_plan.dart';
 /// The paper grows as text is entered; PDF export independently paginates A4.
 class EditableDailyTopicPage extends StatelessWidget {
   const EditableDailyTopicPage({super.key, required this.entry, required this.settings,
-    required this.onFieldChanged});
+    required this.onFieldChanged, required this.onLabelChanged});
 
   final DailyPlanEntry entry;
   final StudyPlanSettings settings;
   final void Function(String field, String value) onFieldChanged;
+  final void Function(String label, String value) onLabelChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -18,15 +19,20 @@ class EditableDailyTopicPage extends StatelessWidget {
     final textStyle = TextStyle(fontFamily: settings.font.family, fontSize: body,
       height: 1.2 + settings.lineSpacing / body, color: const Color(0xff232229));
     final labelStyle = textStyle.copyWith(color: const Color(0xffa13e2c), fontWeight: FontWeight.bold);
-    Widget field(String id, String label, String value, {bool heading = false}) =>
+    Widget field(String id, String label, String value, {bool heading = false, String? labelId}) =>
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (label.isNotEmpty) Padding(
-            padding: const EdgeInsetsDirectional.only(end: 4),
-            child: Text('$label :-', style: labelStyle),
-          ),
-          Expanded(child: _InlineField(
+          if (label.isNotEmpty) ...[
+            Expanded(flex: 2, child: _InlineField(
+              key: ValueKey<String>('editable-label-${labelId ?? id}'),
+              value: entry.sheetLabels[labelId ?? id] ?? label,
+              label: 'عنوان $label', style: labelStyle,
+              onChanged: (value) => onLabelChanged(labelId ?? id, value),
+            )),
+            Text(' :- ', style: labelStyle),
+          ],
+          Expanded(flex: 3, child: _InlineField(
             key: ValueKey<String>('editable-$id'),
             value: value,
             label: label.isEmpty ? id : label,
@@ -55,8 +61,8 @@ class EditableDailyTopicPage extends StatelessWidget {
               onChanged: (value) => onFieldChanged('sheetTitle', value),
             ),
             const SizedBox(height: 12),
-            field('dayLabel', 'اليوم', entry.dayLabel),
-            field('dateText', 'التاريخ', entry.dateText),
+            field('dayLabel', 'اليوم والتاريخ', entry.dayLabel, labelId: 'dayDate'),
+            field('dateText', '', entry.dateText),
             field('subject', 'المادة', entry.subject.isEmpty ? subjectForFocus(entry.focus) : entry.subject),
             field('topicTitle', 'الموضوع', entry.topicTitle.isEmpty ? entry.focus : entry.topicTitle),
             field('grade', 'الصف والشعبة', entry.grade.isEmpty ? DailyPlanSheetDefaults.grade : entry.grade),
@@ -65,7 +71,12 @@ class EditableDailyTopicPage extends StatelessWidget {
             field('generalGoals', '', entry.generalGoals.isEmpty ? DailyPlanSheetDefaults.generalGoals : entry.generalGoals, heading: true),
             field('specificGoal', 'الهدف الخاص', entry.specificGoal),
             field('warmup', 'التمهيد', entry.warmup),
-            Text('العرض :-', style: labelStyle),
+            _InlineField(
+              key: const ValueKey<String>('editable-label-displayHeading'),
+              value: entry.sheetLabels['displayHeading'] ?? 'العرض :-',
+              label: 'عنوان العرض', style: labelStyle,
+              onChanged: (value) => onLabelChanged('displayHeading', value),
+            ),
             field('content', '', entry.content),
             field('aids', 'الوسائل التعليمية', entry.aids.isEmpty ? DailyPlanSheetDefaults.aids : entry.aids),
             if (settings.visibleDailyColumns.contains('homework')) field('homework', 'الواجب', entry.homework),

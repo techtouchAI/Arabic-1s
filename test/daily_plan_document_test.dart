@@ -79,6 +79,19 @@ void main() {
     expect(document.blocks.any((block) => block.text == 'مخفي'), isFalse);
   });
 
+  test('custom field labels survive JSON and feed the shared document', () {
+    const source = DailyPlanEntry(id: 'label', dayLabel: 'الأحد', focus: 'نحو', content: 'نص',
+      sheetTitle: 'عنوان جديد', sheetLabels: {'dayDate': 'الحصة', 'warmup': 'مقدمة',
+        'displayHeading': 'شرح الدرس', 'homework': 'تطبيق'});
+    final entry = DailyPlanEntry.fromJson(source.toJson());
+    final document = DailyPlanDocument.fromEntry(entry: entry, visibleColumns: const {'homework'});
+    expect(document.title, 'عنوان جديد');
+    expect(document.metadataRows.first.right.label, 'الحصة');
+    expect(document.blocks.any((b) => b.label == 'مقدمة'), isTrue);
+    expect(document.blocks.any((b) => b.text == 'شرح الدرس'), isTrue);
+    expect(document.blocks.last.label, 'تطبيق');
+  });
+
   test('empty optional notes do not add a block', () {
     const entry = DailyPlanEntry(id: '', dayLabel: '', focus: '', content: '');
     final document = DailyPlanDocument.fromEntry(

@@ -12,6 +12,7 @@ void main() {
       child: SizedBox(width: 360, child: EditableDailyTopicPage(
         entry: entry, settings: const StudyPlanSettings(),
         onFieldChanged: (field, value) { changedField = field; changedValue = value; },
+        onLabelChanged: (field, value) { changedField = field; changedValue = value; },
       )),
     ))));
     final holder = find.byKey(const ValueKey<String>('editable-content'));

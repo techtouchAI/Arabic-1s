@@ -32,7 +32,7 @@ void main() {
     final content = List.generate(100, (i) => 'L${i.toString().padLeft(3, '0')} نَصّ & عربي').join('\n');
     final entry = DailyPlanEntry(id: 'one', dayLabel: 'الأحد', focus: 'قواعد', content: content,
         homework: 'HIDDENHOMEWORK', notes: 'VISIBLE NOTE', topicTitle: 'عنوان الدرس',
-        sheetTitle: 'عنوان الورقة المعدل');
+        sheetTitle: 'عنوان الورقة المعدل', sheetLabels: {'warmup': 'عنوان التمهيد المعدل'});
     final next = entry.copyWith(id: 'two', content: 'LAST TOPIC');
     final plans = StudyPlans(annualRows: const [], dailyEntries: [entry, next],
         settings: const StudyPlanSettings(font: QuestionPrintFont.amiri,
@@ -45,6 +45,7 @@ void main() {
     }
     expect(body, contains('عنوان الدرس'));
     expect(body, contains('عنوان الورقة المعدل'));
+    expect(body, contains('عنوان التمهيد المعدل'));
     expect(body, contains('LAST TOPIC'));
     expect(body, contains('VISIBLE NOTE'));
     expect(body, isNot(contains('HIDDENHOMEWORK')));
