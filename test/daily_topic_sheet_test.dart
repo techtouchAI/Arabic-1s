@@ -231,7 +231,7 @@ void main() {
       final preview = tester.widget<PdfPreview>(paper);
       expect(preview.initialPageFormat, PdfPageFormat.a4);
       expect(preview.canChangePageFormat, isFalse);
-      final bytes = await tester.runAsync(() => preview.build(PdfPageFormat.a4));
+      final bytes = await tester.runAsync(() async => preview.build(PdfPageFormat.a4));
       expect(bytes, isNotNull);
       expect(String.fromCharCodes(bytes!.take(4)), '%PDF');
       expect(
