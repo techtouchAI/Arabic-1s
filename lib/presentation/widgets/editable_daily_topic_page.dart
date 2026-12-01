@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/models/study_plan.dart';
+import '../../domain/models/daily_plan_document.dart';
 
 /// Editable representation of the same model used by daily PDF and Word export.
 /// The paper grows as text is entered; PDF export independently paginates A4.
@@ -15,6 +16,9 @@ class EditableDailyTopicPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sheet = DailyPlanDocument.fromEntry(
+      entry: entry, visibleColumns: settings.visibleDailyColumns,
+    );
     final body = settings.bodyFontSize.toDouble();
     final textStyle = TextStyle(fontFamily: settings.font.family, fontSize: body,
       height: 1.2 + settings.lineSpacing / body, color: const Color(0xff232229));
@@ -23,7 +27,7 @@ class EditableDailyTopicPage extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (label.isNotEmpty) ...[
+          if (label.isNotEmpty || labelId != null) ...[
             Expanded(flex: 2, child: _InlineField(
               key: ValueKey<String>('editable-label-${labelId ?? id}'),
               value: entry.sheetLabels[labelId ?? id] ?? label,
@@ -61,11 +65,8 @@ class EditableDailyTopicPage extends StatelessWidget {
               onChanged: (value) => onFieldChanged('sheetTitle', value),
             ),
             const SizedBox(height: 12),
-            field('dayLabel', 'اليوم والتاريخ', entry.dayLabel, labelId: 'dayDate'),
-            field('dateText', '', entry.dateText),
-            field('subject', 'المادة', entry.subject.isEmpty ? subjectForFocus(entry.focus) : entry.subject),
-            field('topicTitle', 'الموضوع', entry.topicTitle.isEmpty ? entry.focus : entry.topicTitle),
-            field('grade', 'الصف والشعبة', entry.grade.isEmpty ? DailyPlanSheetDefaults.grade : entry.grade),
+            for (final item in sheet.sheetMetadata)
+              field(item.id, item.label, item.value, labelId: item.labelId),
             if (settings.visibleDailyColumns.contains('focus')) field('focus', 'محور الدرس', entry.focus),
             Text(DailyPlanSheetDefaults.separator, textAlign: TextAlign.center, style: textStyle),
             field('generalGoals', '', entry.generalGoals.isEmpty ? DailyPlanSheetDefaults.generalGoals : entry.generalGoals, heading: true),

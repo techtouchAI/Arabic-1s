@@ -37,6 +37,21 @@ class PrintDocumentDocx {
     _body.write(_paragraph(value.isEmpty ? '—' : value, fieldLabel: label));
   }
 
+  /// Editable two-column daily sheet row, ordered right-to-left like the editor.
+  /// Word may split a large row across pages to retain all the text.
+  void sheetField(String label, String value) {
+    const width = 10466;
+    const labelWidth = 4186;
+    const valueWidth = width - labelWidth;
+    String cell(int cellWidth, String paragraph) => '<w:tc><w:tcPr>'
+        '<w:tcW w:w="$cellWidth" w:type="dxa"/></w:tcPr>$paragraph</w:tc>';
+    _body.write('<w:tbl><w:tblPr><w:tblW w:w="$width" w:type="dxa"/>'
+        '<w:bidiVisual/><w:tblLayout w:type="fixed"/></w:tblPr>'
+        '<w:tblGrid><w:gridCol w:w="$labelWidth"/><w:gridCol w:w="$valueWidth"/></w:tblGrid>'
+        '<w:tr>${cell(labelWidth, _paragraph('', fieldLabel: label))}'
+        '${cell(valueWidth, _paragraph(value.isEmpty ? '—' : value))}</w:tr></w:tbl>');
+  }
+
   /// The daily PDF places these metadata fields in two columns. Use a fixed,
   /// borderless RTL table so Word can reflow long values without clipping.
   void metadataRow(String rightLabel, String rightValue, String leftLabel, String leftValue) {

@@ -92,6 +92,19 @@ void main() {
     expect(document.blocks.last.label, 'تطبيق');
   });
 
+  test('sheet metadata follows editor order, preserves date and custom labels', () {
+    const entry = DailyPlanEntry(id: 'ordered', dayLabel: 'DAY', dateText: 'DATE',
+      focus: 'FOCUS', subject: 'SUBJECT', topicTitle: 'TOPIC', grade: 'GRADE',
+      sheetLabels: {'dayDate': 'CUSTOM'});
+    final sheet = DailyPlanDocument.fromEntry(entry: entry, visibleColumns: const {});
+    expect(sheet.sheetMetadata.map((f) => f.id),
+        ['dayLabel', 'dateText', 'subject', 'topicTitle', 'grade']);
+    expect(sheet.sheetMetadata.map((f) => f.value), ['DAY', 'DATE', 'SUBJECT', 'TOPIC', 'GRADE']);
+    expect(sheet.sheetMetadata.first.label, 'CUSTOM');
+    expect(sheet.sheetMetadata[1].labelId, isNull);
+    expect(() => sheet.sheetMetadata.clear(), throwsUnsupportedError);
+  });
+
   test('empty optional notes do not add a block', () {
     const entry = DailyPlanEntry(id: '', dayLabel: '', focus: '', content: '');
     final document = DailyPlanDocument.fromEntry(

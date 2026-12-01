@@ -403,48 +403,78 @@ class _PageWriter {
         followingHeight: followingHeight,
       );
 
-  List<_Span> _fieldSpans(String label, String value) => <_Span>[
-        _Span('$label :- ', bold: true, color: red),
-        _Span(value.isEmpty ? '—' : value),
-      ];
+  // Match the editor's 2:3 label/value columns. Each column advances on
+  // whole line boundaries; long labels and values may both span A4 pages.
+  static const _fieldSeparatorWidth = 24.0;
+  double get _labelWidth => (_width - _fieldSeparatorWidth) * 2 / 5;
+  double get _valueWidth => (_width - _fieldSeparatorWidth) * 3 / 5;
 
-  Future<void> field(String label, String value) => paragraph(
-        _paragraph(_fieldSpans(label, value), width: _width, fontSize: _bodySize),
-      );
+  (_ShapedParagraph, _ShapedParagraph) _fieldParagraphs(String label, String value) => (
+    _paragraph([_Span(label, bold: true, color: red)], width: _labelWidth, fontSize: _bodySize),
+    _paragraph([_Span(value.isEmpty ? '—' : value)], width: _valueWidth, fontSize: _bodySize),
+  );
 
-  /// Two metadata fields in the same order as the reference sheet. Very long
-  /// edited fields fall back to separate spanning paragraphs rather than clip.
-  Future<void> metadataRow(
-    String rightLabel,
-    String rightValue,
-    String leftLabel,
-    String leftValue,
-  ) async {
-    const gap = 8.0;
-    final cellWidth = (_width - gap) / 2;
-    final right = _paragraph(_fieldSpans(rightLabel, rightValue),
-        width: cellWidth, fontSize: _bodySize);
-    final left = _paragraph(_fieldSpans(leftLabel, leftValue),
-        width: cellWidth, fontSize: _bodySize);
-    final height = right.paragraph.height > left.paragraph.height
-        ? right.paragraph.height
-        : left.paragraph.height;
-    if (height > _bottom - margin) {
-      await field(rightLabel, rightValue);
-      await field(leftLabel, leftValue);
-      return;
+  double _fieldHeight(String label, String value) {
+    final (heading, body) = _fieldParagraphs(label, value);
+    return heading.paragraph.height > body.paragraph.height
+        ? heading.paragraph.height : body.paragraph.height;
+  }
+
+  Future<void> field(String label, String value) async {
+    final (heading, body) = _fieldParagraphs(label, value);
+    final columns = [heading, body];
+    final metrics = [for (final column in columns) column.paragraph.computeLineMetrics()];
+    final line = [0, 0];
+    final top = [0.0, 0.0];
+    final xs = [margin + _valueWidth + _fieldSeparatorWidth, margin];
+    final widths = [_labelWidth, _valueWidth];
+    var first = true;
+    while (line[0] < metrics[0].length || line[1] < metrics[1].length) {
+      final available = _bottom - _cursor;
+      final end = [line[0], line[1]];
+      final bottoms = [top[0], top[1]];
+      for (var column = 0; column < 2; column++) {
+        while (end[column] < metrics[column].length) {
+          final i = end[column];
+          final bottom = i == metrics[column].length - 1
+              ? columns[column].paragraph.height
+              : metrics[column][i].baseline + metrics[column][i].descent;
+          if (bottom - top[column] > available + 0.001) break;
+          bottoms[column] = bottom;
+          end[column]++;
+        }
+      }
+      if (end[0] == line[0] && end[1] == line[1]) {
+        if (_cursor > margin + 0.01) { await _newPage(); continue; }
+        throw StateError('A field line is taller than the available A4 page.');
+      }
+      var height = 0.0;
+      for (var column = 0; column < 2; column++) {
+        final h = bottoms[column] - top[column];
+        if (h > height) height = h;
+        if (end[column] == line[column]) continue;
+        final canvas = _canvas!;
+        canvas.save();
+        canvas.clipRect(ui.Rect.fromLTWH(xs[column], _cursor, widths[column], h));
+        canvas.drawParagraph(columns[column].paragraph, ui.Offset(xs[column], _cursor - top[column]));
+        canvas.restore();
+        for (var i = line[column]; i < end[column]; i++) {
+          _recordLine(columns[column], metrics[column][i], xs[column],
+              _cursor + metrics[column][i].baseline - top[column]);
+        }
+        line[column] = end[column];
+        top[column] = bottoms[column];
+      }
+      if (first && label.isNotEmpty) {
+        final separator = _paragraph([const _Span(' :- ', bold: true, color: red)],
+            width: _fieldSeparatorWidth, fontSize: _bodySize);
+        _canvas!.drawParagraph(separator.paragraph, ui.Offset(margin + _valueWidth, _cursor));
+      }
+      first = false;
+      _cursor += height;
+      if (line[0] < metrics[0].length || line[1] < metrics[1].length) await _newPage();
     }
-    if (_cursor + height > _bottom) await _newPage();
-    final rightX = margin + cellWidth + gap;
-    _canvas!.drawParagraph(right.paragraph, ui.Offset(rightX, _cursor));
-    _canvas!.drawParagraph(left.paragraph, ui.Offset(margin, _cursor));
-    for (final metric in right.paragraph.computeLineMetrics()) {
-      _recordLine(right, metric, rightX, _cursor + metric.baseline);
-    }
-    for (final metric in left.paragraph.computeLineMetrics()) {
-      _recordLine(left, metric, margin, _cursor + metric.baseline);
-    }
-    _cursor += height + 3;
+    _cursor += 4;
   }
 
   Future<void> cover(String? teacherName) async {
@@ -479,8 +509,12 @@ class _PageWriter {
         size: settings.headingFontSize * 1.5,
         align: ui.TextAlign.center,
         gap: 10);
-    for (final row in sheet.metadataRows) {
-      await metadataRow(row.right.label, row.right.value, row.left.label, row.left.value);
+    for (final item in sheet.sheetMetadata) {
+      if (item.labelId == null) {
+        if (item.value.isNotEmpty) await text(item.value, gap: 4);
+      } else {
+        await field(item.label, item.value);
+      }
     }
     final focus = sheet.focus;
     if (focus != null) await field(focus.label, focus.value);
@@ -502,9 +536,7 @@ class _PageWriter {
           var followingHeight = 0.0;
           if (following.every((item) => item.kind == DailyPlanBlockKind.field)) {
             for (final item in following) {
-              final shaped = _paragraph(_fieldSpans(item.label!, item.text),
-                  width: _width, fontSize: _bodySize);
-              followingHeight += shaped.paragraph.height + 3;
+              followingHeight += _fieldHeight(item.label!, item.text) + 4;
             }
           }
           await text(block.text, gap: 6, followingHeight: followingHeight);

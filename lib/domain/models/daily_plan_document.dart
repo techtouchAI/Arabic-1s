@@ -9,6 +9,7 @@ class DailyPlanDocument {
   DailyPlanDocument._({
     required this.title,
     required this.metadataRows,
+    required this.sheetMetadata,
     required this.focus,
     required this.separator,
     required this.blocks,
@@ -47,6 +48,14 @@ class DailyPlanDocument {
           ),
         ],
       ),
+      // Ordered like the editable sheet; the date has its own unlabeled row.
+      sheetMetadata: List<DailyPlanSheetField>.unmodifiable(<DailyPlanSheetField>[
+        DailyPlanSheetField('dayLabel', 'dayDate', label('dayDate', 'اليوم والتاريخ'), entry.dayLabel),
+        DailyPlanSheetField('dateText', null, '', entry.dateText),
+        DailyPlanSheetField('subject', 'subject', label('subject', 'المادة'), subject),
+        DailyPlanSheetField('topicTitle', 'topicTitle', label('topicTitle', 'الموضوع'), topic),
+        DailyPlanSheetField('grade', 'grade', label('grade', 'الصف والشعبة'), grade),
+      ]),
       focus: visibleColumns.contains('focus')
           ? DailyPlanField(label('focus', 'محور الدرس'), entry.focus)
           : null,
@@ -69,10 +78,20 @@ class DailyPlanDocument {
 
   final String title;
   final List<DailyPlanMetadataRow> metadataRows;
+  final List<DailyPlanSheetField> sheetMetadata;
   final DailyPlanField? focus;
   final String separator;
   final List<DailyPlanBlock> blocks;
   final bool completed;
+}
+
+/// A field's stable edit key, optional editable label key and displayed value.
+class DailyPlanSheetField {
+  const DailyPlanSheetField(this.id, this.labelId, this.label, this.value);
+  final String id;
+  final String? labelId;
+  final String label;
+  final String value;
 }
 
 class DailyPlanField {

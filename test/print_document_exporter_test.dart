@@ -54,13 +54,38 @@ void main() {
     expect(doc.findAllElements('w:bidi'), isNotEmpty);
     expect(doc.findAllElements('w:jc').any((e) => e.getAttribute('w:val') == 'right'), isTrue);
     expect(doc.findAllElements('w:lang').any((e) => e.getAttribute('w:bidi') == 'ar-IQ'), isTrue);
-    expect(doc.findAllElements('w:tbl').length, 4); // two metadata rows per topic
-    expect(doc.findAllElements('w:bidiVisual').length, 4);
+    expect(doc.findAllElements('w:tbl').length, 18); // nine sheet fields per topic
+    expect(doc.findAllElements('w:bidiVisual').length, 18);
     expect(doc.findAllElements('w:color').any((e) => e.getAttribute('w:val') == 'A13E2C'), isTrue);
     final one = document(await PrintDocumentExporter.plan(plans, StudyPlanMode.daily,
         topic: entry, bundle: DiskAssetBundle()));
     expect(text(one), isNot(contains('LAST TOPIC')));
     expect(one.findAllElements('w:br').where((e) => e.getAttribute('w:type') == 'page'), isEmpty);
+  });
+
+  test('daily Word follows the editable sheet order in separate cells', () async {
+    const entry = DailyPlanEntry(id: 'ordered', dayLabel: 'DAY', dateText: 'DATE',
+        focus: 'FOCUS', subject: 'SUBJECT', topicTitle: 'TOPIC', grade: 'GRADE',
+        sheetLabels: {'dayDate': 'CUSTOM LABEL'});
+    const plans = StudyPlans(annualRows: [], dailyEntries: [entry],
+        settings: StudyPlanSettings(visibleDailyColumns: {}));
+    final doc = document(await PrintDocumentExporter.plan(plans, StudyPlanMode.daily,
+        topic: entry, bundle: DiskAssetBundle()));
+    final body = text(doc);
+    final ordered = ['CUSTOM LABEL', 'DAY', 'DATE', 'المادة', 'SUBJECT',
+        'الموضوع', 'TOPIC', 'الصف والشعبة', 'GRADE'];
+    var previous = -1;
+    for (final item in ordered) {
+      final position = body.indexOf(item, previous + 1);
+      expect(position, greaterThan(previous), reason: item);
+      previous = position;
+    }
+    final firstRow = doc.findAllElements('w:tbl').first;
+    final cells = firstRow.findAllElements('w:tc').toList();
+    expect(cells, hasLength(2));
+    expect(cells[0].innerText, contains('CUSTOM LABEL'));
+    expect(cells[1].innerText, contains('DAY'));
+    expect(firstRow.findAllElements('w:bidiVisual'), isNotEmpty);
   });
 
   test('annual Word has repeated header and obeys visible columns', () async {

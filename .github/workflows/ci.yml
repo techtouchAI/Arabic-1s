@@ -337,10 +337,15 @@ jobs:
         env:
           LONG_QUESTION_PDF_FIXTURES: ${{ runner.temp }}/long-question-pdf
         run: flutter test test/long_question_pdf_test.dart --reporter expanded
+      - name: Generate long daily label and value fixture
+        env:
+          LONG_DAILY_FIELDS_FIXTURES: ${{ runner.temp }}/long-question-pdf
+        run: flutter test test/long_daily_fields_test.dart --reporter expanded
       - name: Check long synthetic PDFs in two readers
         run: |
-          python -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2
+          python -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2 Pillow==11.3.0
           python tools/inspect_long_question_pdf.py "$RUNNER_TEMP/long-question-pdf"
+          python tools/inspect_daily_fields_pdf.py "$RUNNER_TEMP/long-question-pdf"
       - name: Measure each daily renderer in three fresh test processes
         env:
           PDF_BENCH_OUTPUT: ${{ runner.temp }}/visual-pdf/benchmark
