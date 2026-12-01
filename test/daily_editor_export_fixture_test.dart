@@ -34,5 +34,5 @@ void main() {
     } finally {
       image.dispose();
     }
-  }, skip: output == null ? 'PDF_VISUAL_FIXTURES is not set' : false);
+  }, skip: output == null);
 }
