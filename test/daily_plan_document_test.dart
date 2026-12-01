@@ -94,7 +94,7 @@ void main() {
 
   test('sheet metadata follows editor order, preserves date and custom labels', () {
     const entry = DailyPlanEntry(id: 'ordered', dayLabel: 'DAY', dateText: 'DATE',
-      focus: 'FOCUS', subject: 'SUBJECT', topicTitle: 'TOPIC', grade: 'GRADE',
+      focus: 'FOCUS', subject: 'SUBJECT', topicTitle: 'TOPIC', grade: 'GRADE', content: 'CONTENT',
       sheetLabels: {'dayDate': 'CUSTOM'});
     final sheet = DailyPlanDocument.fromEntry(entry: entry, visibleColumns: const {});
     expect(sheet.sheetMetadata.map((f) => f.id),

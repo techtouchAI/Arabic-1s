@@ -12,7 +12,7 @@ void main() {
     final label = List.generate(80, (i) => 'LABEL${i.toString().padLeft(3, '0')}').join('\n');
     final value = List.generate(80, (i) => 'VALUE${i.toString().padLeft(3, '0')}').join('\n');
     final entry = DailyPlanEntry(id: 'long-fields', dayLabel: 'الأحد', focus: 'نحو',
-        warmup: value, sheetLabels: {'warmup': label});
+        content: 'محتوى', warmup: value, sheetLabels: {'warmup': label});
     final plans = StudyPlans(annualRows: const [], dailyEntries: [entry], settings: const StudyPlanSettings());
     final preview = <List<int>>[];
     await DailyPlanShapedPdf.previewPages(plans: plans, bundle: DiskAssetBundle(),

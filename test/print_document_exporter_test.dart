@@ -65,7 +65,7 @@ void main() {
 
   test('daily Word follows the editable sheet order in separate cells', () async {
     const entry = DailyPlanEntry(id: 'ordered', dayLabel: 'DAY', dateText: 'DATE',
-        focus: 'FOCUS', subject: 'SUBJECT', topicTitle: 'TOPIC', grade: 'GRADE',
+        focus: 'FOCUS', subject: 'SUBJECT', topicTitle: 'TOPIC', grade: 'GRADE', content: 'CONTENT',
         sheetLabels: {'dayDate': 'CUSTOM LABEL'});
     const plans = StudyPlans(annualRows: [], dailyEntries: [entry],
         settings: StudyPlanSettings(visibleDailyColumns: {}));
