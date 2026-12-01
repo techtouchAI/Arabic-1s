@@ -43,21 +43,21 @@ void main() {
     expect(calls, contains('topic-0'));
     expect(calls, isNot(contains('topic-199')));
     await tester.pumpWidget(const SizedBox.shrink());
-  });
+    await tester.pump();
 
-  testWidgets('superseded requests stop at a page boundary and never overlap', (tester) async {
+    // Replacing a preview cancels stale page callbacks and serializes work.
     final first = Completer<void>();
     var active = 0;
     var maxActive = 0;
     var acceptedOldPage = true;
-    var calls = 0;
-    Future<void> render({required StudyPlans plans, required AssetBundle bundle,
+    var blockedCalls = 0;
+    Future<void> blockedRender({required StudyPlans plans, required AssetBundle bundle,
         required bool cover, DailyPlanEntry? entry, String? teacherName,
         required bool Function(Uint8List) onPage}) async {
       active++;
       if (active > maxActive) maxActive = active;
-      calls++;
-      if (calls == 1) {
+      blockedCalls++;
+      if (blockedCalls == 1) {
         await first.future;
         acceptedOldPage = onPage(pixel);
       } else {
@@ -66,20 +66,19 @@ void main() {
       active--;
     }
     Widget view(Key key) => MaterialApp(home: Scaffold(body: DailyPlanPagedPreview(
-      key: key, plans: manyPlans(), bundle: rootBundle, teacherName: '', renderer: render,
+      key: key, plans: manyPlans(), bundle: rootBundle, teacherName: '', renderer: blockedRender,
     )));
     await tester.pumpWidget(view(const ValueKey('old')));
-    await tester.pump();
-    expect(calls, 1);
+    for (var i = 0; i < 10 && blockedCalls == 0; i++) { await tester.pump(); }
+    expect(blockedCalls, 1);
     await tester.pumpWidget(view(const ValueKey('new')));
     await tester.pump();
-    expect(calls, 1, reason: 'new job must wait for the in-flight page');
+    expect(blockedCalls, 1, reason: 'new job must wait for the in-flight page');
     first.complete();
-    await tester.pump();
-    await tester.pump();
+    for (var i = 0; i < 10 && blockedCalls < 2; i++) { await tester.pump(); }
     expect(acceptedOldPage, isFalse);
     expect(maxActive, 1);
-    expect(calls, greaterThanOrEqualTo(2));
+    expect(blockedCalls, greaterThanOrEqualTo(2));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }
