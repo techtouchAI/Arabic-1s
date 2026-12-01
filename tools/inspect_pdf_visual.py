@@ -88,7 +88,7 @@ def inspect(path, output):
                                                 'size_pt': [round(box.width, 1), round(box.height, 1)]})
                 pix = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
                 a = Image.frombytes('RGB', (pix.width, pix.height), pix.samples)
-                if path.stem in ('raster-short', 'raster-long', 'raster-bidi'):
+                if path.stem in ('raster-short', 'raster-long', 'raster-bidi') or (path.stem == 'raster-cover' and i == 0):
                     suffix = path.stem.removeprefix('raster-')
                     preview_path = output / f'lazy-{suffix}-page-{i + 1}.png'
                     if not preview_path.exists():

@@ -527,7 +527,9 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Continue'
-          flutter build windows --release 2>&1 | Tee-Object -FilePath windows-build.log
+          # Verbose output exposes the PDFium download/configure failure rather
+          # than only CMake's generic "Build step for pdfium failed" wrapper.
+          flutter build windows --release --verbose 2>&1 | Tee-Object -FilePath windows-build.log
           $status = $LASTEXITCODE
           if ($status -ne 0) {
             python tools/ci_report.py log windows-build.log

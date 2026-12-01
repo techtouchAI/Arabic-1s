@@ -95,6 +95,16 @@ void main() {
         },
       );
     }
+    await save('raster-cover', () => StudyPlanPdf.buildPlanPdfBytes(
+      mode: StudyPlanMode.daily, plans: plans, bundle: bundle, teacherName: 'معلم التجربة',
+    ));
+    await DailyPlanShapedPdf.previewPages(
+      plans: plans, bundle: bundle, cover: true, teacherName: 'معلم التجربة',
+      onPage: (png) {
+        File('${dir.path}/lazy-cover-page-1.png').writeAsBytesSync(png);
+        return true;
+      },
+    );
     const basic = DailyPlanEntry(id: 'basic', dayLabel: 'الأحد', focus: 'محور مخفي',
       topicTitle: 'عنوان أول', content: 'أَقْسَامُ الكَلام إِيمانٌ مُؤَكَّدٌ بِيئَةٌ وآيَةٌ.',
       specificGoal: 'هدف للتجربة', warmup: 'تمهيد', homework: 'HIDDENHOMEWORK');
