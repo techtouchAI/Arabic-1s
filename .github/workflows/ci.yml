@@ -108,12 +108,14 @@ jobs:
           python3 tools/ci_report.py test "$RUNNER_TEMP/tests.json" "$status"
           exit $status
       - name: Measure first daily preview pages in three fresh processes
-        env:
-          DAILY_PREVIEW_BENCHMARK: '1'
         run: |
+          set -e
           for iteration in 1 2 3; do
             echo "Daily preview measurement $iteration"
+            export DAILY_PREVIEW_BENCHMARK="$RUNNER_TEMP/preview-$iteration.json"
             flutter test test/daily_preview_benchmark_test.dart --reporter expanded
+            test -s "$DAILY_PREVIEW_BENCHMARK"
+            echo "::notice title=DAILY_PREVIEW_BENCHMARK::$(cat "$DAILY_PREVIEW_BENCHMARK")"
           done
       - name: Generate daily PDF review fixtures
         env:

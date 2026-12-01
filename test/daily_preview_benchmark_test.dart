@@ -28,7 +28,7 @@ void main() {
         entry: entries.first, onPage: (page) { pageCount++; bytes += page.length; return true; });
     elapsed.stop();
     expect(pageCount, greaterThanOrEqualTo(2));
-    stdout.writeln('::notice title=DAILY_PREVIEW_BENCHMARK::${jsonEncode({
+    final result = jsonEncode({
       'total_topics': entries.length,
       'topics_rendered': 1,
       'pages_rendered': pageCount,
@@ -37,7 +37,8 @@ void main() {
       'rss_before_bytes': before,
       'rss_after_bytes': ProcessInfo.currentRss,
       'process_max_rss_bytes': ProcessInfo.maxRss,
-    })}');
+    });
+    File(Platform.environment['DAILY_PREVIEW_BENCHMARK']!).writeAsStringSync(result);
   }, skip: Platform.environment['DAILY_PREVIEW_BENCHMARK'] == null,
       timeout: const Timeout(Duration(minutes: 3)));
 }
