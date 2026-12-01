@@ -23,6 +23,7 @@ abstract final class QuestionPrinter {
     final segments = parseUnderlinedSegments(text);
     return pw.RichText(
       textDirection: pw.TextDirection.rtl,
+      overflow: pw.TextOverflow.span,
       text: pw.TextSpan(
         style: style,
         children: <pw.InlineSpan>[
@@ -132,26 +133,18 @@ abstract final class QuestionPrinter {
                       q.options.isNotEmpty
                   ? '$numberPrefix${q.prompt.trim()} ( ${q.options.join(' – ')} )'
                   : '$numberPrefix${q.prompt.trim()}';
-              widgets.add(
-                pw.Padding(
-                  padding: pw.EdgeInsets.only(bottom: itemGap),
-                  child: pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: <pw.Widget>[
-                      _underlinedPdfText(promptText, boldStyle),
-                      if (plan.settings.includeAnswers &&
-                          q.displayAnswer.trim().isNotEmpty)
-                        pw.Padding(
-                          padding: const pw.EdgeInsets.only(right: 12, top: 2),
-                          child: _underlinedPdfText(
-                            'الجواب: ${q.displayAnswer}',
-                            baseStyle,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              );
+              // MultiPage can only split spanning widgets at the top level.
+              // Padding and nested columns hide that capability for long text.
+              widgets.add(_underlinedPdfText(promptText, boldStyle));
+              if (plan.settings.includeAnswers &&
+                  q.displayAnswer.trim().isNotEmpty) {
+                widgets.add(pw.SizedBox(height: 2));
+                widgets.add(_underlinedPdfText(
+                  'الجواب: ${q.displayAnswer}',
+                  baseStyle,
+                ));
+              }
+              widgets.add(pw.SizedBox(height: itemGap));
             }
           }
 
@@ -259,31 +252,19 @@ abstract final class QuestionPrinter {
               ),
             );
             if (summaryUnit.summary.trim().isNotEmpty) {
-              widgets.add(
-                pw.Padding(
-                  padding: pw.EdgeInsets.only(bottom: itemGap),
-                  child: _underlinedPdfText(
-                    summaryUnit.summary.trim(),
-                    baseStyle,
-                  ),
-                ),
-              );
+              widgets.add(_underlinedPdfText(
+                summaryUnit.summary.trim(), baseStyle,
+              ));
+              widgets.add(pw.SizedBox(height: itemGap));
             }
             for (final topic in summaryUnit.topics) {
-              widgets.add(
-                pw.Padding(
-                  padding: pw.EdgeInsets.only(top: headingGap, bottom: 4),
-                  child: _underlinedPdfText(topic.heading, topicStyle),
-                ),
-              );
+              widgets.add(pw.SizedBox(height: headingGap));
+              widgets.add(_underlinedPdfText(topic.heading, topicStyle));
+              widgets.add(pw.SizedBox(height: 4));
               for (final line in topic.lines) {
                 final text = line.isBullet ? '• ${line.text}' : line.text;
-                widgets.add(
-                  pw.Padding(
-                    padding: pw.EdgeInsets.only(bottom: itemGap),
-                    child: _underlinedPdfText(text, baseStyle),
-                  ),
-                );
+                widgets.add(_underlinedPdfText(text, baseStyle));
+                widgets.add(pw.SizedBox(height: itemGap));
               }
             }
           }
