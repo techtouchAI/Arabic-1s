@@ -53,7 +53,7 @@ class _RadialActionsState extends State<RadialActions> {
   /// starting at the reading-start side.
   double _angle(int index) {
     final count = widget.actions.length;
-    final start = 270 - _sweep / 2;
+    const start = 270 - _sweep / 2;
     return count < 2 ? 270 : start + index * _sweep / (count - 1);
   }
 

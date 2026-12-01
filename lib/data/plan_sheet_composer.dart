@@ -718,7 +718,7 @@ class _Composer {
             ui.Rect.fromLTWH(margin, margin, _width, bandHeight), const ui.Radius.circular(6)),
         ui.Paint()..color = teal,
       );
-      final titleTop = margin + 10;
+      const titleTop = margin + 10;
       canvas.drawParagraph(title.paragraph, ui.Offset(margin + 12, titleTop));
       _recordAllLines(title, margin + 12, titleTop);
       final subtitleTop = titleTop + title.paragraph.height + 4;
@@ -774,7 +774,7 @@ class _Composer {
             ..color = rule..style = ui.PaintingStyle.stroke..strokeWidth = 0.5);
           canvas.drawRect(ui.Rect.fromLTWH(margin + _width - 3, _cursor, 3, bannerHeight),
               ui.Paint()..color = teal);
-          final left = margin + _cellPadX;
+          const left = margin + _cellPadX;
           canvas.drawParagraph(banner.paragraph, ui.Offset(left, _cursor + headPad));
           _recordAllLines(banner, left, _cursor + headPad);
           _cursor += bannerHeight;
