@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:bayan/domain/models/study_plan.dart';
 import 'package:bayan/presentation/widgets/daily_plan_paged_preview.dart';
