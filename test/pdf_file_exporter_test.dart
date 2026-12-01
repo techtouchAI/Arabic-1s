@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:bayan/data/local/exam_document_exporter.dart';
 import 'package:bayan/data/local/pdf_file_exporter.dart';
 import 'package:flutter/foundation.dart';
