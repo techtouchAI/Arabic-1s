@@ -34,6 +34,7 @@ def inspect(path, prefixes, count=80):
                 finally:
                     page.close()
             other_text = ''.join(result)
+            print('::notice title=PDFIUM_SAMPLE::' + json.dumps({'file': path.name, 'sample': other_text[:500]}, ensure_ascii=True))
             for prefix in prefixes:
                 for i in range(count):
                     marker = f'{prefix}{i:03}'
