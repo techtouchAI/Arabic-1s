@@ -30,4 +30,24 @@ void main() {
     expect(split(first: 10, available: 100, following: 101), 20);
     expect(split(first: 10, available: 100, following: 100), 20);
   });
+
+  test('balances an already necessary last page without adding a page', () {
+    final bottoms = List<double>.generate(15, (i) => (i + 1) * 10.0);
+    final result = balancePenultimateParagraphBreak(
+      lineBottoms: bottoms, firstLine: 0, fittingEnd: 10, sourceTop: 0,
+      usedOnPage: 0, available: 100, pageCapacity: 100, followingHeight: 10,
+    );
+    expect(result, 8);
+    expect(150 - bottoms[result - 1] + 10, lessThanOrEqualTo(100));
+  });
+
+  test('does not change a break when remainder cannot fit on the next page', () {
+    final result = balancePenultimateParagraphBreak(
+      lineBottoms: List<double>.generate(30, (i) => (i + 1) * 10.0),
+      firstLine: 0, fittingEnd: 10, sourceTop: 0, usedOnPage: 0,
+      available: 100, pageCapacity: 100, followingHeight: 10,
+    );
+    expect(result, 10);
+  });
+
 }

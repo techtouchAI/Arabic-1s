@@ -370,6 +370,19 @@ class _PageWriter {
         );
         sourceBottom = bottoms[end - 1];
       }
+      if (end < metrics.length) {
+        final bottoms = <double>[
+          for (var i = 0; i < metrics.length; i++)
+            i == metrics.length - 1 ? paragraph.height : metrics[i].baseline + metrics[i].descent,
+        ];
+        end = balancePenultimateParagraphBreak(
+          lineBottoms: bottoms, firstLine: line, fittingEnd: end,
+          sourceTop: sourceTop, usedOnPage: _cursor - margin,
+          available: available, pageCapacity: _bottom - margin,
+          followingHeight: gap + followingHeight,
+        );
+        sourceBottom = bottoms[end - 1];
+      }
       final height = sourceBottom - sourceTop;
       final canvas = _canvas!;
       canvas.save();
