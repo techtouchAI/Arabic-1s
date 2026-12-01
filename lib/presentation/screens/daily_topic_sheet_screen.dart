@@ -4,6 +4,8 @@ import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 
 import '../../data/study_plan_pdf.dart';
+import '../../data/local/print_document_exporter.dart';
+import '../../data/local/exam_document_exporter.dart';
 import '../../domain/models/study_plan.dart';
 import '../state/app_state.dart';
 
@@ -58,6 +60,24 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> {
     }
   }
 
+  Future<void> _exportWord(DailyPlanEntry entry) async {
+    if (_printing) return;
+    final plans = AppScope.of(context).effectiveStudyPlans;
+    setState(() => _printing = true);
+    try {
+      final bytes = await PrintDocumentExporter.plan(plans, StudyPlanMode.daily, topic: entry);
+      // Do not use the user-provided id as a filesystem path.
+      final result = await PrintDocumentExporter.share(bytes, 'خطة_الموضوع.docx', 'خطة يومية');
+      if (mounted && result.kind != ExportOutcomeKind.cancelled) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تجهيز ملف Word')));
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذّر تصدير Word: $error')));
+    } finally {
+      if (mounted) setState(() => _printing = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
@@ -85,6 +105,11 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> {
       appBar: AppBar(
         title: Text(entry.dayLabel.isEmpty ? 'الموضوع' : entry.dayLabel),
         actions: <Widget>[
+          IconButton(
+            tooltip: 'تصدير الموضوع إلى Word',
+            icon: const Icon(Icons.description_outlined),
+            onPressed: _printing ? null : () => _exportWord(entry),
+          ),
           IconButton(
             tooltip: 'تعديل',
             icon: const Icon(Icons.edit_outlined),

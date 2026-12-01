@@ -281,6 +281,10 @@ void main() {
           await tester.pump();
         }
 
+        // The editable index is separate from the actual PDF page preview.
+        await tester.tap(find.byKey(const ValueKey<String>('toggle-plan-editor')));
+        await _settle(tester);
+
         // Switch to the requested plan via its TabBar tab.
         await tester.tap(find.text(mode.tab).first, warnIfMissed: false);
         await _settle(tester);
@@ -371,6 +375,9 @@ void main() {
       await tester.pump();
     }
 
+    await tester.tap(find.byKey(const ValueKey<String>('toggle-plan-editor')));
+    await _settle(tester);
+
     // Daily topic: open the first card's editor popup.
     final tabBar = find.byType(TabBar);
     await tester.tap(
@@ -433,8 +440,8 @@ void main() {
     await _settle(tester);
     expect(find.text('خيارات ال sheet'), findsOneWidget);
     expect(find.byType(DropdownButtonFormField<QuestionPrintFont>), findsOneWidget);
-    // The plan content stays in place (page is not split or pushed down).
-    expect(find.byKey(const ValueKey<String>('a4-sheet')), findsOneWidget);
+    // The actual PDF preview stays in place behind the options panel.
+    expect(find.byKey(const ValueKey<String>('plan-a4-pages')), findsOneWidget);
     // Long font names stay inside the (expanded) field — no horizontal overflow.
     await _settle(tester);
 

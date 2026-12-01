@@ -205,6 +205,11 @@ void main() {
       );
       await _settle(tester);
 
+      // Switch from the A4 PDF pages to the editable topic index.
+      expect(find.byKey(const ValueKey<String>('plan-a4-pages')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey<String>('toggle-plan-editor')));
+      await _settle(tester);
+
       final first = state.studyPlans.plans.dailyEntries.first;
       final topic = find.byKey(ValueKey<String>('daily-topic-${first.id}'));
       await tester.ensureVisible(topic);

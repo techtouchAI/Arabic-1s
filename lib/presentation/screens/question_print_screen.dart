@@ -7,6 +7,8 @@ import '../../core/widgets/app_page.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/section_header.dart';
 import '../../data/local/question_pdf.dart';
+import '../../data/local/print_document_exporter.dart';
+import '../../data/local/exam_document_exporter.dart';
 import '../../domain/models/question_print_settings.dart';
 import '../../domain/services/exam_bank_picker.dart';
 import '../../domain/services/question_print_plan.dart';
@@ -138,6 +140,27 @@ class _QuestionPrintScreenState extends State<QuestionPrintScreen> {
     }
   }
 
+  Future<void> _exportWord(QuestionPrintPlan questions, StudentSummaryPlan summary,
+      String partTitle, bool questionsMode) async {
+    if (_printing || (questionsMode ? questions.isEmpty : summary.isEmpty)) return;
+    setState(() => _printing = true);
+    try {
+      final bytes = questionsMode
+          ? await PrintDocumentExporter.questions(questions, partTitle)
+          : await PrintDocumentExporter.summary(summary, partTitle);
+      final result = await PrintDocumentExporter.share(bytes,
+          questionsMode ? 'أسئلة_المراجعة.docx' : 'ملخص_الطالب.docx',
+          questionsMode ? 'أسئلة المراجعة' : 'ملخص الطالب');
+      if (mounted && result.kind != ExportOutcomeKind.cancelled) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تجهيز ملف Word')));
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذّر تصدير Word: $error')));
+    } finally {
+      if (mounted) setState(() => _printing = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
@@ -170,7 +193,16 @@ class _QuestionPrintScreenState extends State<QuestionPrintScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('ملخص للطالب (PDF A4)'),
-        actions: const <Widget>[TextScaleControls()],
+        actions: <Widget>[
+          IconButton(
+            key: const ValueKey<String>('export-questions-word'),
+            tooltip: 'تصدير Word',
+            icon: const Icon(Icons.description_outlined),
+            onPressed: activeEmpty || _printing || settings == null ? null
+                : () => _exportWord(questionsPlan, summaryPlan, state.partTitle, isQuestionsMode),
+          ),
+          const TextScaleControls(),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.only(bottom: AppSpacing.xxl),

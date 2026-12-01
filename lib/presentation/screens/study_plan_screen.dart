@@ -22,6 +22,8 @@ import '../../core/utils/arabic_text.dart';
 import '../../core/widgets/app_page.dart';
 import '../../core/widgets/section_header.dart';
 import '../../data/study_plan_pdf.dart';
+import '../../data/local/print_document_exporter.dart';
+import '../../data/local/exam_document_exporter.dart';
 import '../../domain/models/question_print_settings.dart';
 import '../../domain/models/study_plan.dart';
 import '../state/app_state.dart';
@@ -37,6 +39,7 @@ class StudyPlanScreen extends StatefulWidget {
 class _StudyPlanScreenState extends State<StudyPlanScreen> {
   StudyPlanMode _mode = StudyPlanMode.annual;
   bool _printing = false;
+  bool _showPages = true;
   bool _initRequested = false;
 
   @override
@@ -86,6 +89,25 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
       if (mounted) {
         setState(() => _printing = false);
       }
+    }
+  }
+
+  Future<void> _exportWord() async {
+    if (_printing || !AppScope.of(context).studyPlans.isLoaded) return;
+    final plans = _plans;
+    final mode = _mode;
+    final teacherName = AppScope.of(context).teacherProfile.teacherName;
+    setState(() => _printing = true);
+    try {
+      final bytes = await PrintDocumentExporter.plan(plans, mode, teacherName: teacherName);
+      final result = await PrintDocumentExporter.share(bytes, '${mode.id}_plan.docx', mode.label);
+      if (mounted && result.kind != ExportOutcomeKind.cancelled) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تجهيز ملف Word')));
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذّر تصدير Word: $error')));
+    } finally {
+      if (mounted) setState(() => _printing = false);
     }
   }
 
@@ -269,6 +291,11 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
         title: const Text('الخطط الدراسية'),
         actions: <Widget>[
           IconButton(
+            tooltip: 'تصدير الخطة إلى Word',
+            icon: const Icon(Icons.description_outlined),
+            onPressed: _printing ? null : _exportWord,
+          ),
+          IconButton(
             tooltip: 'خيارات الطباعة',
             icon: const Icon(Icons.tune),
             onPressed: _openPrintOptions,
@@ -321,6 +348,12 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
                 spacing: AppSpacing.xs,
                 children: <Widget>[
                   IconButton.outlined(
+                    key: const ValueKey<String>('toggle-plan-editor'),
+                    tooltip: _showPages ? 'تعديل عناصر الخطة' : 'معاينة صفحات A4',
+                    icon: Icon(_showPages ? Icons.edit_note : Icons.picture_as_pdf_outlined),
+                    onPressed: () => setState(() => _showPages = !_showPages),
+                  ),
+                  IconButton.outlined(
                     tooltip: 'إعادة الضبط',
                     icon: const Icon(Icons.refresh),
                     onPressed: _reset,
@@ -338,13 +371,30 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
               ),
             ),
             Expanded(
-              child: _PlanDisplay(
-                mode: _mode,
-                plans: _plans,
-                onEditAnnual: _openAnnualEditor,
-                onEditDaily: _openDailyEditor,
-                onOpenDaily: _openDailyTopic,
-              ),
+              child: _showPages
+                  ? PdfPreview(
+                      key: const ValueKey<String>('plan-a4-pages'),
+                      initialPageFormat: PdfPageFormat.a4,
+                      canChangePageFormat: false,
+                      canChangeOrientation: false,
+                      canDebug: false,
+                      useActions: false,
+                      shouldRepaint: true,
+                      maxPageWidth: 860,
+                      build: (_) => StudyPlanPdf.buildPlanPdfBytes(
+                        mode: _mode,
+                        plans: _plans,
+                        bundle: rootBundle,
+                        teacherName: state.teacherProfile.teacherName,
+                      ),
+                    )
+                  : _PlanDisplay(
+                      mode: _mode,
+                      plans: _plans,
+                      onEditAnnual: _openAnnualEditor,
+                      onEditDaily: _openDailyEditor,
+                      onOpenDaily: _openDailyTopic,
+                    ),
             ),
           ],
         ),
