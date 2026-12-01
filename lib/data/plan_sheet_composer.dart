@@ -719,7 +719,7 @@ class _Composer {
         ui.Paint()..color = teal,
       );
       const titleTop = margin + 10;
-      canvas.drawParagraph(title.paragraph, ui.Offset(margin + 12, titleTop));
+      canvas.drawParagraph(title.paragraph, const ui.Offset(margin + 12, titleTop));
       _recordAllLines(title, margin + 12, titleTop);
       final subtitleTop = titleTop + title.paragraph.height + 4;
       canvas.drawParagraph(subtitle.paragraph, ui.Offset(margin + 12, subtitleTop));
