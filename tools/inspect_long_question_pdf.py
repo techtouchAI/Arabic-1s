@@ -33,13 +33,16 @@ def inspect(path, prefixes, count=80):
                         text_page.close()
                 finally:
                     page.close()
-            other_text = ''.join(result)
-            print('::notice title=PDFIUM_SAMPLE::' + json.dumps({'file': path.name, 'sample': other_text[:500]}, ensure_ascii=True))
+            other_text = '\n'.join(result)
             for prefix in prefixes:
                 for i in range(count):
                     marker = f'{prefix}{i:03}'
-                    if other_text.count(marker) != 1:
-                        errors.append(f'{path.name}: PDFium {marker} count={other_text.count(marker)}')
+                    # PDFium's RTL extraction reverses the marker's LTR prefix
+                    # relative to its digits (Q000 -> 000Q) in this fixture.
+                    alternate = f'{i:03}{prefix}'
+                    matches = other_text.count(marker) + other_text.count(alternate)
+                    if matches != 1:
+                        errors.append(f'{path.name}: PDFium {marker} count={matches}')
         return {'pages': len(pdf), 'errors': errors}
 
 

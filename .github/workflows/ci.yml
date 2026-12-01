@@ -364,6 +364,12 @@ jobs:
           name: pdf-visual-comparison
           path: ${{ runner.temp }}/visual-pdf/
           if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: long-question-pdf-screening
+          path: ${{ runner.temp }}/long-question-pdf/
+          if-no-files-found: ignore
 
   pdf-reference-pages:
     name: PDF reference pages — ${{ matrix.fixture }}
