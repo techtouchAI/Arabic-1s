@@ -333,6 +333,15 @@ jobs:
           status=$?
           python3 tools/ci_report.py test "$RUNNER_TEMP/visual-fixture.json" "$status"
           exit $status
+      - name: Capture actual editable sheet reference
+        env:
+          PDF_VISUAL_FIXTURES: ${{ runner.temp }}/visual-pdf
+        run: |
+          set +e
+          flutter test test/daily_editor_export_fixture_test.dart --reporter json > "$RUNNER_TEMP/editor-fixture.json" 2>&1
+          status=$?
+          python3 tools/ci_report.py test "$RUNNER_TEMP/editor-fixture.json" "$status"
+          exit $status
       - name: Generate long question, answer and summary PDFs
         env:
           LONG_QUESTION_PDF_FIXTURES: ${{ runner.temp }}/long-question-pdf
@@ -368,6 +377,7 @@ jobs:
         run: |
           python -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2 Pillow==11.3.0
           python tools/inspect_pdf_visual.py "$RUNNER_TEMP/visual-pdf"
+          python tools/compare_daily_editor_fixture.py "$RUNNER_TEMP/visual-pdf"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
