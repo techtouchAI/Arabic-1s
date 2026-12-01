@@ -3,18 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 
-import '../../core/theme/app_colors.dart';
-import '../../core/theme/dimens.dart';
 import '../../data/study_plan_pdf.dart';
 import '../../domain/models/study_plan.dart';
 import '../state/app_state.dart';
-import '../widgets/daily_topic_page.dart';
 
-/// Full-screen A4-style sheet for a single daily-plan topic, opened by
-/// tapping a topic in the daily plan list. It is arranged exactly like one
-/// page of the sample خطة يومية file, the entry is re-read from [AppScope]
-/// on every build (edits made in the popup editor show up live), and the
-/// topic can be exported as its own PDF.
+/// A4 PDF preview of one daily topic. The preview and printing both use the
+/// exact same PDF builder; edits and shared font settings are read live.
 class DailyTopicSheetScreen extends StatefulWidget {
   const DailyTopicSheetScreen({
     super.key,
@@ -85,11 +79,7 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> {
       return const Scaffold(body: SizedBox.shrink());
     }
 
-    final settings = state.effectiveStudyPlans.settings;
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final paper = isDark ? AppColors.nightElevated : AppColors.paperElevated;
-    final border = isDark ? AppColors.nightBorder : AppColors.border;
+    final plans = state.effectiveStudyPlans;
 
     return Scaffold(
       appBar: AppBar(
@@ -114,37 +104,17 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> {
         ],
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 860),
-              child: LayoutBuilder(
-                builder: (BuildContext context, BoxConstraints constraints) {
-                  return Container(
-                    key: const ValueKey<String>('a4-topic-sheet'),
-                    constraints: BoxConstraints(
-                      minHeight: constraints.maxWidth * 297 / 210,
-                    ),
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    decoration: BoxDecoration(
-                      color: paper,
-                      borderRadius: BorderRadius.circular(AppRadii.lg),
-                      border: Border.all(color: border),
-                    ),
-                    child: DailyTopicPage(
-                      entry: entry,
-                      visible: settings.visibleDailyColumns,
-                      headingSize: settings.headingFontSize.toDouble(),
-                      bodySize: settings.bodyFontSize.toDouble(),
-                      lineSpacing: settings.lineSpacing,
-                      paper: paper,
-                      border: border,
-                    ),
-                  );
-                },
-              ),
-            ),
+        child: PdfPreview(
+          key: const ValueKey<String>('a4-topic-sheet'),
+          initialPageFormat: PdfPageFormat.a4,
+          canChangePageFormat: false,
+          canChangeOrientation: false,
+          canDebug: false,
+          useActions: false,
+          shouldRepaint: true,
+          maxPageWidth: 860,
+          build: (_) => StudyPlanPdf.buildTopicPdfBytes(
+            entry: entry, plans: plans, bundle: rootBundle,
           ),
         ),
       ),

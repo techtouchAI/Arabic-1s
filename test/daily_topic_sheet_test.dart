@@ -6,6 +6,8 @@ import 'package:bayan/presentation/screens/daily_topic_sheet_screen.dart';
 import 'package:bayan/presentation/widgets/daily_topic_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf/pdf.dart';
+import 'package:printing/printing.dart';
 
 import 'test_harness.dart';
 
@@ -224,25 +226,13 @@ void main() {
         matching: find.byKey(const ValueKey<String>('a4-topic-sheet')),
       );
       expect(paper, findsOneWidget);
-      final paperSize = tester.getSize(paper);
-      expect(paperSize.height, greaterThanOrEqualTo(paperSize.width * 297 / 210));
-
-      // The arranged headings and the complete content are on the sheet.
-      expect(
-        find.descendant(
-          of: sheet,
-          matching: find.text(DailyPlanSheetDefaults.title),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: sheet, matching: find.text('العرض :-')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: sheet, matching: find.text(first.content)),
-        findsOneWidget,
-      );
+      // The screen previews the same PDF generator used for printing rather
+      // than a separately laid out Flutter page.
+      final preview = tester.widget<PdfPreview>(paper);
+      expect(preview.initialPageFormat, PdfPageFormat.a4);
+      expect(preview.canChangePageFormat, isFalse);
+      final bytes = await preview.build(PdfPageFormat.a4);
+      expect(String.fromCharCodes(bytes.take(4)), '%PDF');
       expect(
         find.descendant(of: sheet, matching: find.byTooltip('طباعة الموضوع')),
         findsOneWidget,

@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:bayan/data/daily_plan_native_pdf.dart';
-import 'package:bayan/data/study_plan_pdf.dart';
+import 'package:bayan/data/daily_plan_shaped_pdf.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'pdf_visual_fixture_test.dart' as reference;
@@ -19,8 +19,8 @@ void main() {
     final before = ProcessInfo.currentRss;
     final clock = Stopwatch()..start();
     final bytes = switch (engine) {
-      'raster' => await StudyPlanPdf.buildTopicPdfBytes(
-          entry: reference.longEntry, plans: reference.plans, bundle: DiskAssetBundle()),
+      'raster' => await DailyPlanShapedPdf.build(
+          entries: [reference.longEntry], plans: reference.plans, bundle: DiskAssetBundle(), includeCover: false),
       'vector' => await DailyPlanNativePdf.build(
           entries: [reference.longEntry], plans: reference.plans, bundle: DiskAssetBundle(),
           includeCover: false, libraryPath: library),

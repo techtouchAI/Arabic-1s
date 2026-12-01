@@ -20,7 +20,7 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../core/utils/arabic_text.dart';
 import '../domain/models/study_plan.dart';
-import 'daily_plan_shaped_pdf.dart';
+import 'local/daily_plan_pdf.dart';
 
 class StudyPlanPdf {
   const StudyPlanPdf._();
@@ -78,7 +78,7 @@ class StudyPlanPdf {
     }
 
     if (mode == StudyPlanMode.daily) {
-      return DailyPlanShapedPdf.build(
+      return DailyPlanPdf.build(
         plans: plans,
         bundle: bundle,
         entries: plans.dailyEntries,
@@ -204,7 +204,7 @@ class StudyPlanPdf {
       );
     }
 
-    return DailyPlanShapedPdf.build(
+    return DailyPlanPdf.build(
       plans: plans,
       bundle: bundle,
       entries: <DailyPlanEntry>[entry],

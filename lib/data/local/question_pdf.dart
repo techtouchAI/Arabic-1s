@@ -7,16 +7,15 @@ import '../../core/utils/arabic_text.dart';
 import '../../domain/models/library.dart';
 import '../../domain/models/question_print_settings.dart';
 import '../../domain/services/question_print_plan.dart';
+import 'pdf_print_style.dart';
 
 abstract final class QuestionPrinter {
   static Future<(pw.Font, pw.Font)> _loadFonts(
     QuestionPrintSettings settings,
     AssetBundle? bundle,
   ) async {
-    final effectiveBundle = bundle ?? rootBundle;
-    final regularData = await effectiveBundle.load(settings.font.regularAsset);
-    final boldData = await effectiveBundle.load(settings.font.boldAsset);
-    return (pw.Font.ttf(regularData), pw.Font.ttf(boldData));
+    final style = await PdfPrintStyle.load(settings, bundle ?? rootBundle);
+    return (style.regular, style.bold);
   }
 
   static pw.Widget _underlinedPdfText(String text, pw.TextStyle style) {

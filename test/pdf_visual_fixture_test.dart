@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:bayan/data/daily_plan_native_pdf.dart';
+import 'package:bayan/data/daily_plan_shaped_pdf.dart';
 import 'package:bayan/data/local/question_pdf.dart';
 import 'package:bayan/data/study_plan_pdf.dart';
 import 'package:bayan/domain/services/question_print_plan.dart';
@@ -73,15 +74,24 @@ void main() {
       };
       File('${dir.path}/$name.pdf').writeAsBytesSync(bytes);
     }
-    await save('raster-short', () => StudyPlanPdf.buildTopicPdfBytes(entry: shortEntry, plans: plans, bundle: bundle));
-    await save('raster-long', () => StudyPlanPdf.buildTopicPdfBytes(entry: longEntry, plans: plans, bundle: bundle));
-    await save('raster-bidi', () => StudyPlanPdf.buildTopicPdfBytes(entry: bidiEntry, plans: plans, bundle: bundle));
+    for (final entry in <DailyPlanEntry>[shortEntry, longEntry, bidiEntry]) {
+      final suffix = entry.id.substring('visual-'.length);
+      await save('daily-$suffix', () => StudyPlanPdf.buildTopicPdfBytes(entry: entry, plans: plans, bundle: bundle));
+      // Keep the previous image renderer explicitly as research only, never as
+      // the production result now that daily plans use the question engine.
+      await save('raster-$suffix', () => DailyPlanShapedPdf.build(
+        entries: [entry], plans: plans, bundle: bundle, includeCover: false,
+      ));
+    }
     const basic = DailyPlanEntry(id: 'basic', dayLabel: 'الأحد', focus: 'محور مخفي',
       topicTitle: 'عنوان أول', content: 'أَقْسَامُ الكَلام إِيمانٌ مُؤَكَّدٌ بِيئَةٌ وآيَةٌ.',
       specificGoal: 'هدف للتجربة', warmup: 'تمهيد', homework: 'HIDDENHOMEWORK');
     const basicPlans = StudyPlans(annualRows: [], dailyEntries: [basic],
       settings: StudyPlanSettings(lineSpacing: 5, visibleDailyColumns: {}));
-    await save('raster-basic', () => StudyPlanPdf.buildTopicPdfBytes(entry: basic, plans: basicPlans, bundle: bundle));
+    await save('daily-basic', () => StudyPlanPdf.buildTopicPdfBytes(entry: basic, plans: basicPlans, bundle: bundle));
+    await save('raster-basic', () => DailyPlanShapedPdf.build(
+      entries: [basic], plans: basicPlans, bundle: bundle, includeCover: false,
+    ));
     if (native != null) {
       try {
         await save('vector-basic', () => DailyPlanNativePdf.build(
@@ -122,7 +132,7 @@ void main() {
     File('${dir.path}/candidate-errors.json').writeAsStringSync(jsonEncode(candidateErrors));
   }, skip: skipped, timeout: const Timeout(Duration(minutes: 5)));
 
-  testWidgets('capture the actual daily topic preview with bundled fonts', (tester) async {
+  testWidgets('capture the previous raster preview for research only', (tester) async {
     final bundle = DiskAssetBundle();
     final loader = FontLoader(settings.font.family)
       ..addFont(bundle.load(settings.font.regularAsset))

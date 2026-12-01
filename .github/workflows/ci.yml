@@ -305,7 +305,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        fixture: [raster-basic, raster-short, raster-long, raster-bidi, vector-basic, vector-short, vector-long, vector-bidi, annual-table, questions]
+        fixture: [daily-basic, daily-short, daily-long, daily-bidi, raster-basic, raster-short, raster-long, raster-bidi, vector-basic, vector-short, vector-long, vector-bidi, annual-table, questions]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
