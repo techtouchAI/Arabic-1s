@@ -156,6 +156,7 @@ jobs:
           curl -fL --retry 3 -o /tmp/flutter.tar.xz "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
           tar xf /tmp/flutter.tar.xz -C "$HOME"
       - name: Configure Flutter and LibreOffice
+        timeout-minutes: 12
         run: |
           echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
           git config --global --add safe.directory "$HOME/flutter"
@@ -176,6 +177,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/word-render/lo-profile"
           libreoffice -env:UserInstallation="file://$RUNNER_TEMP/word-render/lo-profile" --headless --convert-to pdf --outdir "$RUNNER_TEMP/word-render" "$RUNNER_TEMP/word-render"/*.docx
           python3 tools/inspect_word_render.py "$RUNNER_TEMP/word-render"
+          echo "::notice title=WORD_RENDER_SCREENING::$(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1])), separators=(",", ":")))' "$RUNNER_TEMP/word-render/screening.json")"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
