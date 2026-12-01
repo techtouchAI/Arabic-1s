@@ -1,14 +1,11 @@
 import 'package:bayan/app.dart';
 import 'package:bayan/core/theme/app_colors.dart';
 import 'package:bayan/domain/models/library.dart';
-import 'package:bayan/domain/models/question_print_settings.dart';
 import 'package:bayan/domain/models/study_plan.dart';
 import 'package:bayan/presentation/screens/daily_topic_sheet_screen.dart';
 import 'package:bayan/presentation/widgets/daily_topic_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pdf/pdf.dart';
-import 'package:printing/printing.dart';
 
 import 'test_harness.dart';
 
@@ -206,10 +203,9 @@ void main() {
       );
       await _settle(tester);
 
-      // Switch from the A4 PDF pages to the editable topic index.
-      expect(find.byKey(const ValueKey<String>('plan-a4-pages')), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey<String>('toggle-plan-editor')));
-      await _settle(tester);
+      // Daily opens directly to the lazy title index.
+      expect(find.byKey(const ValueKey<String>('daily-title-list')), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('plan-a4-pages')), findsNothing);
 
       final first = state.studyPlans.plans.dailyEntries.first;
       final topic = find.byKey(ValueKey<String>('daily-topic-${first.id}'));
@@ -232,35 +228,28 @@ void main() {
         matching: find.byKey(const ValueKey<String>('a4-topic-sheet')),
       );
       expect(paper, findsOneWidget);
-      // The screen previews the same PDF generator used for printing rather
-      // than a separately laid out Flutter page.
-      final previewFinder = find.descendant(of: paper, matching: find.byType(PdfPreview));
-      final preview = tester.widget<PdfPreview>(previewFinder);
-      expect(preview.initialPageFormat, PdfPageFormat.a4);
-      expect(preview.canChangePageFormat, isFalse);
-      final bytes = await tester.runAsync(() async => preview.build(PdfPageFormat.a4));
-      expect(bytes, isNotNull);
-      expect(String.fromCharCodes(bytes!.take(4)), '%PDF');
+      // Editing occurs in the sheet itself and updates the plan model.
+      final dayField = find.descendant(
+        of: find.byKey(const ValueKey<String>('editable-dayLabel')),
+        matching: find.byType(TextField),
+      );
+      await tester.ensureVisible(dayField);
+      await tester.enterText(dayField, 'يوم معدّل');
+      await _settle(tester);
+      expect(state.studyPlans.plans.dailyEntries.first.dayLabel, 'يوم معدّل');
+      tester.testTextInput.hide();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await _settle(tester);
       expect(find.descendant(of: sheet, matching: find.byTooltip('تصدير الموضوع إلى Word')), findsOneWidget);
-      // Rebuilding for unrelated screen settings must not rerasterize a long
-      // document; changing the shared font must invalidate the PDF snapshot.
-      state.setTextScale(1.3);
+      expect(find.descendant(of: sheet, matching: find.byTooltip('تنزيل الموضوع PDF')), findsOneWidget);
+      await tester.tap(find.byTooltip('خيارات الورقة'));
       await _settle(tester);
-      expect(tester.widget<PdfPreview>(previewFinder).build, same(preview.build));
-      state.setAppFont(state.appFont == QuestionPrintFont.amiri
-          ? QuestionPrintFont.plex : QuestionPrintFont.amiri);
+      expect(find.byTooltip('تكبير وتصغير'), findsOneWidget);
+      expect(find.byTooltip('توسيط الورقة'), findsOneWidget);
+      expect(find.byTooltip('تعديل'), findsOneWidget);
+      expect(find.byTooltip('إغلاق خيارات الورقة'), findsOneWidget);
+      await tester.tap(find.byTooltip('إغلاق خيارات الورقة'));
       await _settle(tester);
-      final updatedPreview = tester.widget<PdfPreview>(previewFinder);
-      expect(updatedPreview.build, isNot(same(preview.build)));
-      expect(updatedPreview.key, isNot(preview.key));
-      expect(
-        find.descendant(of: sheet, matching: find.byTooltip('طباعة الموضوع')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: sheet, matching: find.byTooltip('تعديل')),
-        findsOneWidget,
-      );
 
       // Back returns to the plan sheet.
       await tester.tap(
@@ -272,7 +261,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump();
       expect(find.byType(DailyTopicSheetScreen), findsNothing);
-      expect(find.byKey(const ValueKey<String>('a4-sheet')), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('daily-title-list')), findsOneWidget);
     },
   );
 }

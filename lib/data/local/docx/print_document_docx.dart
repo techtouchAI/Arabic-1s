@@ -32,6 +32,24 @@ class PrintDocumentDocx {
         centered: centered, underlines: underlines));
   }
 
+  /// A labeled RTL field preserves the logical Unicode value and colors the label.
+  void field(String label, String value) {
+    _body.write(_paragraph(value.isEmpty ? '—' : value, fieldLabel: label));
+  }
+
+  /// The daily PDF places these metadata fields in two columns. Use a fixed,
+  /// borderless RTL table so Word can reflow long values without clipping.
+  void metadataRow(String rightLabel, String rightValue, String leftLabel, String leftValue) {
+    const cellWidth = 5233;
+    String cell(String label, String value) => '<w:tc><w:tcPr>'
+        '<w:tcW w:w="$cellWidth" w:type="dxa"/></w:tcPr>'
+        '${_paragraph(value.isEmpty ? '—' : value, fieldLabel: label)}</w:tc>';
+    _body.write('<w:tbl><w:tblPr><w:tblW w:w="10466" w:type="dxa"/>'
+        '<w:bidiVisual/><w:tblLayout w:type="fixed"/></w:tblPr>'
+        '<w:tblGrid><w:gridCol w:w="$cellWidth"/><w:gridCol w:w="$cellWidth"/></w:tblGrid>'
+        '<w:tr>${cell(rightLabel, rightValue)}${cell(leftLabel, leftValue)}</w:tr></w:tbl>');
+  }
+
   void pageBreak() => _body.write('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
 
   void table(List<String> headings, List<List<String>> rows, List<double> weights) {
@@ -64,30 +82,34 @@ class PrintDocumentDocx {
   }
 
   String _paragraph(String text, {bool heading = false, bool bold = false,
-      bool centered = false, bool underlines = false}) {
+      bool centered = false, bool underlines = false, String? fieldLabel}) {
     final size = (heading ? headingSize : bodySize) * 2;
     final family = _escape(font.wordFamily);
     final segments = underlines ? parseUnderlinedSegments(text) : null;
     final runs = StringBuffer();
-    void addRun(String value, bool underline) {
+    void addRun(String value, bool underline, {bool label = false}) {
       final content = value.replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n');
       for (var i = 0; i < content.length; i++) {
         if (i > 0) runs.write('<w:r><w:br/></w:r>');
         runs.write('<w:r><w:rPr><w:rFonts w:ascii="$family" w:hAnsi="$family" w:cs="$family"/>'
-            '<w:rtl/><w:sz w:val="$size"/><w:szCs w:val="$size"/>'
-            '${(bold || heading) ? '<w:b/><w:bCs/>' : ''}'
-            '${underline ? '<w:u w:val="single"/>' : ''}</w:rPr>'
+            '${(bold || heading || label) ? '<w:b/><w:bCs/>' : ''}'
+            '${label ? '<w:color w:val="A13E2C"/>' : ''}'
+            '<w:sz w:val="$size"/><w:szCs w:val="$size"/>'
+            '${underline ? '<w:u w:val="single"/>' : ''}'
+            '<w:rtl/><w:lang w:bidi="ar-IQ"/></w:rPr>'
             '<w:t xml:space="preserve">${_escape(content[i])}</w:t></w:r>');
       }
     }
+    if (fieldLabel != null) addRun('$fieldLabel :- ', false, label: true);
     if (segments == null) { addRun(text, false); } else {
       for (final segment in segments) { addRun(segment.text, segment.underlined); }
     }
     final after = compact ? 40 : 100;
     // Word's "atLeast" line height is in twentieths of a point.
     final line = ((heading ? headingSize : bodySize) * 1.2 * 20 + extraLineSpacing * 20).round();
-    return '<w:p><w:pPr><w:bidi/>${centered ? '<w:jc w:val="center"/>' : ''}'
-        '<w:spacing w:after="$after" w:line="$line" w:lineRule="atLeast"/></w:pPr>$runs</w:p>';
+    return '<w:p><w:pPr><w:bidi/>'
+        '<w:spacing w:after="$after" w:line="$line" w:lineRule="atLeast"/>'
+        '<w:jc w:val="${centered ? 'center' : 'right'}"/></w:pPr>$runs</w:p>';
   }
 
   Uint8List save() {

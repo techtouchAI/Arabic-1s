@@ -32,7 +32,7 @@ class DailyPlanDocument {
     final aids = entry.aids.isEmpty ? DailyPlanSheetDefaults.aids : entry.aids;
 
     return DailyPlanDocument._(
-      title: DailyPlanSheetDefaults.title,
+      title: entry.sheetTitle,
       metadataRows: List<DailyPlanMetadataRow>.unmodifiable(
         <DailyPlanMetadataRow>[
           DailyPlanMetadataRow(

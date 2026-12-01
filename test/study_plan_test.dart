@@ -538,6 +538,7 @@ void main() {
       );
       final edited = entry.copyWith(
         dateText: '٢ شعبان ١٤٤٧',
+        sheetTitle: 'عنوان قابل للتعديل',
         subject: 'اللغة العربية',
         topicTitle: 'درس مخصص',
         grade: 'الأول',
@@ -551,6 +552,7 @@ void main() {
       );
 
       expect(edited.dateText, '٢ شعبان ١٤٤٧');
+      expect(edited.sheetTitle, 'عنوان قابل للتعديل');
       expect(edited.subject, 'اللغة العربية');
       expect(edited.topicTitle, 'درس مخصص');
       expect(edited.generalGoals, 'أهداف مخصصة');

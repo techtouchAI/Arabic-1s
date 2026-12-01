@@ -358,6 +358,7 @@ class DailyPlanEntry {
     required this.id,
     required this.dayLabel,
     this.dateText = '',
+    this.sheetTitle = DailyPlanSheetDefaults.title,
     required this.focus,
     required this.content,
     this.subject = '',
@@ -383,6 +384,7 @@ class DailyPlanEntry {
       id: (json['id'] as String?) ?? d.id,
       dayLabel: (json['dayLabel'] as String?) ?? d.dayLabel,
       dateText: (json['dateText'] as String?) ?? d.dateText,
+      sheetTitle: (json['sheetTitle'] as String?) ?? d.sheetTitle,
       focus: (json['focus'] as String?) ?? d.focus,
       content: (json['content'] as String?) ?? d.content,
       subject: (json['subject'] as String?) ?? d.subject,
@@ -401,6 +403,7 @@ class DailyPlanEntry {
   final String id;
   final String dayLabel;
   final String dateText;
+  final String sheetTitle;
   final String focus;
 
   /// المادة shown in the sheet header (القواعد / المطالعة / الإملاء / التقويم).
@@ -435,6 +438,7 @@ class DailyPlanEntry {
     String? id,
     String? dayLabel,
     String? dateText,
+    String? sheetTitle,
     String? focus,
     String? subject,
     String? topicTitle,
@@ -452,6 +456,7 @@ class DailyPlanEntry {
         id: id ?? this.id,
         dayLabel: dayLabel ?? this.dayLabel,
         dateText: dateText ?? this.dateText,
+        sheetTitle: sheetTitle ?? this.sheetTitle,
         focus: focus ?? this.focus,
         subject: subject ?? this.subject,
         topicTitle: topicTitle ?? this.topicTitle,
@@ -470,6 +475,7 @@ class DailyPlanEntry {
         'id': id,
         'dayLabel': dayLabel,
         'dateText': dateText,
+        'sheetTitle': sheetTitle,
         'focus': focus,
         'subject': subject,
         'topicTitle': topicTitle,

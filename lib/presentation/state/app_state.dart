@@ -298,8 +298,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateDailyEntry(DailyPlanEntry entry) {
-    studyPlans.updateDailyEntry(entry);
+  void updateDailyEntry(DailyPlanEntry entry, {bool persistChange = true}) {
+    studyPlans.updateDailyEntry(entry, persistChange: persistChange);
     notifyListeners();
   }
 

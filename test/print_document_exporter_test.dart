@@ -49,6 +49,11 @@ void main() {
     expect(doc.findAllElements('w:br').where((e) => e.getAttribute('w:type') == 'page').length, 2);
     expect(doc.findAllElements('w:pgSz').single.getAttribute('w:w'), '11906');
     expect(doc.findAllElements('w:bidi'), isNotEmpty);
+    expect(doc.findAllElements('w:jc').any((e) => e.getAttribute('w:val') == 'right'), isTrue);
+    expect(doc.findAllElements('w:lang').any((e) => e.getAttribute('w:bidi') == 'ar-IQ'), isTrue);
+    expect(doc.findAllElements('w:tbl').length, 4); // two metadata rows per topic
+    expect(doc.findAllElements('w:bidiVisual').length, 4);
+    expect(doc.findAllElements('w:color').any((e) => e.getAttribute('w:val') == 'A13E2C'), isTrue);
     final one = document(await PrintDocumentExporter.plan(plans, StudyPlanMode.daily,
         topic: entry, bundle: DiskAssetBundle()));
     expect(text(one), isNot(contains('LAST TOPIC')));

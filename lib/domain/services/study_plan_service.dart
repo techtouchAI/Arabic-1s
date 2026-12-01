@@ -33,6 +33,7 @@ class StudyPlanService {
   final StudyPlanRepository _repository;
   final CurriculumPart defaultPart;
   StudyPlans? _plans;
+  Future<void> _persistenceTail = Future<void>.value();
 
   bool get isLoaded => _plans != null;
 
@@ -95,8 +96,14 @@ class StudyPlanService {
     return loaded;
   }
 
-  Future<bool> persist(StudyPlans plans) =>
-      _repository.setString(key, jsonEncode(plans.toJson()));
+  /// Queue immutable snapshots so a slower earlier write cannot overwrite a
+  /// newer edit. A failure is propagated to its caller without blocking later writes.
+  Future<bool> persist(StudyPlans plans) {
+    final snapshot = jsonEncode(plans.toJson());
+    final result = _persistenceTail.then((_) => _repository.setString(key, snapshot));
+    _persistenceTail = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return result;
+  }
 
   /// Restores a backup document produced by [exportBackupJson], ignoring the
   /// envelope and reusing the same sanitize/load path as a normal load.
@@ -156,14 +163,14 @@ class StudyPlanService {
     unawaited(persist(_plans!));
   }
 
-  void updateDailyEntry(DailyPlanEntry entry) {
+  void updateDailyEntry(DailyPlanEntry entry, {bool persistChange = true}) {
     final plans = _plans ?? buildDefaultAnnual();
     _plans = plans.copyWith(
       dailyEntries: plans.dailyEntries
           .map((e) => e.id == entry.id ? entry : e)
           .toList(growable: false),
     );
-    unawaited(persist(_plans!));
+    if (persistChange) unawaited(persist(_plans!));
   }
 
   void appendDailyEntry(DailyPlanEntry entry) {

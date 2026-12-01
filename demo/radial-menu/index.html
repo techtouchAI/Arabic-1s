@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>قائمة خيارات الورقة</title>
+<!-- Radial menu adapted from UI Moments, Copyright (c) 2026 guanmo-ai, MIT License; see LICENSE. -->
+<style>
+:root { color-scheme:light; --accent:#9e3e2b; --on-accent:#fff; --line:#d5c8be; --raised:#fff; --surface:#f5ebe4; --shadow:0 4px 12px #0002; --spring:cubic-bezier(.3,1.45,.5,1); }
+*{box-sizing:border-box} body{margin:0; font:16px system-ui,sans-serif; background:#f8f2eb; color:#282329; text-align:center}
+main{min-height:100vh; display:grid; place-content:center; gap:1rem; padding:1rem} .sheet{width:min(80vw,330px); aspect-ratio:210/297; background:white; box-shadow:0 4px 20px #0002; padding:2rem 1rem}
+.radial {position:relative; display:grid; place-items:center; width:220px; height:145px; margin:auto; direction:ltr}
+.radial-main {position:absolute; bottom:18px; display:grid; place-items:center; width:52px; height:52px; padding:0; border:0; border-radius:50%; background:var(--accent); color:var(--on-accent); z-index:1; font-size:32px; cursor:pointer}
+.radial-main span {transition:rotate .4s var(--spring)} .radial-main[aria-expanded="true"] span{rotate:45deg}
+.radial-items button {position:absolute; bottom:24px; left:calc(50% - 22px); display:grid; place-items:center; width:44px; height:44px; padding:0; border:1px solid var(--line); border-radius:50%; background:var(--raised); box-shadow:var(--shadow); transform:translate(0,0) scale(.2); opacity:0; transition:transform .45s var(--spring) calc((3 - var(--n)) * 30ms),opacity .2s; cursor:pointer; font-size:20px}
+.radial-items[data-open] button {transform:translate(var(--dx),var(--dy)) scale(1); opacity:1; transition-delay:calc(var(--n) * 45ms)}
+.radial-items button:hover{background:var(--surface)} button:focus-visible{outline:3px solid #006f88; outline-offset:3px}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important}}
+</style></head>
+<body><main><div class="sheet"><h1>ورقة الخطة اليومية</h1><p>نموذج تفاعلي للخيارات</p><p id="status" aria-live="polite">اضغط الزائد لعرض الخيارات</p></div>
+<div class="radial"><div class="radial-items" inert>
+<button type="button" aria-label="تنزيل صورة" title="تنزيل صورة" style="--n:0">▣</button>
+<button type="button" aria-label="تكبير وتصغير" title="تكبير وتصغير" style="--n:1">⌕</button>
+<button type="button" aria-label="توسيط الورقة" title="توسيط الورقة" style="--n:2">⊡</button>
+<button type="button" aria-label="تعديل" title="تعديل" style="--n:3">✎</button>
+</div><button class="radial-main" type="button" aria-expanded="false" aria-label="خيارات الورقة"><span aria-hidden="true">+</span></button></div>
+<small>نموذج تفاعلي للقائمة، الأزرار تعرض حالة الاختيار فقط.</small></main>
+<script>
+// Adapted from UI Moments Radial Menu, Copyright (c) 2026 guanmo-ai, MIT License.
+const main=document.querySelector('.radial-main'), group=document.querySelector('.radial-items'), buttons=[...group.querySelectorAll('button')];
+buttons.forEach((button,index)=>{const angle=(200+index*46.7)*Math.PI/180; button.style.setProperty('--dx',Math.cos(angle)*78+'px'); button.style.setProperty('--dy',Math.sin(angle)*78+20+'px'); button.addEventListener('click',()=>{document.querySelector('#status').textContent='اخترت: '+button.getAttribute('aria-label');toggle(false)});});
+function toggle(open){main.setAttribute('aria-expanded',String(open));group.toggleAttribute('data-open',open);group.inert=!open;if(open)buttons[0].focus({preventScroll:true});else main.focus({preventScroll:true});}
+main.addEventListener('click',()=>toggle(main.getAttribute('aria-expanded')!=='true'));
+group.addEventListener('keydown',event=>{if(event.key==='Escape')toggle(false)});
+</script></body></html>

@@ -116,7 +116,14 @@ class ExamDocumentExporter {
     Uint8List pngBytes,
     ArabicExamPaper paper,
   ) async {
-    final suggestedName = '${_suggestedBaseName(paper)}.png';
+    return exportPngBytes(pngBytes, suggestedName: '${_suggestedBaseName(paper)}.png',
+        subject: '${paper.header.examTitleLine} — صورة ورقة الأسئلة');
+  }
+
+  Future<ExportOutcome> exportPngBytes(Uint8List pngBytes, {
+    required String suggestedName,
+    required String subject,
+  }) async {
     final platform = defaultTargetPlatform;
     final isDesktop = !kIsWeb &&
         (platform == TargetPlatform.windows ||
@@ -166,6 +173,7 @@ class ExamDocumentExporter {
             filePath: savedPath,
           );
         }
+        return const ExportOutcome(kind: ExportOutcomeKind.cancelled);
       } on MissingPluginException {
         // Fall through to system share sheet when native channel is unavailable.
       } on PlatformException {
@@ -173,14 +181,18 @@ class ExamDocumentExporter {
       }
     }
 
-    return sharePng(pngBytes, paper);
+    return _sharePngBytes(pngBytes, suggestedName, subject);
   }
 
   Future<ExportOutcome> sharePng(
     Uint8List pngBytes,
     ArabicExamPaper paper,
   ) async {
-    final suggestedName = '${_suggestedBaseName(paper)}.png';
+    return _sharePngBytes(pngBytes, '${_suggestedBaseName(paper)}.png',
+        '${paper.header.examTitleLine} — صورة ورقة الأسئلة');
+  }
+
+  Future<ExportOutcome> _sharePngBytes(Uint8List pngBytes, String suggestedName, String subject) async {
     final tempDir = await getTemporaryDirectory();
     final tempFile = File('${tempDir.path}/$suggestedName');
     await tempFile.writeAsBytes(pngBytes, flush: true);
@@ -192,7 +204,7 @@ class ExamDocumentExporter {
           name: suggestedName,
         ),
       ],
-      subject: '${paper.header.examTitleLine} — صورة ورقة الأسئلة',
+      subject: subject,
     );
     return ExportOutcome(
       kind: ExportOutcomeKind.shared,

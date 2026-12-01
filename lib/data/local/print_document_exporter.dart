@@ -91,8 +91,10 @@ abstract final class PrintDocumentExporter {
         if (index > 0) doc.pageBreak();
         final sheet = DailyPlanDocument.fromEntry(entry: entry, visibleColumns: s.visibleDailyColumns);
         doc.paragraph(sheet.title, heading: true, centered: true);
-        void field(DailyPlanField f) => doc.paragraph('${f.label} :- ${f.value.isEmpty ? '—' : f.value}');
-        for (final row in sheet.metadataRows) { field(row.right); field(row.left); }
+        void field(DailyPlanField f) => doc.field(f.label, f.value);
+        for (final row in sheet.metadataRows) {
+          doc.metadataRow(row.right.label, row.right.value, row.left.label, row.left.value);
+        }
         if (sheet.focus != null) field(sheet.focus!);
         doc.paragraph(sheet.separator, centered: true);
         for (final block in sheet.blocks) {

@@ -24,10 +24,10 @@ import '../../core/widgets/section_header.dart';
 import '../../data/study_plan_pdf.dart';
 import '../../data/local/print_document_exporter.dart';
 import '../../data/local/exam_document_exporter.dart';
+import '../../data/local/pdf_file_exporter.dart';
 import '../../domain/models/question_print_settings.dart';
 import '../../domain/models/study_plan.dart';
 import '../state/app_state.dart';
-import '../widgets/daily_plan_paged_preview.dart';
 import 'daily_topic_sheet_screen.dart';
 
 class StudyPlanScreen extends StatefulWidget {
@@ -42,7 +42,6 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
   bool _printing = false;
   bool _showPages = true;
   StudyPlans? _previewSource;
-  StudyPlans? _previewSnapshot;
   StudyPlanMode? _previewMode;
   QuestionPrintFont? _previewFont;
   String? _previewTeacher;
@@ -74,22 +73,24 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
     if (!service.isLoaded || _printing) {
       return;
     }
+    final mode = _mode;
+    final plans = _plans;
     setState(() => _printing = true);
     try {
-      await Printing.layoutPdf(
-        name: '${_mode.id}_plan.pdf',
-        format: PdfPageFormat.a4,
-        onLayout: (_) => StudyPlanPdf.buildPlanPdfBytes(
-          mode: _mode,
-          plans: _plans,
-          bundle: rootBundle,
-          teacherName: state.teacherProfile.teacherName,
-        ),
+      final bytes = await StudyPlanPdf.buildPlanPdfBytes(
+        mode: mode, plans: plans, bundle: rootBundle,
+        teacherName: state.teacherProfile.teacherName,
       );
+      final result = await PdfFileExporter.save(bytes, '${mode.id}_plan.pdf');
+      if (mounted && result.kind != ExportOutcomeKind.cancelled) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+          result.kind == ExportOutcomeKind.shared ? 'اختر مكان حفظ PDF' : 'تم حفظ ملف PDF',
+        )));
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تعذّرت طباعة الخطة: $error')),
+          SnackBar(content: Text('تعذّر حفظ الخطة: $error')),
         );
       }
     } finally {
@@ -303,7 +304,6 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
       final snapshot = _plans;
       final mode = _mode;
       _previewSource = source;
-      _previewSnapshot = snapshot;
       _previewMode = mode;
       _previewFont = state.appFont;
       _previewTeacher = teacher;
@@ -336,8 +336,8 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.print),
-              label: Text(_printing ? 'جاري الطباعة...' : 'طباعة A4'),
+                  : const Icon(Icons.download),
+              label: Text(_printing ? 'جاري التجهيز...' : 'تنزيل PDF'),
             ),
           ),
         ],
@@ -373,7 +373,7 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
                 alignment: WrapAlignment.end,
                 spacing: AppSpacing.xs,
                 children: <Widget>[
-                  IconButton.outlined(
+                  if (_mode == StudyPlanMode.annual) IconButton.outlined(
                     key: const ValueKey<String>('toggle-plan-editor'),
                     tooltip: _showPages ? 'تعديل عناصر الخطة' : 'معاينة صفحات A4',
                     icon: Icon(_showPages ? Icons.edit_note : Icons.picture_as_pdf_outlined),
@@ -397,38 +397,70 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
               ),
             ),
             Expanded(
-              child: _showPages
-                  ? KeyedSubtree(
-                      key: const ValueKey<String>('plan-a4-pages'),
-                      child: _mode == StudyPlanMode.daily
-                          ? DailyPlanPagedPreview(
-                              key: ObjectKey(_previewBuilder),
-                              plans: _previewSnapshot!,
-                              bundle: rootBundle,
-                              teacherName: teacher,
-                            )
-                          : PdfPreview(
-                              key: ObjectKey(_previewBuilder),
-                              initialPageFormat: PdfPageFormat.a4,
-                              canChangePageFormat: false,
-                              canChangeOrientation: false,
-                              canDebug: false,
-                              useActions: false,
-                              maxPageWidth: 860,
-                              build: _previewBuilder!,
-                            ),
+              child: _mode == StudyPlanMode.daily
+                  ? _DailyTitleList(
+                      entries: _plans.dailyEntries,
+                      showDone: _plans.settings.visibleDailyColumns.contains('done'),
+                      onOpen: _openDailyTopic,
+                      onEdit: _openDailyEditor,
                     )
-                  : _PlanDisplay(
-                      mode: _mode,
-                      plans: _plans,
-                      onEditAnnual: _openAnnualEditor,
-                      onEditDaily: _openDailyEditor,
-                      onOpenDaily: _openDailyTopic,
-                    ),
+                  : _showPages
+                      ? KeyedSubtree(
+                          key: const ValueKey<String>('plan-a4-pages'),
+                          child: PdfPreview(
+                            key: ObjectKey(_previewBuilder),
+                            initialPageFormat: PdfPageFormat.a4,
+                            canChangePageFormat: false,
+                            canChangeOrientation: false,
+                            canDebug: false,
+                            useActions: false,
+                            maxPageWidth: 860,
+                            build: _previewBuilder!,
+                          ),
+                        )
+                      : _PlanDisplay(
+                          mode: _mode,
+                          plans: _plans,
+                          onEditAnnual: _openAnnualEditor,
+                          onEditDaily: _openDailyEditor,
+                          onOpenDaily: _openDailyTopic,
+                        ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The daily index creates only visible rows and never renders plan pages.
+class _DailyTitleList extends StatelessWidget {
+  const _DailyTitleList({required this.entries, required this.showDone, required this.onOpen, required this.onEdit});
+  final List<DailyPlanEntry> entries;
+  final bool showDone;
+  final void Function(String) onOpen;
+  final void Function(DailyPlanEntry) onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    if (entries.isEmpty) return const Center(child: Text('لا توجد أيام — اضغط «يوم» لإضافة يوم جديد'));
+    return ListView.builder(
+      key: const ValueKey<String>('daily-title-list'),
+      itemCount: entries.length,
+      itemBuilder: (context, index) {
+        final entry = entries[index];
+        return Card(child: ListTile(
+          key: ValueKey<String>('daily-topic-${entry.id}'),
+          title: Text(entry.topicTitle.isEmpty ? entry.focus : entry.topicTitle),
+          subtitle: Text(entry.dayLabel),
+          onTap: () => onOpen(entry.id),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (showDone && entry.done) const Icon(Icons.check_circle_outline),
+            IconButton(tooltip: 'تعديل', icon: const Icon(Icons.edit_outlined),
+                onPressed: () => onEdit(entry)),
+          ]),
+        ));
+      },
     );
   }
 }
