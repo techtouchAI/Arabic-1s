@@ -270,6 +270,34 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
     }
   }
 
+  /// Removes the daily sheets outside the guide's table after confirmation.
+  Future<void> _removeSheetsOutsideGuide() async {
+    final state = AppScope.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('حذف الأوراق التي ليست في الدليل'),
+        content: const Text(
+          'ستُحذف أوراق مقدمة المنهج ومرجع الإملاء والتعبير من الخطة اليومية، لأنها ليست في '
+          'الخطة الفصلية لدليل المدرس. بقية الأوراق تبقى بتعديلاتها. هل تريد المتابعة؟',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await state.removeDailySheetsOutsideGuide();
+    }
+  }
+
   /// Rebuilds the annual plan from the guide's semester table after
   /// confirmation.
   Future<void> _regenerateAnnual() async {
@@ -486,6 +514,21 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
                   TextButton(
                     onPressed: _regenerateDaily,
                     child: const Text('إعادة الإنشاء وفق الدليل'),
+                  ),
+                ],
+              ),
+            if (_mode == StudyPlanMode.daily && _plans.hasSheetsOutsideGuide)
+              MaterialBanner(
+                key: const ValueKey<String>('daily-sheets-outside-guide'),
+                leading: const Icon(Icons.auto_fix_high_outlined),
+                content: const Text(
+                  'في الخطة اليومية المحفوظة أوراق لمقدمة المنهج ومرجع الإملاء والتعبير، '
+                  'وهي ليست في الخطة الفصلية لدليل المدرس.',
+                ),
+                actions: <Widget>[
+                  TextButton(
+                    onPressed: _removeSheetsOutsideGuide,
+                    child: const Text('حذف الأوراق التي ليست في الدليل'),
                   ),
                 ],
               ),

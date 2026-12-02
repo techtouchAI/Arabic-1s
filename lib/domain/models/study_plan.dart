@@ -716,6 +716,13 @@ class StudyPlans {
   /// silently).
   bool get dailyLayoutOutdated => dailyLayout < currentDailyLayout;
 
+  /// True when guide-session sheets saved earlier still include the sheets
+  /// of the units outside the guide's table (the introduction and the
+  /// orthography reference). The screen offers to remove them; they are
+  /// never removed silently.
+  bool get hasSheetsOutsideGuide =>
+      !dailyLayoutOutdated && dailyEntries.any((entry) => isOutsideGuideEntryId(entry.id));
+
   /// Layout the saved annual rows were generated with ([currentAnnualLayout]).
   final int annualLayout;
 
@@ -872,26 +879,6 @@ String dayLabelFor(int index) {
   return word == null ? 'اليوم ${toArabicDigits(index)}' : 'اليوم $word';
 }
 
-/// Activity text planned for one focus label inside a unit.
-String activityForFocus(String focus, Unit unit) {
-  switch (focus) {
-    case 'تمهيد وقراءة':
-      return 'التمهيد وقراءة نص الوحدة';
-    case 'تحليل النص والاستيعاب':
-      return 'تحليل النص ونشاط الفهم والاستيعاب';
-    case 'القواعد (١)':
-      return 'دراسة قواعد: ${unit.grammarTitle}';
-    case 'القواعد (٢)':
-      return 'تطبيقات وتمرينات القواعد';
-    case 'الإملاء والتعبير':
-      return 'درس الإملاء والخط والتعبير';
-    case 'التقويم والتمرينات':
-      return 'التمرينات والنص التقويمي';
-    default:
-      return 'مراجعة ${unit.displayTitle}';
-  }
-}
-
 /// Subject (المادة) shown in the daily sheet header for a focus label.
 String subjectForFocus(String focus) {
   switch (focus) {
@@ -910,259 +897,30 @@ String subjectForFocus(String focus) {
   }
 }
 
-/// Curriculum topics of [unit] that belong to [focus] — the official mapping
-/// used to compose the complete العرض content of one day.
-List<Topic> topicsForFocus(Unit unit, String focus) {
-  bool hasAnalysis(String title) => title.contains('التحليل');
-  switch (focus) {
-    case 'تمهيد وقراءة':
-      return [
-        for (final topic in unit.topics)
-          if (topic.category == 'opener' ||
-              (topic.category == 'reading' && !hasAnalysis(topic.title)))
-            topic,
-      ];
-    case 'تحليل النص والاستيعاب':
-      return [
-        for (final topic in unit.topics)
-          if (topic.category == 'reading' &&
-              (hasAnalysis(topic.title) || topic.kind == 'exercises'))
-            topic,
-      ];
-    case 'القواعد (١)':
-      return [
-        for (final topic in unit.topics)
-          if (topic.category == 'grammar' && topic.kind == 'prose') topic,
-      ];
-    case 'القواعد (٢)':
-      return [
-        for (final topic in unit.topics)
-          if (topic.category == 'grammar' &&
-              (topic.kind == 'rules' || topic.kind == 'exercises'))
-            topic,
-      ];
-    case 'الإملاء والتعبير':
-      return [
-        for (final topic in unit.topics)
-          if (topic.category == 'orthography' ||
-              topic.category == 'expression')
-            topic,
-      ];
-    case 'التقويم والتمرينات':
-      return [
-        for (final topic in unit.topics)
-          if (topic.category == 'evaluative') topic,
-      ];
-    default:
-      return unit.topics;
-  }
-}
+/// Ids of the curriculum units outside the guide's semester table (the
+/// shared introduction and the orthography reference). The guide gives them
+/// no sessions, so the daily plan has no sheets for them.
+const Set<String> unitsOutsideGuide = <String>{'intro', 'orthography-expression'};
 
-/// Composes the complete, untruncated text of [topics] (bullets, list and
-/// تقويم pairs) — the body of the العرض section.
-String composeDailyContent(List<Topic> topics) {
-  final buffer = StringBuffer();
-  for (final topic in topics) {
-    if (buffer.isNotEmpty) {
-      buffer.write('\n\n');
-    }
-    final parts = <String>[
-      for (final bullet in topic.bullets)
-        if (bullet.trim().isNotEmpty) bullet,
-    ];
-    final listTitle = topic.listTitle;
-    if (listTitle != null && listTitle.trim().isNotEmpty) {
-      parts.add(listTitle);
-    }
-    parts.addAll(topic.listItems.where((item) => item.trim().isNotEmpty));
-    for (final pair in topic.taqwim) {
-      if (pair.say.trim().isNotEmpty) {
-        parts.add('قُلْ: ${pair.say}');
-      }
-      if (pair.dontSay.trim().isNotEmpty) {
-        parts.add('ولا تَقُلْ: ${pair.dontSay}');
-      }
-    }
-    buffer.write(parts.join('\n'));
-  }
-  return buffer.toString();
-}
+/// True for the id of a sheet generated for a unit outside the guide's
+/// table (`daily-intro-…`, `daily-orthography-expression-…`), as plans saved
+/// before the daily plan followed the guide alone still contain.
+bool isOutsideGuideEntryId(String id) =>
+    unitsOutsideGuide.any((unitId) => id.startsWith('daily-$unitId-'));
 
-/// الموضوع shown in the daily sheet header for a focus inside [unit].
-String topicTitleForFocus(Unit unit, String focus) {
-  switch (focus) {
-    case 'تمهيد وقراءة':
-    case 'تحليل النص والاستيعاب':
-      return unit.readingTitle.isNotEmpty ? unit.readingTitle : unit.displayTitle;
-    case 'القواعد (١)':
-    case 'القواعد (٢)':
-      return unit.grammarTitle.isNotEmpty ? unit.grammarTitle : unit.displayTitle;
-    case 'الإملاء والتعبير':
-      final third = unit.thirdLessonTitle;
-      return third != null && third.isNotEmpty ? third : unit.displayTitle;
-    case 'التقويم والتمرينات':
-      final evaluative = unit.evaluativeTitle;
-      return evaluative != null && evaluative.isNotEmpty
-          ? evaluative
-          : unit.displayTitle;
-    default:
-      return unit.displayTitle;
-  }
-}
-
-/// Deterministic الهدف الخاص line for a focus and its topic title.
-String specificGoalForFocus(String focus, String topicTitle) {
-  switch (focus) {
-    case 'تمهيد وقراءة':
-      return 'تعريف الطالب بموضوع «$topicTitle» وتمهيده لقراءة النص.';
-    case 'تحليل النص والاستيعاب':
-      return 'تحليل نص «$topicTitle» واستنتاج أهدافه وأفكاره.';
-    case 'القواعد (١)':
-    case 'القواعد (٢)':
-      return 'توضيح أحكام «$topicTitle» وتطبيقها في جمل مفيدة.';
-    case 'الإملاء والتعبير':
-      return 'تدريب الطلاب على كتابة «$topicTitle» كتابة صحيحة.';
-    case 'التقويم والتمرينات':
-      return 'قياس مدى إتقان الطلاب لمحتوى «$topicTitle».';
-    default:
-      return 'مراجعة شاملة لمحتوى «$topicTitle».';
-  }
-}
-
-/// Deterministic التمهيد line for a focus inside [unit].
-String warmupForFocus(String focus, Unit unit) {
-  switch (focus) {
-    case 'تمهيد وقراءة':
-      return 'التحية والافتتاح وربط الدرس السابق بموضوع ${unit.displayTitle}.';
-    case 'تحليل النص والاستيعاب':
-      return 'مراجعة سريعة لأهم أفكار نص ${unit.readingTitle}.';
-    case 'القواعد (١)':
-    case 'القواعد (٢)':
-      return 'استرجاع أمثلة من نص ${unit.readingTitle} يلاحظ فيها الطلاب أثر القواعد.';
-    case 'الإملاء والتعبير':
-      return 'تدريب سريع على كلمات من ${unit.displayTitle}.';
-    case 'التقويم والتمرينات':
-      return 'أسئلة شفوية قصيرة حول ${unit.displayTitle}.';
-    default:
-      return 'تهيئة الطلاب لدرس ${unit.displayTitle}.';
-  }
-}
-
-/// Focus used for an individual curriculum topic. Existing focus labels remain
-/// supported for plans saved before topic-by-topic generation.
-String focusForTopic(Topic topic) {
-  switch (topic.category) {
-    case 'opener':
-      return 'تمهيد وقراءة';
-    case 'reading':
-      return topic.kind == 'exercises' || topic.title.contains('التحليل')
-          ? 'تحليل النص والاستيعاب'
-          : 'تمهيد وقراءة';
-    case 'grammar':
-      return topic.kind == 'rules' || topic.kind == 'exercises'
-          ? 'القواعد (٢)'
-          : 'القواعد (١)';
-    case 'orthography':
-    case 'expression':
-      return 'الإملاء والتعبير';
-    case 'evaluative':
-      return 'التقويم والتمرينات';
-    default:
-      return topic.category;
-  }
-}
-
-/// Subject (المادة) of a curriculum topic: an expression topic is «التعبير»,
-/// not «الإملاء», even though both share the third-lesson focus.
-String subjectForTopic(Topic topic, String focus) =>
-    topic.category == 'expression' ? 'التعبير' : subjectForFocus(focus);
-
-/// الهدف الخاص of a topic sheet: the focus goal followed by the behavioural
-/// objectives (الأهداف السلوكية) the official guide sets for that lesson.
-String specificGoalForTopic(StudyLibrary library, Unit unit, Topic topic, String focus) {
-  final goal = topic.category == 'expression'
-      ? 'تمكين الطالب من التعبير الشفهي والتحريري عن موضوع «${topic.title}» بأسلوب سليم.'
-      : specificGoalForFocus(focus, topic.title);
-  final kind = GuideLessonKind.forTopicCategory(topic.category);
-  final lesson = kind == null ? null : library.guidePlan.unitPlan(unit.id)?.lessonOfKind(kind);
-  if (lesson == null || lesson.objectives.isEmpty) {
-    return goal;
-  }
-  final pages = lesson.guidePages.isEmpty ? '' : ' ص ${lesson.guidePages}';
-  final buffer = StringBuffer(goal)
-    ..write('\nالأهداف السلوكية (دليل المدرس$pages): يتوقع من الطالب أن:');
-  for (var i = 0; i < lesson.objectives.length; i++) {
-    buffer.write('\n${toArabicDigits(i + 1)}- ${lesson.objectives[i]}');
-  }
-  return buffer.toString();
-}
-
-/// التمهيد of a topic sheet, following the first step of the guide's
-/// teaching plan for that lesson type (دليل المدرس ص ٢٣–٢٨).
-String warmupForTopic(Unit unit, Topic topic, String focus) {
-  final reading = unit.readingTitle.isNotEmpty ? unit.readingTitle : unit.displayTitle;
-  switch (topic.category) {
-    case 'opener':
-    case 'reading':
-      return focus == 'تحليل النص والاستيعاب'
-          ? 'مراجعة سريعة لأهم أفكار نص «$reading» على شكل أسئلة، تمهيداً لاستخلاص الدروس والعبر وتحليل النص.'
-          : 'التمهيد بالاعتماد على تمهيد الوحدة «${unit.displayTitle}» مصوغاً على شكل أسئلة، ثم قراءة المدرس الأنموذجية فالقراءة الصامتة.';
-    case 'grammar':
-      return 'مراجعة الدرس السابق أو معلومات درس القراءة على شكل أسئلة تُكتب أجوبتها على السبورة، وتؤخذ الأمثلة من نص «$reading».';
-    case 'orthography':
-      return 'أسئلة عن المادة السابقة، وتؤخذ مادة الإملاء من النص الرئيس «$reading».';
-    case 'expression':
-      return 'المقدمة أو التمهيد لموضوع «${topic.title}»، ثم عرض الموضوع مع عناصره الأساسية على السبورة.';
-    case 'evaluative':
-      return 'ترجمة لحياة كاتب النص، أو مراجعة الأفكار الموجودة في النص الرئيس «$reading».';
-    default:
-      return warmupForFocus(focus, unit);
-  }
-}
-
-/// الواجب of a topic sheet, as the last step of the guide's teaching plan.
-String homeworkForTopic(Unit unit, Topic topic, String focus) {
-  switch (topic.category) {
-    case 'opener':
-    case 'reading':
-      return 'حل التمرينات الخاصة بالموضوع (${activityForFocus(focus, unit)})';
-    case 'grammar':
-      return 'حل تمرينات القواعد: ${unit.grammarTitle}';
-    case 'orthography':
-      return 'حل التمرينات الخاصة بالإملاء والخط';
-    case 'expression':
-      return 'كتابة الموضوع تحريرياً في دفتر التعبير';
-    case 'evaluative':
-      return 'حفظ الأبيات المطلوبة إن كان النص شعرياً، وحل تمرينات النص التقويمي';
-    default:
-      return activityForFocus(focus, unit);
-  }
-}
-
-/// Units visible to a teacher for this part, including the shared introduction
-/// and the orthography reference in the same order as the rest of the app.
-List<Unit> dailyPlanUnitsForPart(StudyLibrary library, CurriculumPart part) {
-  final intro = library.unitById('intro');
-  final reference = library.unitById('orthography-expression');
-  return <Unit>[
-    if (intro != null) intro,
-    ...library.unitsForPart(part),
-    if (reference != null) reference,
-  ];
-}
-
-/// Builds the default daily plan of [part].
+/// Builds the default daily plan of [part] from the official teacher's guide
+/// alone.
 ///
-/// Every core unit gets one sheet per session (حصة) of the official teacher's
-/// guide: each guide lesson of the unit (المطالعة والنصوص، القواعد، الإملاء
-/// والخط أو التعبير، النص التقويمي) is split into as many sessions as the
-/// guide's semester table allots it, and every session follows the guide's
-/// teaching plan for that lesson type step by step — grammar with the
-/// teacher's chosen [method]. Handwriting (الخط) and written expression
-/// (التعبير التحريري) are sessions of their own, as in the guide. The shared
-/// introduction and the orthography reference, which are outside the guide's
-/// table, keep one sheet per topic. Existing persisted plans are never
-/// silently regenerated or overwritten.
+/// Every unit of the part gets one sheet per session (حصة) of the guide:
+/// each guide lesson of the unit (المطالعة والنصوص، القواعد، الإملاء والخط أو
+/// التعبير، النص التقويمي) is split into as many sessions as the guide's
+/// semester table allots it (٦٢ for the first part, ٥٦ for the second), and
+/// every session follows the guide's teaching plan for that lesson type
+/// step by step — grammar with the teacher's chosen [method]. Handwriting
+/// (الخط) and written expression (التعبير التحريري) are sessions of their
+/// own, as in the guide. Units outside the guide's table ([unitsOutsideGuide])
+/// get no sheets. Existing persisted plans are never silently regenerated or
+/// overwritten.
 List<DailyPlanEntry> buildDefaultDailyPlan(
   StudyLibrary library,
   CurriculumPart part, {
@@ -1170,44 +928,23 @@ List<DailyPlanEntry> buildDefaultDailyPlan(
 }) {
   final entries = <DailyPlanEntry>[];
   final guide = library.guidePlan;
-  for (final unit in dailyPlanUnitsForPart(library, part)) {
-    final unitPlan = guide.unitPlan(unit.id);
-    if (unitPlan != null && unitPlan.lessons.any((l) => l.sessions.isNotEmpty)) {
-      for (final lesson in unitPlan.lessons) {
-        final sessions = lesson.sessionsFor(method);
-        for (var i = 0; i < sessions.length; i++) {
-          entries.add(
-            guideSessionEntry(
-              guide: guide,
-              unit: unit,
-              lesson: lesson,
-              session: sessions[i],
-              sessionIndex: i,
-              sessionCount: sessions.length,
-              method: method,
-              dayIndex: entries.length + 1,
-            ),
-          );
-        }
+  for (final unit in library.unitsForPart(part)) {
+    for (final lesson in guide.unitPlan(unit.id)?.lessons ?? const <TeacherGuideLesson>[]) {
+      final sessions = lesson.sessionsFor(method);
+      for (var i = 0; i < sessions.length; i++) {
+        entries.add(
+          guideSessionEntry(
+            guide: guide,
+            unit: unit,
+            lesson: lesson,
+            session: sessions[i],
+            sessionIndex: i,
+            sessionCount: sessions.length,
+            method: method,
+            dayIndex: entries.length + 1,
+          ),
+        );
       }
-      continue;
-    }
-    for (final topic in unit.topics) {
-      final focus = focusForTopic(topic);
-      final content = composeDailyContent(<Topic>[topic]);
-      entries.add(
-        DailyPlanEntry(
-          id: 'daily-${unit.id}-${topic.id}',
-          dayLabel: dayLabelFor(entries.length + 1),
-          focus: focus,
-          subject: subjectForTopic(topic, focus),
-          topicTitle: topic.title,
-          specificGoal: specificGoalForTopic(library, unit, topic, focus),
-          warmup: warmupForTopic(unit, topic, focus),
-          content: content,
-          homework: '${unit.displayTitle} — ${homeworkForTopic(unit, topic, focus)}',
-        ),
-      );
     }
   }
   return List<DailyPlanEntry>.unmodifiable(entries);
