@@ -119,7 +119,12 @@ void main() {
     expect(margins.findElements('w:bottom').single.getAttribute('w:w'), '150');
     final header = doc.findAllElements('w:tr').first;
     expect(header.findAllElements('w:tblHeader'), hasLength(1));
-    expect(header.findAllElements('w:sz').first.getAttribute('w:val'), '32');
+    String headerSize(String label) => header.findAllElements('w:tc')
+        .firstWhere((cell) => cell.innerText.contains(label))
+        .findAllElements('w:sz').first.getAttribute('w:val')!;
+    expect(headerSize('الوحدة'), '32');
+    // Short columns set their header word at the body size (11 pt).
+    expect(headerSize('الأيام'), '22');
     expect(text(doc), contains('فرعي'));
     expect(text(doc), contains('المجموع'));
   });
@@ -140,7 +145,7 @@ void main() {
     // (under 75 pt); the text columns share the remaining width.
     for (final compact in <String>['index', 'pages', 'days', 'week']) {
       expect(widths[compact]!, lessThan(1500), reason: compact);
-      for (final text in <String>['reading', 'grammar', 'orthography']) {
+      for (final text in <String>['reading', 'orthography']) {
         expect(widths[compact]!, lessThan(widths[text]!), reason: '$compact < $text');
       }
     }

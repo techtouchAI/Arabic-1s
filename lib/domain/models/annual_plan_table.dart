@@ -66,6 +66,12 @@ class AnnualPlanTable {
       'المنهج التكاملي — اللغة العربية للصف الأول المتوسط';
   static const String emptyMessage = 'لا توجد وحدات — أضف سطراً من التطبيق.';
 
+  /// Header font size of column [columnId]. Headers use the heading size,
+  /// except short columns, whose header word is set at the body size (when
+  /// smaller) so the header never makes them wider than their values.
+  static double headerSize(String columnId, {required double heading, required double body}) =>
+      compactColumns.contains(columnId) && body < heading ? body : heading;
+
   static final RegExp _pagePrefix = RegExp(r'^\s*ص\.?\s+');
 
   /// Short columns (row number, pages, days, week): centred, sized to their

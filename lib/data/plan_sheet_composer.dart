@@ -187,6 +187,22 @@ abstract final class PlanSheetComposer {
   }) =>
       _compose(plans.settings, typeface, 1, (c) => c.annual(plans, teacherName));
 
+  /// Widths, in PDF points, of the visible annual columns on the A4 sheet,
+  /// fitted to the text measured with the real shaped fonts. The Word export
+  /// scales these same widths to its table, so both size columns alike.
+  static List<double> annualColumnWidths({
+    required StudyPlans plans,
+    required PlanTypeface typeface,
+  }) {
+    final settings = plans.settings;
+    if (!settings.isValid) {
+      throw ArgumentError.value(settings, 'settings', 'Invalid plan settings');
+    }
+    final composer = _Composer(settings, typeface, 1);
+    return composer._annualColumnWidths(
+        AnnualPlanTable.fromPlans(plans), composer._headingSize, composer._bodySize);
+  }
+
   static List<PlanSheetPage> _compose(
     StudyPlanSettings settings,
     PlanTypeface typeface,
@@ -705,7 +721,9 @@ class _Composer {
     final headers = <_Shaped>[
       for (var i = 0; i < table.columns.length; i++)
         _paragraph([_Span(table.columns[i].label, bold: true, color: white)],
-            width: widths[i] - 2 * _cellPadX, fontSize: heading, align: ui.TextAlign.center),
+            width: widths[i] - 2 * _cellPadX,
+            fontSize: AnnualPlanTable.headerSize(table.columns[i].id, heading: heading, body: body),
+            align: ui.TextAlign.center),
     ];
     final headerContent = headers.fold<double>(0, (h, p) => math.max(h, p.paragraph.height));
 
@@ -863,8 +881,8 @@ class _Composer {
     final rows = <AnnualPlanTableRow>[for (final s in table.sections) ...s.rows];
     final extents = <TableColumnExtent>[];
     for (var i = 0; i < columns.length; i++) {
-      final header = _paragraph([_Span(columns[i].label, bold: true)],
-          width: unbounded, fontSize: heading).paragraph;
+      final header = _paragraph([_Span(columns[i].label, bold: true)], width: unbounded,
+          fontSize: AnnualPlanTable.headerSize(columns[i].id, heading: heading, body: body)).paragraph;
       final compact = AnnualPlanTable.compactColumns.contains(columns[i].id);
       var minimum = header.minIntrinsicWidth;
       var preferred = compact ? minimum : header.maxIntrinsicWidth;

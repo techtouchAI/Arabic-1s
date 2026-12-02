@@ -16,16 +16,37 @@ void main() {
     expect(sum(widths), closeTo(300, 1e-9));
   });
 
-  test('shares tight space by how much each column would still grow', () {
+  test('tight tables wrap every text column into the same number of lines', () {
     final widths = fitTableColumns(<TableColumnExtent>[
       TableColumnExtent(minimum: 20, preferred: 20, fixed: true),
       TableColumnExtent(minimum: 40, preferred: 80),
       TableColumnExtent(minimum: 40, preferred: 200),
     ], 200);
     expect(widths[0], 20);
-    expect(widths[1], closeTo(40 + 40 * 100 / 200, 1e-9));
-    expect(widths[2], closeTo(40 + 160 * 100 / 200, 1e-9));
-    expect(sum(widths), closeTo(200, 1e-9));
+    // 80/k + 200/k = 180, so both columns wrap by the same factor k = 14/9.
+    expect(widths[1], closeTo(80 * 180 / 280, 1e-6));
+    expect(widths[2], closeTo(200 * 180 / 280, 1e-6));
+    expect(sum(widths), closeTo(200, 1e-6));
+  });
+
+  test('a column never drops below its minimum while others wrap', () {
+    final widths = fitTableColumns(<TableColumnExtent>[
+      TableColumnExtent(minimum: 30, preferred: 30, fixed: true),
+      TableColumnExtent(minimum: 60, preferred: 70),
+      TableColumnExtent(minimum: 40, preferred: 400),
+    ], 230);
+    expect(widths[0], 30);
+    expect(widths[1], closeTo(60, 1e-6));
+    expect(widths[2], closeTo(140, 1e-6));
+  });
+
+  test('fixed columns stay at their minimum when space is tight', () {
+    final widths = fitTableColumns(<TableColumnExtent>[
+      TableColumnExtent(minimum: 30, preferred: 60, fixed: true),
+      TableColumnExtent(minimum: 40, preferred: 400),
+    ], 200);
+    expect(widths[0], 30);
+    expect(widths[1], closeTo(170, 1e-6));
   });
 
   test('scales minimums proportionally when nothing else fits', () {

@@ -36,9 +36,8 @@ class PrintDocumentDocx {
   /// Width of a full-width table on the A4 page, in twentieths of a point.
   static const int tableWidthDxa = 10466;
 
-  /// Left and right margin inside every table cell, in points.
-  static const double cellSidePadding = 5;
-  static const int _sidePadding = 100; // cellSidePadding in dxa
+  /// Left and right margin inside every table cell (5 pt, as on the sheet).
+  static const int _sidePadding = 100;
 
   void paragraph(String text, {bool heading = false, bool bold = false,
       bool centered = false, bool underlines = false}) {
@@ -138,7 +137,7 @@ class PrintDocumentDocx {
             '${fill != null ? '<w:shd w:val="clear" w:color="auto" w:fill="$fill"/>' : ''}'
             '<w:vAlign w:val="center"/></w:tcPr>'
             '${_paragraph(cell.text, heading: cell.heading, bold: cell.bold,
-                centered: cell.centered, color: cell.color, after: 0)}');
+                centered: cell.centered, color: cell.color, after: 0, size: cell.size)}');
         final secondary = cell.secondary;
         if (secondary != null && secondary.isNotEmpty) {
           _body.write(_paragraph(secondary, centered: cell.centered, color: '5C5866',
@@ -279,6 +278,7 @@ class DocxTableCell {
     this.centered = false,
     this.color,
     this.span = 1,
+    this.size,
   }) : assert(span >= 1);
 
   final String text;
@@ -296,4 +296,7 @@ class DocxTableCell {
 
   /// Number of grid columns the cell covers.
   final int span;
+
+  /// Font size in points; null uses the heading or body size.
+  final double? size;
 }

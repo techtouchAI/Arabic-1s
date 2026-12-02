@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/services.dart';
 
 import '../../core/utils/arabic_text.dart';
@@ -9,7 +7,8 @@ import '../../domain/models/library.dart';
 import '../../domain/models/question_print_settings.dart';
 import '../../domain/models/study_plan.dart';
 import '../../domain/services/question_print_plan.dart';
-import '../../domain/services/table_column_fit.dart';
+import '../daily_plan_shaped_pdf.dart';
+import '../plan_sheet_composer.dart';
 import 'docx/embedded_docx_fonts.dart';
 import 'docx/print_document_docx.dart';
 import 'exam_document_exporter.dart';
@@ -136,7 +135,9 @@ abstract final class PrintDocumentExporter {
         final rows = <DocxTableRow>[
           DocxTableRow(<DocxTableCell>[
             for (final column in table.columns)
-              DocxTableCell(column.label, heading: true, centered: true, color: 'FFFFFF'),
+              DocxTableCell(column.label, heading: true, centered: true, color: 'FFFFFF',
+                  size: AnnualPlanTable.headerSize(column.id,
+                      heading: s.headingFontSize.toDouble(), body: s.bodyFontSize.toDouble())),
           ], fill: teal, header: true),
         ];
         var striped = false;
@@ -156,58 +157,14 @@ abstract final class PrintDocumentExporter {
             striped = !striped;
           }
         }
-        doc.table(rows, _annualColumnWidths(table, s.bodyFontSize, s.headingFontSize),
-            cellPadding: s.rowSpacing);
+        // Column widths come from the A4 sheet's real shaped measurements.
+        final typeface = await DailyPlanShapedPdf.ensureFonts(s.font, bundle ?? rootBundle);
+        final widths = PlanSheetComposer.annualColumnWidths(plans: plans, typeface: typeface);
+        doc.table(rows, widths, cellPadding: s.rowSpacing);
         doc.band(table.summary, fill: 'CCFBF1', color: teal);
       }
     }
     return doc.save();
-  }
-
-  /// Average advance of an Arabic letter in em, regular and bold.
-  static const double _regularAdvance = 0.55;
-  static const double _boldAdvance = 0.6;
-
-  /// Combining marks (harakat, Quranic signs) occupy no horizontal space.
-  static final RegExp _marks = RegExp('[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]');
-
-  /// Word column widths fitted to the text with the same rules as the A4
-  /// sheet ([fitTableColumns]). Word lays out the grid with the embedded font
-  /// itself, so the extents are estimated from the spacing letters.
-  static List<double> _annualColumnWidths(AnnualPlanTable table, int bodySize, int headingSize) {
-    final body = bodySize.toDouble();
-    final heading = headingSize.toDouble();
-    double advance(String text, double size, {bool bold = false}) =>
-        text.replaceAll(_marks, '').runes.length * size * (bold ? _boldAdvance : _regularAdvance);
-    double longestWord(String text, double size, {bool bold = false}) => text
-        .split(RegExp(r'\s+'))
-        .fold<double>(0, (widest, word) => math.max(widest, advance(word, size, bold: bold)));
-    const padding = 2 * PrintDocumentDocx.cellSidePadding + 1;
-    final rows = <AnnualPlanTableRow>[for (final section in table.sections) ...section.rows];
-    final extents = <TableColumnExtent>[];
-    for (var i = 0; i < table.columns.length; i++) {
-      final label = table.columns[i].label;
-      final compact = AnnualPlanTable.compactColumns.contains(table.columns[i].id);
-      var minimum = longestWord(label, heading, bold: true);
-      var preferred = compact ? minimum : advance(label, heading, bold: true);
-      for (final row in rows) {
-        final cell = row.cells[i];
-        final bold = cell.columnId == 'unit';
-        final text = cell.displayText;
-        // Short values are measured generously so Word never has to break a
-        // page range at its dash.
-        minimum = math.max(minimum, longestWord(text, body, bold: bold || compact));
-        preferred = math.max(preferred, advance(text, body, bold: bold));
-        final secondary = cell.secondary;
-        if (secondary != null) {
-          minimum = math.max(minimum, longestWord(secondary, body * 0.9));
-          preferred = math.max(preferred, advance(secondary, body * 0.9));
-        }
-      }
-      extents.add(TableColumnExtent(
-          minimum: minimum + padding, preferred: preferred + padding, fixed: compact));
-    }
-    return fitTableColumns(extents, PrintDocumentDocx.tableWidthDxa / 20);
   }
 
   static Future<ExportOutcome> share(Uint8List bytes, String filename, String subject) =>
