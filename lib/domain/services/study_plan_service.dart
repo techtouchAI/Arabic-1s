@@ -93,6 +93,19 @@ class StudyPlanService {
     return _plans!;
   }
 
+  /// Rebuilds only the annual rows from the guide's semester table (the
+  /// daily sheets and the settings are kept) and records the current annual
+  /// layout.
+  Future<StudyPlans> regenerateAnnual() async {
+    final plans = _plans ?? buildDefaultAnnual();
+    _plans = plans.copyWith(
+      annualRows: buildDefaultAnnualPlan(_library),
+      annualLayout: StudyPlans.currentAnnualLayout,
+    );
+    await persist(_plans!);
+    return _plans!;
+  }
+
   /// Switches the grammar teaching method and rebuilds the grammar sheets
   /// with the guide's steps for [method]. Every other sheet, and the day and
   /// date of each grammar sheet, are kept as the teacher left them.

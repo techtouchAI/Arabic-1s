@@ -25,6 +25,7 @@ import '../../data/study_plan_pdf.dart';
 import '../../data/local/print_document_exporter.dart';
 import '../../data/local/exam_document_exporter.dart';
 import '../../data/local/pdf_file_exporter.dart';
+import '../../domain/models/annual_plan_table.dart';
 import '../../domain/models/study_plan.dart';
 import '../../domain/models/teacher_guide_plan.dart';
 import '../state/app_state.dart';
@@ -269,6 +270,36 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
     }
   }
 
+  /// Rebuilds the annual plan from the guide's semester table after
+  /// confirmation.
+  Future<void> _regenerateAnnual() async {
+    final state = AppScope.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('إعادة إنشاء الخطة السنوية وفق الدليل'),
+        content: const Text(
+          'ستُستبدل أسطر الخطة السنوية بجدول الخطة الفصلية في دليل المدرس: وحدات الجزأين '
+          'بدروسها وموضوعاتها وعدد دروسها، وعمود الأسبوع فارغ لتملأه. '
+          'الخطة اليومية والإعدادات لا تتغير. هل تريد المتابعة؟',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('إعادة الإنشاء'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await state.regenerateAnnualPlan();
+    }
+  }
+
   /// Lets the teacher pick the guide's grammar teaching method; the grammar
   /// sheets are rebuilt with that method's steps.
   Future<void> _chooseGrammarMethod() async {
@@ -322,12 +353,9 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
       unitId: '',
       unitLabel: 'سطر جديد',
       unitTitle: '',
-      pages: '',
-      readingTitle: '',
-      grammarTitle: '',
-      teachingDays: 6,
-      startWeek: plans.totalWeeks + 1,
-      examFocus: '',
+      lessons: const <AnnualPlanLesson>[
+        AnnualPlanLesson(lesson: '', topic: '', count: 1),
+      ],
     );
     state.appendAnnualRow(row);
     _openAnnualEditor(row);
@@ -409,8 +437,8 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
             // single full-width sheet; the sheet is never split in two.
             SectionHeader(
               title: _mode == StudyPlanMode.annual
-                  ? '${_plans.annualRows.length} وحدة — '
-                      '${toArabicDigits(_plans.totalTeachingDays)} يوماً دراسياً'
+                  ? '${arabicCount(_plans.annualRows.length, 'وحدة', 'وحدتان', 'وحدات', 'وحدة')} — '
+                      '${arabicCount(_plans.totalLessons, 'درس واحد', 'درسان', 'دروس', 'درساً')}'
                   : '${_plans.dailyEntries.length} يوماً مجدولاً',
               accent: Theme.of(context).colorScheme.primary,
               trailing: Wrap(
@@ -457,6 +485,21 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
                 actions: <Widget>[
                   TextButton(
                     onPressed: _regenerateDaily,
+                    child: const Text('إعادة الإنشاء وفق الدليل'),
+                  ),
+                ],
+              ),
+            if (_mode == StudyPlanMode.annual && _plans.annualLayoutOutdated)
+              MaterialBanner(
+                key: const ValueKey<String>('annual-layout-outdated'),
+                leading: const Icon(Icons.auto_fix_high_outlined),
+                content: const Text(
+                  'الخطة السنوية المحفوظة مبنية على التقسيم السابق (أيام وأسابيع محسوبة وأسطر خارج الدليل). '
+                  'أعد إنشاءها لتطابق جدول الخطة الفصلية في دليل المدرس.',
+                ),
+                actions: <Widget>[
+                  TextButton(
+                    onPressed: _regenerateAnnual,
                     child: const Text('إعادة الإنشاء وفق الدليل'),
                   ),
                 ],
@@ -837,7 +880,7 @@ class _PlanSheet extends StatelessWidget {
           alignment: Alignment.center,
           child: Text(
             'المجموع: '
-            '${toArabicDigits(plans.totalTeachingDays)} يوماً دراسياً',
+            '${arabicCount(plans.totalLessons, 'درس واحد', 'درسان', 'دروس', 'درساً')}',
             style: TextStyle(
               fontSize: bodySize,
               fontWeight: FontWeight.w700,
@@ -991,26 +1034,6 @@ class _PlanSheet extends StatelessWidget {
   );
 }
 
-/// Stacks [cells] as full-width labelled cells with even spacing. A plain
-/// column keeps every cell readable at any width without flex constraints.
-Widget _fieldsRow(List<Widget> cells) {
-  if (cells.isEmpty) {
-    return const SizedBox.shrink();
-  }
-  if (cells.length == 1) {
-    return cells.first;
-  }
-  return Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: <Widget>[
-      for (var i = 0; i < cells.length; i++) ...[
-        cells[i],
-        if (i != cells.length - 1) const SizedBox(height: AppSpacing.sm),
-      ],
-    ],
-  );
-}
-
 Widget _indexBadge(String id, Color teal) {
   return Container(
     width: 26,
@@ -1052,8 +1075,9 @@ Widget _chip(String label, String value, Color teal, Color border) {
   );
 }
 
-/// Read-only, print-like card for one annual unit inside the sheet: unit
-/// header with schedule chips, then labelled fields for every visible column.
+/// Read-only, print-like card for one annual unit inside the sheet: the unit
+/// header with its chips, then one line per lesson of the guide's semester
+/// table (الدرس، الموضوع، عدد الدروس، الأسبوع) for every visible column.
 class _AnnualUnitCard extends StatelessWidget {
   const _AnnualUnitCard({
     required this.row,
@@ -1085,10 +1109,10 @@ class _AnnualUnitCard extends StatelessWidget {
     final muted =
         theme.brightness == Brightness.dark ? AppColors.nightMuted : AppColors.inkMuted;
     final unitLabel = row.unitLabel.isEmpty ? 'الوحدة' : row.unitLabel;
-    final hasSchedule =
-        visible.contains('pages') ||
-        visible.contains('week') ||
-        visible.contains('days');
+    final showLessons = visible.contains('lesson') ||
+        visible.contains('topic') ||
+        visible.contains('count') ||
+        visible.contains('week');
 
     return Container(
       margin: EdgeInsets.only(bottom: AppSpacing.xs + rowSpacing),
@@ -1139,58 +1163,33 @@ class _AnnualUnitCard extends StatelessWidget {
               ),
             ],
           ),
-          if (hasSchedule) ...[
-            Wrap(
-              spacing: AppSpacing.xs,
-              runSpacing: AppSpacing.xs,
-              children: <Widget>[
-                if (visible.contains('pages'))
-                  _chip('الصفحات', row.pages, teal, border),
-                if (visible.contains('week'))
-                  _chip('الأسبوع', toArabicDigits(row.startWeek), teal, border),
-                if (visible.contains('days'))
-                  _chip('أيام التدريس', toArabicDigits(row.teachingDays), teal, border),
-              ],
-            ),
-            SizedBox(height: AppSpacing.xs + rowSpacing),
-          ],
-          _fieldsRow(<Widget>[
-            if (visible.contains('reading'))
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: <Widget>[
+              if (visible.contains('pages'))
+                _chip('الصفحات', row.pages.isEmpty ? '—' : row.pages, teal, border),
+              _chip('عدد الدروس', toArabicDigits(row.totalLessons), teal, border),
+            ],
+          ),
+          if (showLessons)
+            for (final lesson in row.lessons) ...[
+              SizedBox(height: AppSpacing.xs + rowSpacing),
               _labeledCell(
-                'المطالعة',
-                row.readingTitle,
+                <String>[
+                  if (visible.contains('lesson'))
+                    lesson.lesson.isEmpty ? 'الدرس' : lesson.lesson,
+                  if (visible.contains('count') && lesson.count > 0)
+                    lessonCountLabel(lesson.count),
+                  if (visible.contains('week'))
+                    'الأسبوع: ${lesson.week.isEmpty ? '……' : lesson.week}',
+                ].join('  •  '),
+                visible.contains('topic') ? lesson.topic : '',
                 border: border,
                 muted: muted,
                 bodySize: bodySize,
               ),
-            if (visible.contains('grammar'))
-              _labeledCell(
-                'القواعد',
-                row.grammarTitle,
-                border: border,
-                muted: muted,
-                bodySize: bodySize,
-              ),
-          ]),
-          SizedBox(height: AppSpacing.xs + rowSpacing),
-          _fieldsRow(<Widget>[
-            if (visible.contains('orthography'))
-              _labeledCell(
-                'الإملاء والتعبير',
-                row.orthographyTitle,
-                border: border,
-                muted: muted,
-                bodySize: bodySize,
-              ),
-            if (visible.contains('exam'))
-              _labeledCell(
-                'محور التقويم',
-                row.examFocus,
-                border: border,
-                muted: muted,
-                bodySize: bodySize,
-              ),
-          ]),
+            ],
         ],
       ),
     );
@@ -1275,77 +1274,88 @@ class _AnnualRowCard extends StatefulWidget {
   State<_AnnualRowCard> createState() => _AnnualRowCardState();
 }
 
+/// Text controllers of one lesson line of the editor.
+class _LessonControllers {
+  _LessonControllers(AnnualPlanLesson lesson)
+      : lesson = TextEditingController(text: lesson.lesson),
+        topic = TextEditingController(text: lesson.topic),
+        count = TextEditingController(text: toArabicDigits(lesson.count)),
+        week = TextEditingController(text: lesson.week);
+
+  final TextEditingController lesson;
+  final TextEditingController topic;
+  final TextEditingController count;
+  final TextEditingController week;
+
+  void dispose() {
+    lesson.dispose();
+    topic.dispose();
+    count.dispose();
+    week.dispose();
+  }
+}
+
 class _AnnualRowCardState extends State<_AnnualRowCard> {
-  late final Map<String, TextEditingController> _controllers;
+  /// The row as edited so far; every change builds on it.
+  late AnnualPlanRow _row;
+  late final TextEditingController _unitLabel;
+  late final TextEditingController _unitTitle;
+  late final TextEditingController _pages;
+  final List<_LessonControllers> _lessons = <_LessonControllers>[];
 
   @override
   void initState() {
     super.initState();
-    _controllers = <String, TextEditingController>{
-      'unitLabel': TextEditingController(text: widget.row.unitLabel),
-      'pages': TextEditingController(text: widget.row.pages),
-      'reading': TextEditingController(text: widget.row.readingTitle),
-      'grammar': TextEditingController(text: widget.row.grammarTitle),
-      'orthography':
-          TextEditingController(text: widget.row.orthographyTitle),
-      'exam': TextEditingController(text: widget.row.examFocus),
-      'startWeek':
-          TextEditingController(text: toArabicDigits(widget.row.startWeek)),
-      'teachingDays':
-          TextEditingController(text: toArabicDigits(widget.row.teachingDays)),
-    };
-  }
-
-  @override
-  void didUpdateWidget(_AnnualRowCard oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.row != oldWidget.row) {
-      _controllers['unitLabel']!.text = widget.row.unitLabel;
-      _controllers['pages']!.text = widget.row.pages;
-      _controllers['reading']!.text = widget.row.readingTitle;
-      _controllers['grammar']!.text = widget.row.grammarTitle;
-      _controllers['orthography']!.text = widget.row.orthographyTitle;
-      _controllers['exam']!.text = widget.row.examFocus;
-      _controllers['startWeek']!.text = toArabicDigits(widget.row.startWeek);
-      _controllers['teachingDays']!.text =
-          toArabicDigits(widget.row.teachingDays);
-    }
+    _row = widget.row;
+    _unitLabel = TextEditingController(text: _row.unitLabel);
+    _unitTitle = TextEditingController(text: _row.unitTitle);
+    _pages = TextEditingController(text: _row.pages);
+    _lessons.addAll(_row.lessons.map(_LessonControllers.new));
   }
 
   @override
   void dispose() {
-    for (final controller in _controllers.values) {
-      controller.dispose();
+    _unitLabel.dispose();
+    _unitTitle.dispose();
+    _pages.dispose();
+    for (final lesson in _lessons) {
+      lesson.dispose();
     }
     super.dispose();
   }
 
-  void _commit({
-    String? unitLabel,
-    String? pages,
-    String? reading,
-    String? grammar,
-    String? orthography,
-    String? exam,
-    int? teachingDays,
-    int? startWeek,
-  }) {
-    widget.onChange(
-      widget.row.copyWith(
-        unitLabel: unitLabel,
-        pages: pages,
-        readingTitle: reading,
-        grammarTitle: grammar,
-        orthographyTitle: orthography,
-        examFocus: exam,
-        teachingDays: teachingDays,
-        startWeek: startWeek,
-      ),
-    );
+  void _commit(AnnualPlanRow next) {
+    _row = next;
+    widget.onChange(next);
+  }
+
+  void _commitLessons(List<AnnualPlanLesson> lessons) =>
+      _commit(_row.copyWith(lessons: List<AnnualPlanLesson>.unmodifiable(lessons)));
+
+  void _updateLesson(int index, AnnualPlanLesson Function(AnnualPlanLesson) change) {
+    final lessons = List<AnnualPlanLesson>.of(_row.lessons);
+    lessons[index] = change(lessons[index]);
+    _commitLessons(lessons);
+  }
+
+  void _addLesson() {
+    const lesson = AnnualPlanLesson(lesson: '', topic: '', count: 1);
+    setState(() {
+      _lessons.add(_LessonControllers(lesson));
+      _commitLessons(<AnnualPlanLesson>[..._row.lessons, lesson]);
+    });
+  }
+
+  void _removeLesson(int index) {
+    setState(() {
+      _lessons.removeAt(index).dispose();
+      _commitLessons(List<AnnualPlanLesson>.of(_row.lessons)..removeAt(index));
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
@@ -1356,10 +1366,8 @@ class _AnnualRowCardState extends State<_AnnualRowCard> {
               children: <Widget>[
                 Expanded(
                   child: Text(
-                    widget.row.unitLabel.isEmpty
-                        ? 'سطر'
-                        : widget.row.unitLabel,
-                    style: Theme.of(context).textTheme.titleMedium,
+                    _row.unitLabel.isEmpty ? 'سطر' : _row.unitLabel,
+                    style: theme.textTheme.titleMedium,
                   ),
                 ),
                 IconButton(
@@ -1370,62 +1378,28 @@ class _AnnualRowCardState extends State<_AnnualRowCard> {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
-            _field(
-              'الوحدة',
-              _controllers['unitLabel']!,
-              (String v) => _commit(unitLabel: v),
-            ),
+            _field('الوحدة', _unitLabel,
+                (String v) => _commit(_row.copyWith(unitLabel: v))),
             const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: _field(
-                    'الصفحات',
-                    _controllers['pages']!,
-                    (String v) => _commit(pages: v),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _numberField(
-                    'الأسبوع',
-                    _controllers['startWeek']!,
-                    widget.row.startWeek,
-                    (int v) => _commit(startWeek: v),
-                  ),
-                ),
-              ],
-            ),
+            _field('عنوان الوحدة', _unitTitle,
+                (String v) => _commit(_row.copyWith(unitTitle: v))),
             const SizedBox(height: AppSpacing.sm),
-            _field(
-              'المطالعة',
-              _controllers['reading']!,
-              (String v) => _commit(reading: v),
-            ),
+            _field('الصفحات', _pages,
+                (String v) => _commit(_row.copyWith(pages: v))),
+            const SizedBox(height: AppSpacing.md),
+            Text('دروس الوحدة (الخطة الفصلية)', style: theme.textTheme.titleSmall),
+            for (var k = 0; k < _lessons.length; k++) ...[
+              const SizedBox(height: AppSpacing.sm),
+              _lessonEditor(k),
+            ],
             const SizedBox(height: AppSpacing.sm),
-            _field(
-              'القواعد',
-              _controllers['grammar']!,
-              (String v) => _commit(grammar: v),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            _field(
-              'الإملاء والتعبير',
-              _controllers['orthography']!,
-              (String v) => _commit(orthography: v),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            _field(
-              'محور التقويم',
-              _controllers['exam']!,
-              (String v) => _commit(exam: v),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            _numberField(
-              'أيام التدريس',
-              _controllers['teachingDays']!,
-              widget.row.teachingDays,
-              (int v) => _commit(teachingDays: v),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: _addLesson,
+                icon: const Icon(Icons.add),
+                label: const Text('إضافة درس'),
+              ),
             ),
           ],
         ),
@@ -1433,31 +1407,62 @@ class _AnnualRowCardState extends State<_AnnualRowCard> {
     );
   }
 
-  Widget _field(
-    String label,
-    TextEditingController controller,
-    ValueChanged<String> onChanged,
-  ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(label, style: Theme.of(context).textTheme.labelSmall),
-        const SizedBox(height: 3),
-        TextField(
-          textDirection: TextDirection.rtl,
-          controller: controller,
-          onChanged: onChanged,
-        ),
-      ],
+  Widget _lessonEditor(int index) {
+    final controllers = _lessons[index];
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        border: Border.all(color: Theme.of(context).dividerColor, width: 0.5),
+        borderRadius: BorderRadius.circular(AppRadii.sm),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _field('الدرس', controllers.lesson, (String v) =>
+                    _updateLesson(index, (l) => l.copyWith(lesson: v))),
+              ),
+              IconButton(
+                tooltip: 'حذف الدرس',
+                icon: const Icon(Icons.remove_circle_outline, size: 18),
+                onPressed: () => _removeLesson(index),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          _field('الموضوع', controllers.topic, (String v) =>
+              _updateLesson(index, (l) => l.copyWith(topic: v))),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _field('عدد الدروس', controllers.count, (String v) {
+                  final count = parseIntegerDigits(v);
+                  if (count != null && count >= 0 && count <= AnnualPlanLesson.maxCount) {
+                    _updateLesson(index, (l) => l.copyWith(count: count));
+                  }
+                }, number: true),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: _field('الأسبوع', controllers.week, (String v) =>
+                    _updateLesson(index, (l) => l.copyWith(week: v))),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _numberField(
+  Widget _field(
     String label,
     TextEditingController controller,
-    int current,
-    ValueChanged<int> onChanged,
-  ) {
+    ValueChanged<String> onChanged, {
+    bool number = false,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -1465,9 +1470,9 @@ class _AnnualRowCardState extends State<_AnnualRowCard> {
         const SizedBox(height: 3),
         TextField(
           textDirection: TextDirection.rtl,
-          keyboardType: TextInputType.number,
+          keyboardType: number ? TextInputType.number : null,
           controller: controller,
-          onChanged: (String v) => onChanged(int.tryParse(v) ?? current),
+          onChanged: onChanged,
         ),
       ],
     );

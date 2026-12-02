@@ -25,52 +25,56 @@ void main() {
   }
 
   group('default annual plan', () {
-    test('is generated in official curriculum order with the guide lesson counts', () {
+    test('reproduces the guide semester table: units, lessons, topics and counts', () {
       final plans = buildDefaultAnnualPlan(content.library);
 
-      // مقدمة المنهج + 10 وحدات (جزء 1) + 9 وحدات (جزء 2) + مرجع الإملاء.
-      expect(plans, hasLength(21));
-      expect(plans.first.unitId, 'intro');
-      expect(plans.first.sectionLabel, contains('مقدمة المنهج'));
-      expect(plans.last.unitId, 'orthography-expression');
-      expect(plans.last.sectionLabel, contains('مرجع الإملاء'));
+      // الخطة الفصلية (ص ١٨–٢٢): ١٠ وحدات للجزء الأول و٩ للجزء الثاني، ولا
+      // أسطر خارج جدول الدليل (لا مقدمة ولا مرجع إملاء).
+      expect(plans, hasLength(19));
+      expect(plans.take(10).map((r) => r.unitId),
+          List<String>.generate(10, (i) => 'p1-u${i + 1}'));
+      expect(plans.skip(10).map((r) => r.unitId),
+          List<String>.generate(9, (i) => 'p2-u${i + 1}'));
+      expect(plans.take(10).map((r) => r.sectionLabel).toSet(),
+          <String>{'الجزء الأول (الفصل الدراسي الأول)'});
+      expect(plans.skip(10).map((r) => r.sectionLabel).toSet(),
+          <String>{'الجزء الثاني (الفصل الدراسي الثاني)'});
 
-      // عدد دروس كل وحدة من الخطة الفصلية في دليل المدرس (ص ١٨–٢٢)،
-      // والمقدمة ٢ والمرجع ٤ (خارج جدول الدليل).
       const guideLessons = <String, int>{
         'p1-u1': 8, 'p1-u2': 6, 'p1-u3': 5, 'p1-u4': 7, 'p1-u5': 7,
         'p1-u6': 5, 'p1-u7': 8, 'p1-u8': 5, 'p1-u9': 4, 'p1-u10': 7,
         'p2-u1': 7, 'p2-u2': 7, 'p2-u3': 7, 'p2-u4': 5, 'p2-u5': 7,
         'p2-u6': 6, 'p2-u7': 5, 'p2-u8': 7, 'p2-u9': 5,
       };
-      expect(plans.first.teachingDays, 2);
-      expect(plans.last.teachingDays, 4);
-      for (final row in plans.skip(1).take(19)) {
-        expect(row.teachingDays, guideLessons[row.unitId], reason: row.unitId);
+      for (final row in plans) {
+        expect(row.totalLessons, guideLessons[row.unitId], reason: row.unitId);
+        // Each line is the guide's: lesson label, topic and count, and the
+        // week column is blank for the teacher, as in the guide.
+        final guide = content.library.guidePlan.unitPlan(row.unitId)!;
+        expect(row.lessons.map((l) => (l.lesson, l.topic, l.count)),
+            guide.lessons.map((l) => (l.lesson, l.topic, l.lessons)), reason: row.unitId);
+        expect(row.lessons.every((l) => l.week.isEmpty), isTrue, reason: row.unitId);
       }
-      expect(
-        plans.skip(1).take(10).fold(0, (sum, r) => sum + r.teachingDays),
-        62,
-      );
-      expect(
-        plans.skip(11).take(9).fold(0, (sum, r) => sum + r.teachingDays),
-        56,
-      );
-      expect(plans.fold(0, (sum, r) => sum + r.teachingDays), 2 + 62 + 56 + 4);
+      expect(plans.take(10).fold(0, (sum, r) => sum + r.totalLessons), 62);
+      expect(plans.skip(10).fold(0, (sum, r) => sum + r.totalLessons), 56);
 
-      // محور التقويم يذكر توزيع الدروس كما في الدليل.
-      final u7 = plans.firstWhere((r) => r.unitId == 'p1-u7');
-      expect(u7.examFocus, startsWith('امتحان نصف السنة'));
-      expect(u7.examFocus, contains('قواعد اللغة العربية ٣'));
-      final p2u6 = plans.firstWhere((r) => r.unitId == 'p2-u6');
-      expect(p2u6.examFocus, startsWith('امتحان نهاية السنة'));
-      expect(p2u6.examFocus, contains('التعبير ٢'));
-      expect(p2u6.examFocus, isNot(contains('الإملاء')));
+      final u1 = plans.first.lessons;
+      expect(u1.map((l) => l.lesson), <String>[
+        'الأول: المطالعة والنصوص',
+        'الثاني: قواعد اللغة العربية',
+        'الثالث: الإملاء والخط',
+        'النص التقويمي',
+      ]);
+      expect(u1.map((l) => l.topic),
+          <String>['سورة النمل', 'أقسام الكلام', 'التنوين', 'قصيدة عدي بن زيد']);
+      final u7Grammar = plans[6].lessons[1];
+      expect((u7Grammar.topic, u7Grammar.count), ('الأسماء الموصولة', 3));
 
-      // أسابيع البداية غير متناقصة.
-      for (var i = 1; i < plans.length; i++) {
-        expect(plans[i].startWeek, greaterThanOrEqualTo(plans[i - 1].startWeek));
-      }
+      // Nothing the guide's table does not contain: no exam, no dates.
+      final text = jsonEncode(plans.map((r) => r.toJson()).toList());
+      expect(text, isNot(contains('امتحان')));
+      expect(text, isNot(contains('startWeek')));
+      expect(text, isNot(contains('teachingDays')));
     });
 
     test('is deterministic across generations', () {
@@ -82,13 +86,45 @@ void main() {
       );
     });
 
-    test('every row carries the unit content for printing', () {
-      final plans = buildDefaultAnnualPlan(content.library);
-      for (final row in plans) {
-        expect(row.unitLabel.isNotEmpty, isTrue);
-        expect(row.readingTitle.isNotEmpty, isTrue);
-        expect(row.grammarTitle.isNotEmpty, isTrue);
+    test('rows round-trip through JSON', () {
+      for (final row in buildDefaultAnnualPlan(content.library)) {
+        final restored = AnnualPlanRow.fromJson(
+            jsonDecode(jsonEncode(row.toJson())) as Map<String, dynamic>);
+        expect(restored.toJson(), row.toJson());
+        expect(restored.lessons, row.lessons);
       }
+    });
+
+    test('a row saved by the previous layout keeps its texts without counts', () {
+      final row = AnnualPlanRow.fromJson(const <String, dynamic>{
+        'id': 'annual-2',
+        'sectionLabel': 'الجزء الأول — الفصل الدراسي الأول',
+        'unitId': 'p1-u1',
+        'unitLabel': 'الوحدة الأولى',
+        'unitTitle': 'من نعم الله تعالى',
+        'pages': 'ص ٩–٣٠',
+        'readingTitle': 'سورة النمل',
+        'grammarTitle': 'أقسام الكلام',
+        'orthographyTitle': '',
+        'teachingDays': 8,
+        'startWeek': 3,
+        'examFocus': 'امتحان نصف السنة',
+      });
+      expect(row.lessons.map((l) => (l.lesson, l.topic, l.count)), <(String, String, int)>[
+        ('المطالعة والنصوص', 'سورة النمل', 0),
+        ('قواعد اللغة العربية', 'أقسام الكلام', 0),
+      ]);
+      expect(row.lessons.first.week, '٣');
+      expect(row.totalLessons, 0);
+      expect(row.toJson().containsKey('examFocus'), isFalse);
+    });
+
+    test('lesson counts are written as in the guide table', () {
+      expect(lessonCountLabel(0), '');
+      expect(lessonCountLabel(1), 'درس واحد');
+      expect(lessonCountLabel(2), 'درسان');
+      expect(lessonCountLabel(3), '٣ دروس');
+      expect(lessonCountLabel(11), '١١ درساً');
     });
   });
 
@@ -245,13 +281,6 @@ void main() {
       expect(dayLabelFor(10), 'اليوم العاشر');
       expect(dayLabelFor(11), 'اليوم ١١');
     });
-
-    test('start-week mapping follows a five-day school week', () {
-      expect(startWeekForDays(0), 1);
-      expect(startWeekForDays(5), 2);
-      expect(startWeekForDays(6), 3);
-      expect(startWeekForDays(29), 7);
-    });
   });
 
   group('StudyPlanSettings', () {
@@ -302,9 +331,10 @@ void main() {
       final sanitized =
           const StudyPlans(annualRows: <AnnualPlanRow>[], dailyEntries: <DailyPlanEntry>[])
               .sanitize(content.library);
-      expect(sanitized.annualRows, hasLength(21));
+      expect(sanitized.annualRows, hasLength(19));
       expect(sanitized.dailyEntries, hasLength(expectedDailySheets(CurriculumPart.part1)));
       expect(sanitized.dailyLayoutOutdated, isFalse);
+      expect(sanitized.annualLayoutOutdated, isFalse);
     });
 
     test('repairs dangling units and duplicate/empty ids', () {
@@ -313,15 +343,9 @@ void main() {
           AnnualPlanRow(
             id: '',
             sectionLabel: 'س',
-            unitId: 'intro',
+            unitId: 'p1-u1',
             unitLabel: 'وحدة',
             unitTitle: '',
-            pages: '',
-            readingTitle: '',
-            grammarTitle: '',
-            teachingDays: 6,
-            startWeek: 1,
-            examFocus: '',
           ),
           AnnualPlanRow(
             id: '',
@@ -329,12 +353,6 @@ void main() {
             unitId: 'does-not-exist',
             unitLabel: 'سطر مخصص',
             unitTitle: '',
-            pages: '',
-            readingTitle: '',
-            grammarTitle: '',
-            teachingDays: 6,
-            startWeek: 1,
-            examFocus: '',
           ),
         ],
         dailyEntries: <DailyPlanEntry>[
@@ -346,7 +364,7 @@ void main() {
       final sanitized = plans.sanitize(content.library);
       // كلا السطرين يُحتفظ بهما، لكن رابط الوحدة المعطل يُمسح إلى سطر مخصص.
       expect(sanitized.annualRows, hasLength(2));
-      expect(sanitized.annualRows[0].unitId, 'intro');
+      expect(sanitized.annualRows[0].unitId, 'p1-u1');
       expect(sanitized.annualRows[1].unitId, '');
       expect(sanitized.annualRows[0].id, isNot(''));
       expect(sanitized.annualRows[0].id, isNot(sanitized.annualRows[1].id));
@@ -365,7 +383,7 @@ void main() {
       final service = makeService();
       final plans = await service.load();
       expect(service.isLoaded, isTrue);
-      expect(plans.annualRows, hasLength(21));
+      expect(plans.annualRows, hasLength(19));
       expect(plans.dailyEntries, hasLength(expectedDailySheets(CurriculumPart.part1)));
 
       final stored = service.persist(plans);
@@ -393,7 +411,7 @@ void main() {
         repository: repository,
       );
       final plans = await service.load();
-      expect(plans.annualRows, hasLength(21));
+      expect(plans.annualRows, hasLength(19));
     });
 
     test('editing rows and entries persists and keeps the sheet valid', () async {
@@ -402,11 +420,12 @@ void main() {
       final plans = service.plans;
 
       final first = plans.annualRows.first;
-      service.updateAnnualRow(
-        first.copyWith(unitLabel: 'مقدمة معدلة', examFocus: 'مراجعة'),
-      );
-      expect(service.plans.annualRows.first.unitLabel, 'مقدمة معدلة');
-      expect(service.plans.annualRows.first.examFocus, 'مراجعة');
+      service.updateAnnualRow(first.copyWith(
+        unitLabel: 'وحدة معدلة',
+        lessons: <AnnualPlanLesson>[first.lessons.first.copyWith(week: 'الأول')],
+      ));
+      expect(service.plans.annualRows.first.unitLabel, 'وحدة معدلة');
+      expect(service.plans.annualRows.first.lessons.single.week, 'الأول');
 
       final entry = plans.dailyEntries.first;
       service.updateDailyEntry(entry.copyWith(done: true, homework: 'واجب'));
@@ -420,31 +439,28 @@ void main() {
           unitId: '',
           unitLabel: 'سطر جديد',
           unitTitle: '',
-          pages: '',
-          readingTitle: '',
-          grammarTitle: '',
-          teachingDays: 3,
-          startWeek: 20,
-          examFocus: '',
+          lessons: <AnnualPlanLesson>[AnnualPlanLesson(lesson: 'مراجعة', topic: '', count: 3)],
         ),
       );
-      expect(service.plans.annualRows, hasLength(22));
+      expect(service.plans.annualRows, hasLength(20));
 
       service.removeAnnualRow('annual-x');
-      expect(service.plans.annualRows, hasLength(21));
+      expect(service.plans.annualRows, hasLength(19));
     });
 
     test('column visibility and settings are applied', () async {
       final service = makeService();
       await service.load();
-      service.setAnnualColumnVisible('exam', false);
+      // The guide's columns are shown by default; the extras are optional.
+      expect(service.plans.settings.visibleAnnualColumns, StudyPlanColumns.defaultAnnualIds);
+      service.setAnnualColumnVisible('week', false);
       expect(
-        service.plans.settings.visibleAnnualColumns.contains('exam'),
+        service.plans.settings.visibleAnnualColumns.contains('week'),
         isFalse,
       );
-      service.setAnnualColumnVisible('exam', true);
+      service.setAnnualColumnVisible('pages', true);
       expect(
-        service.plans.settings.visibleAnnualColumns.contains('exam'),
+        service.plans.settings.visibleAnnualColumns.contains('pages'),
         isTrue,
       );
 
@@ -489,11 +505,11 @@ void main() {
       expect(loaded.dailyLayoutOutdated, isTrue);
       expect(loaded.dailyEntries.single.content, 'قديم');
 
-      service.updateAnnualRow(loaded.annualRows.first.copyWith(unitLabel: 'مقدمة معدلة'));
+      service.updateAnnualRow(loaded.annualRows.first.copyWith(unitLabel: 'وحدة معدلة'));
       final rebuilt = await service.regenerateDaily(part: CurriculumPart.part1);
       expect(rebuilt.dailyLayoutOutdated, isFalse);
       expect(rebuilt.dailyEntries, hasLength(expectedDailySheets(CurriculumPart.part1)));
-      expect(rebuilt.annualRows.first.unitLabel, 'مقدمة معدلة');
+      expect(rebuilt.annualRows.first.unitLabel, 'وحدة معدلة');
       expect(rebuilt.settings.bodyFontSize, 13);
 
       final reloaded = await StudyPlanService(
@@ -501,6 +517,52 @@ void main() {
         repository: MemoryStudyPlanRepository(initial: jsonEncode(rebuilt.toJson())),
       ).load();
       expect(reloaded.dailyLayoutOutdated, isFalse);
+    });
+
+    test('an annual plan saved with the previous layout is flagged and rebuilt on request', () async {
+      final legacy = <String, dynamic>{
+        'annualRows': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'annual-1', 'sectionLabel': 'مقدمة المنهج التكاملي', 'unitId': 'intro',
+            'unitLabel': 'المقدمة', 'unitTitle': '', 'pages': '', 'readingTitle': 'تمهيد',
+            'grammarTitle': '', 'teachingDays': 2, 'startWeek': 1, 'examFocus': 'تمهيد المنهج',
+          },
+        ],
+        'dailyEntries': <Map<String, dynamic>>[
+          const DailyPlanEntry(id: 'daily-x', dayLabel: 'اليوم الأول', focus: 'مراجعة', content: 'محفوظ')
+              .toJson(),
+        ],
+        'settings': <String, dynamic>{
+          ...const StudyPlanSettings(bodyFontSize: 13).toJson(),
+          'visibleAnnualColumns': <String>['index', 'unit', 'reading', 'days', 'week', 'exam'],
+        },
+        'dailyLayout': StudyPlans.currentDailyLayout,
+      };
+      final service = StudyPlanService(
+        library: content.library,
+        repository: MemoryStudyPlanRepository(initial: jsonEncode(legacy)),
+      );
+      final loaded = await service.load();
+      // The teacher's saved rows stay until the rebuild is accepted.
+      expect(loaded.annualLayoutOutdated, isTrue);
+      expect(loaded.annualRows.single.lessons.single.topic, 'تمهيد');
+      // The old column choices map onto the guide's columns.
+      expect(loaded.settings.visibleAnnualColumns,
+          <String>{'index', 'unit', 'lesson', 'topic', 'count', 'week'});
+
+      final rebuilt = await service.regenerateAnnual();
+      expect(rebuilt.annualLayoutOutdated, isFalse);
+      expect(rebuilt.annualRows, hasLength(19));
+      expect(rebuilt.totalLessons, 62 + 56);
+      expect(rebuilt.dailyEntries.single.content, 'محفوظ');
+      expect(rebuilt.settings.bodyFontSize, 13);
+
+      final reloaded = await StudyPlanService(
+        library: content.library,
+        repository: MemoryStudyPlanRepository(initial: jsonEncode(rebuilt.toJson())),
+      ).load();
+      expect(reloaded.annualLayoutOutdated, isFalse);
+      expect(reloaded.annualRows.map((r) => r.toJson()), rebuilt.annualRows.map((r) => r.toJson()));
     });
 
     test('switching the grammar method rewrites only the grammar sheets', () async {
@@ -549,7 +611,7 @@ void main() {
       await state.initStudyPlans();
 
       expect(state.studyPlans.isLoaded, isTrue);
-      expect(state.studyPlans.plans.annualRows, hasLength(21));
+      expect(state.studyPlans.plans.annualRows, hasLength(19));
       expect(state.studyPlans.plans.dailyEntries, hasLength(expectedDailySheets(CurriculumPart.part1)));
     });
 

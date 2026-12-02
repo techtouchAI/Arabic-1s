@@ -132,8 +132,14 @@ class PrintDocumentDocx {
         final cellWidth = widths.sublist(column, column + cell.span).fold<int>(0, (a, b) => a + b);
         column += cell.span;
         final fill = row.fill;
+        final merge = switch (cell.verticalMerge) {
+          DocxVerticalMerge.restart => '<w:vMerge w:val="restart"/>',
+          DocxVerticalMerge.continued => '<w:vMerge/>',
+          null => '',
+        };
         _body.write('<w:tc><w:tcPr><w:tcW w:w="$cellWidth" w:type="dxa"/>'
             '${cell.span > 1 ? '<w:gridSpan w:val="${cell.span}"/>' : ''}'
+            '$merge'
             '${fill != null ? '<w:shd w:val="clear" w:color="auto" w:fill="$fill"/>' : ''}'
             '<w:vAlign w:val="center"/></w:tcPr>'
             '${_paragraph(cell.text, heading: cell.heading, bold: cell.bold,
@@ -279,6 +285,7 @@ class DocxTableCell {
     this.color,
     this.span = 1,
     this.size,
+    this.verticalMerge,
   }) : assert(span >= 1);
 
   final String text;
@@ -299,4 +306,12 @@ class DocxTableCell {
 
   /// Font size in points; null uses the heading or body size.
   final double? size;
+
+  /// Merges the cell with the cells of the same column in the rows below
+  /// ([DocxVerticalMerge.restart]) or into the merge above it
+  /// ([DocxVerticalMerge.continued]); null for an unmerged cell.
+  final DocxVerticalMerge? verticalMerge;
 }
+
+/// Vertical merge of a [DocxTableCell] (`w:vMerge`).
+enum DocxVerticalMerge { restart, continued }

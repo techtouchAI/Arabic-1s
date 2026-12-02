@@ -699,6 +699,11 @@ class _Composer {
     final rowPad = settings.rowSpacing;
     final headPad = math.max(4.0, rowPad);
     final widths = _annualColumnWidths(table, heading, body);
+    // Unit columns span all of a unit's lesson lines, as in the guide's table.
+    final spanning = <int>{
+      for (var i = 0; i < table.columns.length; i++)
+        if (AnnualPlanTable.unitColumns.contains(table.columns[i].id)) i,
+    };
     final xs = <double>[];
     var right = margin + _width;
     for (final width in widths) {
@@ -769,18 +774,18 @@ class _Composer {
     } else {
       var striped = false;
       for (final section in table.sections) {
-        final cells = <List<_Shaped>>[
+        final units = <List<List<_Shaped>>>[
           for (final row in section.rows) _annualCells(row, widths, body),
         ];
-        double rowHeight(List<_Shaped> row) =>
-            row.fold<double>(0, (h, p) => math.max(h, p.paragraph.height)) + 2 * rowPad;
         if (section.label.trim().isNotEmpty) {
           final banner = _paragraph([
             _Span(section.label, bold: true, color: teal),
             _Span('    ${section.summary}', color: muted, size: body * 0.9),
           ], width: _width - 2 * _cellPadX - 6, fontSize: heading);
           final bannerHeight = banner.paragraph.height + 2 * headPad;
-          final keepWith = math.min(rowHeight(cells.first), _bottom - _contentTop - bannerHeight);
+          final keepWith = math.min(
+              _annualUnitHeights(units.first, spanning, rowPad).fold<double>(0, (a, b) => a + b),
+              _bottom - _contentTop - bannerHeight);
           if (_cursor + bannerHeight + keepWith > _bottom + 0.001 && _cursor > _contentTop + 0.01) {
             _newPage();
           }
@@ -798,7 +803,7 @@ class _Composer {
         }
         for (var i = 0; i < section.rows.length; i++) {
           _within(PlanSheetRegion.annualTarget(section.rows[i].rowId), () =>
-              _annualRow(cells[i], widths, xs, rowPad, striped ? stripe : null));
+              _annualUnit(units[i], spanning, widths, xs, rowPad, striped ? stripe : null));
           striped = !striped;
         }
       }
@@ -859,15 +864,96 @@ class _Composer {
     _cursor += height;
   }
 
-  List<_Shaped> _annualCells(AnnualPlanTableRow row, List<double> widths, double body) => <_Shaped>[
-    for (var i = 0; i < row.cells.length; i++)
-      _paragraph(<_Span>[
-        _Span(row.cells[i].displayText, bold: row.cells[i].columnId == 'unit'),
-        if (row.cells[i].secondary != null)
-          _Span('\n${row.cells[i].secondary}', color: muted, size: body * 0.9),
-      ], width: widths[i] - 2 * _cellPadX, fontSize: body,
-          align: row.cells[i].compact ? ui.TextAlign.center : ui.TextAlign.right),
-  ];
+  /// Shaped cells of one unit: `[k][i]` is column i of lesson line k. A
+  /// spanning unit cell is shaped on the first line and left empty on the
+  /// others, so a unit split line by line prints it once.
+  List<List<_Shaped>> _annualCells(AnnualPlanTableRow row, List<double> widths, double body) =>
+      <List<_Shaped>>[
+        for (var k = 0; k < row.lines.length; k++)
+          <_Shaped>[
+            for (var i = 0; i < row.lines[k].length; i++)
+              _annualCell(k > 0 && row.lines[k][i].spansLines ? null : row.lines[k][i],
+                  widths[i], body),
+          ],
+      ];
+
+  _Shaped _annualCell(AnnualPlanCell? cell, double width, double body) => _paragraph(<_Span>[
+        if (cell == null)
+          const _Span('')
+        else ...<_Span>[
+          _Span(cell.displayText, bold: cell.columnId == 'unit'),
+          if (cell.secondary != null) _Span('\n${cell.secondary}', color: muted, size: body * 0.9),
+        ],
+      ], width: width - 2 * _cellPadX, fontSize: body,
+          align: cell != null && cell.compact ? ui.TextAlign.center : ui.TextAlign.right);
+
+  /// Heights of a unit's lesson lines, padding included. The spanning unit
+  /// cells must fit beside them, so a short unit stretches its last line.
+  List<double> _annualUnitHeights(List<List<_Shaped>> lines, Set<int> spanning, double pad) {
+    double content(List<_Shaped> cells, bool spans) {
+      var height = 0.0;
+      for (var i = 0; i < cells.length; i++) {
+        if (spanning.contains(i) == spans) height = math.max(height, cells[i].paragraph.height);
+      }
+      return height;
+    }
+
+    final heights = <double>[for (final line in lines) content(line, false) + 2 * pad];
+    final unit = content(lines.first, true) + 2 * pad;
+    final total = heights.fold<double>(0, (a, b) => a + b);
+    if (unit > total) heights[heights.length - 1] += unit - total;
+    return heights;
+  }
+
+  /// Draws one unit as the guide's table does: the unit columns are merged
+  /// over the unit's lesson lines and every lesson has its own line. The
+  /// unit moves whole to the next page when it fits there; a unit taller
+  /// than a page continues line by line.
+  void _annualUnit(List<List<_Shaped>> lines, Set<int> spanning, List<double> widths,
+      List<double> xs, double pad, ui.Color? background) {
+    final heights = _annualUnitHeights(lines, spanning, pad);
+    final total = heights.fold<double>(0, (a, b) => a + b);
+    if (total > _bottom - _cursor + 0.001 &&
+        _cursor > _contentTop + 0.01 &&
+        total <= _bottom - _contentTop + 0.001) {
+      _newPage();
+    }
+    if (total > _bottom - _cursor + 0.001) {
+      for (final line in lines) {
+        _annualRow(line, widths, xs, pad, background);
+      }
+      return;
+    }
+    final canvas = _canvas!;
+    if (background != null) {
+      canvas.drawRect(ui.Rect.fromLTWH(margin, _cursor, _width, total), ui.Paint()..color = background);
+    }
+    final border = ui.Paint()
+      ..color = rule
+      ..style = ui.PaintingStyle.stroke
+      ..strokeWidth = 0.5;
+    void cell(_Shaped shaped, int i, double top, double height) {
+      canvas.drawRect(ui.Rect.fromLTWH(xs[i], top, widths[i], height), border);
+      final x = xs[i] + _cellPadX;
+      final y = top + (height - shaped.paragraph.height) / 2;
+      canvas.drawParagraph(shaped.paragraph, ui.Offset(x, y));
+      _recordAllLines(shaped, x, y);
+    }
+
+    for (var i = 0; i < widths.length; i++) {
+      if (spanning.contains(i)) {
+        cell(lines.first[i], i, _cursor, total);
+        continue;
+      }
+      var top = _cursor;
+      for (var k = 0; k < lines.length; k++) {
+        cell(lines[k][i], i, top, heights[k]);
+        top += heights[k];
+      }
+    }
+    _addRegion(margin, _cursor, _width, total);
+    _cursor += total;
+  }
 
   /// Column widths fitted to the measured text ([fitTableColumns]): compact
   /// columns (row number, pages, days, week) are exactly as wide as their
@@ -878,20 +964,31 @@ class _Composer {
     if (columns.isEmpty) return const <double>[];
     const unbounded = 100000.0;
     const padding = 2 * _cellPadX + 1;
-    final rows = <AnnualPlanTableRow>[for (final s in table.sections) ...s.rows];
+    final cellsByColumn = <List<AnnualPlanCell>>[
+      for (var i = 0; i < columns.length; i++)
+        <AnnualPlanCell>[
+          for (final section in table.sections)
+            for (final row in section.rows)
+              for (var k = 0; k < row.lines.length; k++)
+                if (k == 0 || !row.lines[k][i].spansLines) row.lines[k][i],
+        ],
+    ];
     final extents = <TableColumnExtent>[];
     for (var i = 0; i < columns.length; i++) {
       final header = _paragraph([_Span(columns[i].label, bold: true)], width: unbounded,
           fontSize: AnnualPlanTable.headerSize(columns[i].id, heading: heading, body: body)).paragraph;
       final compact = AnnualPlanTable.compactColumns.contains(columns[i].id);
-      var minimum = header.minIntrinsicWidth;
+      var minimum = AnnualPlanTable.unbrokenColumns.contains(columns[i].id)
+          ? header.maxIntrinsicWidth
+          : header.minIntrinsicWidth;
       var preferred = compact ? minimum : header.maxIntrinsicWidth;
-      for (final row in rows) {
-        final cell = row.cells[i];
+      for (final cell in cellsByColumn[i]) {
         final bold = cell.columnId == 'unit';
         final value = _paragraph([_Span(cell.displayText, bold: bold)],
             width: unbounded, fontSize: body).paragraph;
-        if (compact) {
+        if (AnnualPlanTable.unbrokenColumns.contains(cell.columnId)) {
+          minimum = math.max(minimum, value.maxIntrinsicWidth);
+        } else if (compact) {
           // Whole words only: a page range such as «١٧–٢٨» never breaks at
           // its dash, while a phrase like «مرجع متكامل» may wrap.
           for (final word in cell.displayText.split(_spaces)) {

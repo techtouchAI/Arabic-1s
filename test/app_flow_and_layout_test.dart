@@ -256,7 +256,7 @@ void main() {
       addTearDown(tester.view.reset);
 
       for (final mode in const <_PlanModeCase>[
-        _PlanModeCase(tab: 'الخطة السنوية', header: 'مقدمة المنهج التكاملي'),
+        _PlanModeCase(tab: 'الخطة السنوية', header: 'الجزء الأول (الفصل الدراسي الأول)'),
         _PlanModeCase(tab: 'الخطة اليومية', header: 'اليوم الأول'),
       ]) {
         final state = createTestAppState(

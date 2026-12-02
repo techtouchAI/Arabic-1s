@@ -290,6 +290,13 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Rebuilds the annual plan from the guide's semester table, keeping the
+  /// daily sheets and the settings.
+  Future<void> regenerateAnnualPlan() async {
+    await studyPlans.regenerateAnnual();
+    notifyListeners();
+  }
+
   /// Switches the grammar teaching method and rebuilds the grammar sheets.
   Future<void> setGrammarMethod(GrammarTeachingMethod method) async {
     await studyPlans.setGrammarMethod(method, part: activePart);

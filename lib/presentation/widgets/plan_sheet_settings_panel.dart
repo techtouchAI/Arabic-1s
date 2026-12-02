@@ -155,6 +155,14 @@ class PlanSheetSettingsPanel extends StatelessWidget {
                 style: theme.textTheme.titleSmall,
               ),
             ),
+            if (annual)
+              TextButton(
+                key: const ValueKey<String>('annual-guide-columns'),
+                onPressed: () => state.updatePlanSettings(settings.copyWith(
+                  visibleAnnualColumns: StudyPlanColumns.defaultAnnualIds,
+                )),
+                child: const Text('أعمدة الدليل'),
+              ),
             TextButton(
               onPressed: () => state.updatePlanSettings(settings.copyWith(
                 visibleAnnualColumns: StudyPlanColumns.allAnnualIds,

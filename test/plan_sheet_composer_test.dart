@@ -92,22 +92,53 @@ void main() {
         StudyPlans(annualRows: annualRows, dailyEntries: const <DailyPlanEntry>[]),
       );
       expect(table.rowCount, annualRows.length);
-      expect(table.sections.first.label, contains('مقدمة المنهج'));
+      expect(table.sections.map((s) => s.label), <String>[
+        'الجزء الأول (الفصل الدراسي الأول)',
+        'الجزء الثاني (الفصل الدراسي الثاني)',
+      ]);
+      expect(table.sections.map((s) => s.lessonCount), <int>[62, 56]);
       expect(table.sections.expand((s) => s.rows).map((r) => r.index),
           List<int>.generate(annualRows.length, (i) => i + 1));
-      expect(table.columns.map((c) => c.id), StudyPlanColumns.annual.map((c) => c.id));
-      expect(table.summary, contains('المجموع'));
-      expect(table.totalTeachingDays, annualRows.fold<int>(0, (sum, r) => sum + r.teachingDays));
+      // The guide's semester-table columns, in its order.
+      expect(table.columns.map((c) => c.label),
+          <String>['الوحدة', 'الدرس', 'الموضوع', 'عدد الدروس', 'الأسبوع']);
+      expect(table.totalLessons, 118);
+      expect(table.summary, 'المجموع: ١١٨ درساً  •  الوحدات: ١٩');
+    });
+
+    test('gives every lesson its own line under a spanning unit cell', () {
+      final table = AnnualPlanTable.fromPlans(
+        StudyPlans(annualRows: annualRows, dailyEntries: const <DailyPlanEntry>[]),
+      );
+      final first = table.sections.first.rows.first;
+      expect(first.lines, hasLength(4));
+      expect(first.lines.map((line) => line[0].text).toSet(), <String>{annualRows.first.unitLabel});
+      expect(first.lines.every((line) => line[0].spansLines), isTrue);
+      expect(first.lines.map((line) => line[1].text), annualRows.first.lessons.map((l) => l.lesson));
+      expect(first.lines.map((line) => line[3].displayText),
+          <String>['درسان', 'درسان', 'درسان', 'درسان']);
+      // The week is blank for the teacher, not a dash.
+      expect(first.lines.map((line) => line[4].displayText).toSet(), <String>{''});
+      expect(table.sections.expand((s) => s.rows).expand((r) => r.lines), hasLength(
+          annualRows.fold<int>(0, (sum, r) => sum + r.lessons.length)));
     });
 
     test('obeys the visible columns', () {
       final table = AnnualPlanTable.fromPlans(StudyPlans(
         annualRows: annualRows,
         dailyEntries: const <DailyPlanEntry>[],
-        settings: const StudyPlanSettings(visibleAnnualColumns: <String>{'unit', 'days'}),
+        settings: const StudyPlanSettings(visibleAnnualColumns: <String>{'unit', 'count'}),
       ));
-      expect(table.columns.map((c) => c.id), <String>['unit', 'days']);
-      expect(table.sections.first.rows.first.cells, hasLength(2));
+      expect(table.columns.map((c) => c.id), <String>['unit', 'count']);
+      expect(table.sections.first.rows.first.lines.first, hasLength(2));
+
+      // Without a lesson column each unit is a single line.
+      final unitsOnly = AnnualPlanTable.fromPlans(StudyPlans(
+        annualRows: annualRows,
+        dailyEntries: const <DailyPlanEntry>[],
+        settings: const StudyPlanSettings(visibleAnnualColumns: <String>{'index', 'unit', 'pages'}),
+      ));
+      expect(unitsOnly.sections.expand((s) => s.rows).every((r) => r.lines.length == 1), isTrue);
     });
   });
 
@@ -200,8 +231,10 @@ void main() {
         return region(pages, PlanSheetRegion.annualTarget(annualRows[1].id)).rect.height;
       }
 
+      // Every lesson line of the unit is padded by the row spacing.
+      final lines = annualRows[1].lessons.length;
       final base = rowHeight(const StudyPlanSettings(rowSpacing: 2));
-      expect(rowHeight(const StudyPlanSettings(rowSpacing: 10)), closeTo(base + 16, 0.5));
+      expect(rowHeight(const StudyPlanSettings(rowSpacing: 10)), closeTo(base + 16 * lines, 0.5));
       expect(rowHeight(const StudyPlanSettings(rowSpacing: 2, bodyFontSize: 16)), greaterThan(base));
       expect(annual(const StudyPlanSettings(rowSpacing: 16, bodyFontSize: 16)).length,
           greaterThan(annual(const StudyPlanSettings(rowSpacing: 0, bodyFontSize: 9)).length));
@@ -215,8 +248,8 @@ void main() {
       }
 
       // Adjacent centres are half the sum of the two column widths.
-      final compactPair = (centre('الأيام') - centre('الأسبوع')).abs();
-      final textPair = (centre('المطالعة') - centre('القواعد')).abs();
+      final compactPair = (centre('عدد الدروس') - centre('الأسبوع')).abs();
+      final textPair = (centre('الدرس') - centre('الموضوع')).abs();
       expect(compactPair, lessThan(textPair));
       expect(compactPair, lessThan(75));
       expect(page.textLines.any((l) => l.text.contains('ملاحظات')), isFalse);
