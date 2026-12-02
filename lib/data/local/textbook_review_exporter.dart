@@ -27,7 +27,7 @@ class TextbookReviewExporter {
       {AssetBundle? bundle}) async {
     final bytes = await buildDocxBytes(plan, font, bundle: bundle);
     return const ExamDocumentExporter().exportDocxBytes(bytes,
-        suggestedName: 'مقاطع_مراجعة_${plan.unit.id}.docx',
-        subject: 'إجابات مقترحة جزئية — ${plan.unit.displayTitle}');
+        suggestedName: 'حلول_دليل_المدرس_${plan.unit.id}.docx',
+        subject: 'حلول تمارين الكتاب من دليل المدرس — ${plan.unit.displayTitle}');
   }
 }

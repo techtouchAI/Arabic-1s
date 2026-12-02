@@ -692,13 +692,39 @@ class StudyPlans {
   }
 }
 
+/// Teaching days of a core unit when the guide plan is unavailable.
+const int fallbackUnitTeachingDays = 6;
+
+/// Lesson breakdown of one unit as the guide's semester table states it,
+/// e.g. «المطالعة والنصوص ٢، قواعد اللغة العربية ٢، التعبير ٢، النص التقويمي ١».
+String guideLessonBreakdown(TeacherGuideUnitPlan plan) => plan.lessons
+    .map((lesson) => '${lesson.kindLabel} ${toArabicDigits(lesson.lessons)}')
+    .join('، ');
+
 /// Builds the formal annual plan in official curriculum order:
 /// مقدمة المنهج، الجزء الأول (١٠ وحدات)، الجزء الثاني (٩ وحدات)،
-/// then the الإملاء والخط والتعبير reference. Each core unit is scheduled
-/// for six teaching days; the reference unit and the introduction are shorter.
+/// then the الإملاء والخط والتعبير reference.
+///
+/// Each core unit is scheduled for the number of lessons the official
+/// teacher's guide assigns to it in its semester plan (الخطة الفصلية، دليل
+/// المدرس ص ١٨–٢٢) — one lesson per teaching day — and the exam focus cell
+/// names the guide's per-lesson breakdown. The introduction (٢) and the
+/// orthography reference (٤) are app-only rows outside the guide's table.
 List<AnnualPlanRow> buildDefaultAnnualPlan(StudyLibrary library) {
   final rows = <AnnualPlanRow>[];
   var teachingDays = 0;
+  final guide = library.guidePlan;
+
+  int daysFor(Unit unit) =>
+      guide.unitPlan(unit.id)?.totalLessons ?? fallbackUnitTeachingDays;
+
+  String focusFor(Unit unit, String exam) {
+    final plan = guide.unitPlan(unit.id);
+    if (plan == null || plan.lessons.isEmpty) {
+      return exam;
+    }
+    return '$exam — ${guideLessonBreakdown(plan)}';
+  }
 
   void addRow(
     Unit unit,
@@ -735,16 +761,16 @@ List<AnnualPlanRow> buildDefaultAnnualPlan(StudyLibrary library) {
     addRow(
       unit,
       'الجزء الأول — الفصل الدراسي الأول',
-      6,
-      'امتحان نصف السنة',
+      daysFor(unit),
+      focusFor(unit, 'امتحان نصف السنة'),
     );
   }
   for (final unit in library.unitsForPart(CurriculumPart.part2)) {
     addRow(
       unit,
       'الجزء الثاني — الفصل الدراسي الثاني',
-      6,
-      'امتحان نهاية السنة',
+      daysFor(unit),
+      focusFor(unit, 'امتحان نهاية السنة'),
     );
   }
   final orthography = library.unitById('orthography-expression');
@@ -981,6 +1007,73 @@ String focusForTopic(Topic topic) {
   }
 }
 
+/// Subject (المادة) of a curriculum topic: an expression topic is «التعبير»,
+/// not «الإملاء», even though both share the third-lesson focus.
+String subjectForTopic(Topic topic, String focus) =>
+    topic.category == 'expression' ? 'التعبير' : subjectForFocus(focus);
+
+/// الهدف الخاص of a topic sheet: the focus goal followed by the behavioural
+/// objectives (الأهداف السلوكية) the official guide sets for that lesson.
+String specificGoalForTopic(StudyLibrary library, Unit unit, Topic topic, String focus) {
+  final goal = topic.category == 'expression'
+      ? 'تمكين الطالب من التعبير الشفهي والتحريري عن موضوع «${topic.title}» بأسلوب سليم.'
+      : specificGoalForFocus(focus, topic.title);
+  final kind = GuideLessonKind.forTopicCategory(topic.category);
+  final lesson = kind == null ? null : library.guidePlan.unitPlan(unit.id)?.lessonOfKind(kind);
+  if (lesson == null || lesson.objectives.isEmpty) {
+    return goal;
+  }
+  final pages = lesson.guidePages.isEmpty ? '' : ' ص ${lesson.guidePages}';
+  final buffer = StringBuffer(goal)
+    ..write('\nالأهداف السلوكية (دليل المدرس$pages): يتوقع من الطالب أن:');
+  for (var i = 0; i < lesson.objectives.length; i++) {
+    buffer.write('\n${toArabicDigits(i + 1)}- ${lesson.objectives[i]}');
+  }
+  return buffer.toString();
+}
+
+/// التمهيد of a topic sheet, following the first step of the guide's
+/// teaching plan for that lesson type (دليل المدرس ص ٢٣–٢٨).
+String warmupForTopic(Unit unit, Topic topic, String focus) {
+  final reading = unit.readingTitle.isNotEmpty ? unit.readingTitle : unit.displayTitle;
+  switch (topic.category) {
+    case 'opener':
+    case 'reading':
+      return focus == 'تحليل النص والاستيعاب'
+          ? 'مراجعة سريعة لأهم أفكار نص «$reading» على شكل أسئلة، تمهيداً لاستخلاص الدروس والعبر وتحليل النص.'
+          : 'التمهيد بالاعتماد على تمهيد الوحدة «${unit.displayTitle}» مصوغاً على شكل أسئلة، ثم قراءة المدرس الأنموذجية فالقراءة الصامتة.';
+    case 'grammar':
+      return 'مراجعة الدرس السابق أو معلومات درس القراءة على شكل أسئلة تُكتب أجوبتها على السبورة، وتؤخذ الأمثلة من نص «$reading».';
+    case 'orthography':
+      return 'أسئلة عن المادة السابقة، وتؤخذ مادة الإملاء من النص الرئيس «$reading».';
+    case 'expression':
+      return 'المقدمة أو التمهيد لموضوع «${topic.title}»، ثم عرض الموضوع مع عناصره الأساسية على السبورة.';
+    case 'evaluative':
+      return 'ترجمة لحياة كاتب النص، أو مراجعة الأفكار الموجودة في النص الرئيس «$reading».';
+    default:
+      return warmupForFocus(focus, unit);
+  }
+}
+
+/// الواجب of a topic sheet, as the last step of the guide's teaching plan.
+String homeworkForTopic(Unit unit, Topic topic, String focus) {
+  switch (topic.category) {
+    case 'opener':
+    case 'reading':
+      return 'حل التمرينات الخاصة بالموضوع (${activityForFocus(focus, unit)})';
+    case 'grammar':
+      return 'حل تمرينات القواعد: ${unit.grammarTitle}';
+    case 'orthography':
+      return 'حل التمرينات الخاصة بالإملاء والخط';
+    case 'expression':
+      return 'كتابة الموضوع تحريرياً في دفتر التعبير';
+    case 'evaluative':
+      return 'حفظ الأبيات المطلوبة إن كان النص شعرياً، وحل تمرينات النص التقويمي';
+    default:
+      return activityForFocus(focus, unit);
+  }
+}
+
 /// Units visible to a teacher for this part, including the shared introduction
 /// and the orthography reference in the same order as the rest of the app.
 List<Unit> dailyPlanUnitsForPart(StudyLibrary library, CurriculumPart part) {
@@ -1009,12 +1102,12 @@ List<DailyPlanEntry> buildDefaultDailyPlan(
           id: 'daily-${unit.id}-${topic.id}',
           dayLabel: dayLabelFor(entries.length + 1),
           focus: focus,
-          subject: subjectForFocus(focus),
+          subject: subjectForTopic(topic, focus),
           topicTitle: topic.title,
-          specificGoal: specificGoalForFocus(focus, topic.title),
-          warmup: warmupForFocus(focus, unit),
+          specificGoal: specificGoalForTopic(library, unit, topic, focus),
+          warmup: warmupForTopic(unit, topic, focus),
           content: content,
-          homework: '${unit.displayTitle} — ${activityForFocus(focus, unit)}',
+          homework: '${unit.displayTitle} — ${homeworkForTopic(unit, topic, focus)}',
         ),
       );
     }

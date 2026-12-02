@@ -28,6 +28,8 @@ jobs:
       - name: Rebuild deterministic assets and check clean diff
         run: |
           python3 tools/build_content.py
+          python3 tools/teacher_guide_solutions.py
+          python3 tools/teacher_guide_plan.py
           git diff --exit-code assets/
       - name: Word source fidelity regression tests
         run: python3 -m unittest discover -s tools -p 'test_*.py' -v

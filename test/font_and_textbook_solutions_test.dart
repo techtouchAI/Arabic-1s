@@ -95,33 +95,39 @@ void main() {
     expect(exported?.typography.font, ExamFontChoice.amiri);
   });
 
-  test('partial review plan follows all topic fields and original order', () {
+  test('guide solution plan follows all topic fields and original order', () {
     final library = loadTestContentSync().library;
     final unit = library.unitById('p1-u1')!;
     final plan = TextbookReviewPlan.forUnit(library, unit);
-    expect(plan.items.length, 21);
-    expect(plan.items.first.topic.id, 't3');
-    expect(plan.items.first.prompt, unit.topics.firstWhere((t) => t.id == 't3').bullets[5]);
-    expect(plan.items.where((item) => item.solution.status == 'insufficient').length, 1);
-    expect(TextbookReviewPlan.forUnit(library, library.unitById('p1-u2')!).items, isEmpty);
+    expect(plan.items.length, 28);
+    // «ما قبل النص» (t1 listItems) comes first, then t3 bullets before t3 listItems.
+    expect(plan.items.first.topic.id, 't1');
+    expect(plan.items.first.prompt, unit.topics.firstWhere((t) => t.id == 't1').listItems[4]);
+    expect(plan.items[1].prompt, unit.topics.firstWhere((t) => t.id == 't3').bullets[6]);
+    expect(plan.items.every((item) => item.solution.isFromTeacherGuide), isTrue);
+    expect(plan.items.where((item) => item.solution.status == 'insufficient'), isEmpty);
+    expect(TextbookReviewPlan.forUnit(library, library.unitById('p1-u2')!).items.length, 23);
   });
 
-  test('prose questions and missing material retain their separate statuses', () {
+  test('guide answers carry part and page provenance', () {
     final library = loadTestContentSync().library;
     final unit = library.unitById('p1-u1')!;
-    final prose = unit.topics.firstWhere((t) => t.id == 't3');
-    final review = library.textbookSolution(unit.id, prose.id, 5, prose.bullets[5]);
-    expect(review?.status, 'answered');
-    expect(review?.sourceTopicIds, contains('t3'));
     final exercises = unit.topics.firstWhere((t) => t.id == 't4');
-    final missing = library.textbookSolution(unit.id, exercises.id, 0, exercises.bullets[0]);
-    expect(missing?.status, 'insufficient');
-    expect(missing?.reason, contains('لا يورد'));
-    expect(missing?.answer, isEmpty);
-    expect(library.textbookSolution(unit.id, prose.id, 5, prose.bullets[5], field: 'listItems'), isNull);
+    final reading = library.textbookSolution(unit.id, exercises.id, 0, exercises.bullets[0]);
+    expect(reading?.status, 'answered');
+    expect(reading?.guidePart, 1);
+    expect(reading?.guideCitation, 'دليل المدرس الرسمي (ج١ ص ٣٧)');
+    expect(reading?.answer, contains('النحل في القرآن الكريم'));
+    final activities = unit.topics.firstWhere((t) => t.id == 't3');
+    expect(library.textbookSolution(unit.id, activities.id, 2, activities.listItems[2], field: 'listItems'),
+        isNotNull);
+    expect(library.textbookSolution(unit.id, activities.id, 2, activities.listItems[2]), isNull);
+    final noted = library.unitById('p1-u5')!.topics.firstWhere((t) => t.id == 't7');
+    final note = library.textbookSolution('p1-u5', noted.id, 22, noted.bullets[22]);
+    expect(note?.auditNote, contains('ملاحظة تدقيق'));
   });
 
-  testWidgets('reviewed book answer appears only under its original fragment', (tester) async {
+  testWidgets('guide answer appears only under its original fragment', (tester) async {
     final state = createTestAppState();
     final unit = state.library.unitById('p1-u1')!;
     final topic = unit.topics.firstWhere((t) => t.id == 't7');
@@ -133,11 +139,12 @@ void main() {
         child: TopicCard(unit: unit, topic: topic, accent: Colors.blue),
       ))),
     ));
-    expect(find.textContaining('لم تكتمل بعد'), findsOneWidget);
-    final first = find.text('إجابة مقترحة غير معتمدة تربويًا').first;
+    expect(find.textContaining('دليل المدرس الرسمي المعتمد'), findsOneWidget);
+    expect(find.textContaining('دليل المدرس الرسمي (ج١ ص ٤٢)'), findsWidgets);
+    final first = find.text('الحل من دليل المدرس الرسمي').first;
     await tester.ensureVisible(first);
     await tester.tap(first);
     await tester.pumpAndSettle();
-    expect(find.text('يقبل تاء التأنيث الساكنة؛ نقول: جاءتْ.'), findsOneWidget);
+    expect(find.text('بإدخال تاء الفاعل أو تاء التأنيث الساكنة: جئتُ أو جاءتْ.'), findsOneWidget);
   });
 }

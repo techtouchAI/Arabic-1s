@@ -117,20 +117,20 @@ class _UnitScreenState extends State<UnitScreen> {
         actions: <Widget>[
           if (reviewPlan.items.isNotEmpty)
             IconButton(
-              tooltip: 'طباعة المسودات غير المعتمدة / PDF',
+              tooltip: 'طباعة حلول الكتاب (دليل المدرس) / PDF',
               icon: const Icon(Icons.print_outlined),
               onPressed: () async {
                 try {
                   await QuestionPrinter.printTextbookReview(reviewPlan, state.appFont);
                 } catch (error) {
                   if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذّرت طباعة المسودات: $error')));
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذّرت طباعة الحلول: $error')));
                 }
               },
             ),
           if (reviewPlan.items.isNotEmpty)
             IconButton(
-              tooltip: 'تصدير المسودات غير المعتمدة إلى Word',
+              tooltip: 'تصدير حلول الكتاب (دليل المدرس) إلى Word',
               icon: const Icon(Icons.description_outlined),
               onPressed: () async {
                 try {
@@ -138,7 +138,7 @@ class _UnitScreenState extends State<UnitScreen> {
                       .exportDocx(reviewPlan, state.appFont);
                   if (!context.mounted || result.kind == ExportOutcomeKind.cancelled) return;
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                    content: Text('تم إعداد مستند جزئي بإجابات مقترحة غير معتمدة تربويًا.'),
+                    content: Text('تم إعداد مستند حلول الكتاب من دليل المدرس الرسمي.'),
                   ));
                 } catch (error) {
                   if (!context.mounted) return;

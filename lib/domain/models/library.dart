@@ -1,6 +1,10 @@
 /// Immutable curriculum models parsed from `assets/content/*.json`.
 library;
 
+import 'teacher_guide_plan.dart';
+
+export 'teacher_guide_plan.dart';
+
 /// Active semester/book part selected by the teacher or student.
 enum CurriculumPart {
   part1('part1', 'الجزء الأول', 'الفصل الدراسي الأول • ١٠ وحدات'),
@@ -31,6 +35,7 @@ class StudyLibrary {
     required this.lessons,
     required this.glossary,
     this.exerciseSolutions = const <TextbookExerciseSolution>[],
+    this.guidePlan = TeacherGuidePlan.empty,
   });
 
   final String title;
@@ -40,6 +45,9 @@ class StudyLibrary {
   final List<GrammarLesson> lessons;
   final List<GlossaryTerm> glossary;
   final List<TextbookExerciseSolution> exerciseSolutions;
+
+  /// Lesson distribution and objectives from the official teacher's guide.
+  final TeacherGuidePlan guidePlan;
 
   TextbookExerciseSolution? textbookSolution(String unitId, String topicId, int index, String prompt,
       {String field = 'bullets'}) {
@@ -82,12 +90,14 @@ class StudyLibrary {
       glossary.where((term) => term.part == part.id).toList(growable: false);
 }
 
-/// A reviewed textbook fragment, linked to its unchanged source and evidence.
+/// A textbook fragment linked to its answer from the official teacher's guide
+/// (دليل المدرس الرسمي المعتمد), with the guide part/pages it was copied from.
 class TextbookExerciseSolution {
   const TextbookExerciseSolution({
     required this.unitId, required this.topicId, required this.bulletIndex,
     required this.prompt, required this.status, required this.answer,
     required this.reason, required this.sourceTopicIds, this.field = 'bullets',
+    this.source = '', this.guidePart, this.guidePages = '', this.auditNote = '',
   });
 
   factory TextbookExerciseSolution.fromJson(Map<String, dynamic> json) =>
@@ -102,6 +112,10 @@ class TextbookExerciseSolution {
         reason: (json['reason'] as String?) ?? '',
         sourceTopicIds: (json['sourceTopicIds'] as List<dynamic>)
             .map((id) => id as String).toList(growable: false),
+        source: (json['source'] as String?) ?? '',
+        guidePart: json['guidePart'] as int?,
+        guidePages: (json['guidePages'] as String?) ?? '',
+        auditNote: (json['auditNote'] as String?) ?? '',
       );
 
   final String unitId;
@@ -113,6 +127,27 @@ class TextbookExerciseSolution {
   final String answer;
   final String reason;
   final List<String> sourceTopicIds;
+
+  /// `teacher_guide` when the answer is copied from the official guide.
+  final String source;
+  final int? guidePart;
+  final String guidePages;
+
+  /// Reviewer remark (ملاحظة تدقيق) that does not alter the guide's text.
+  final String auditNote;
+
+  bool get isFromTeacherGuide => source == 'teacher_guide';
+
+  /// e.g. «دليل المدرس الرسمي (ج١ ص ٤٢)».
+  String get guideCitation {
+    if (!isFromTeacherGuide) {
+      return '';
+    }
+    final part = guidePart == 1 ? 'ج١' : (guidePart == 2 ? 'ج٢' : '');
+    final pages = guidePages.isEmpty ? '' : 'ص $guidePages';
+    final inner = <String>[part, pages].where((s) => s.isNotEmpty).join(' ');
+    return inner.isEmpty ? 'دليل المدرس الرسمي' : 'دليل المدرس الرسمي ($inner)';
+  }
 }
 
 class SectionMeta {

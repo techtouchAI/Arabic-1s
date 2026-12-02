@@ -13,7 +13,7 @@ void main() {
   final LoadedAppContent content = loadTestContentSync();
 
   group('default annual plan', () {
-    test('is generated in official curriculum order with balanced days', () {
+    test('is generated in official curriculum order with the guide lesson counts', () {
       final plans = buildDefaultAnnualPlan(content.library);
 
       // مقدمة المنهج + 10 وحدات (جزء 1) + 9 وحدات (جزء 2) + مرجع الإملاء.
@@ -23,16 +23,37 @@ void main() {
       expect(plans.last.unitId, 'orthography-expression');
       expect(plans.last.sectionLabel, contains('مرجع الإملاء'));
 
-      // كل وحدة أساسية ٦ أيام، المقدمة ٢ والمرجع ٤.
+      // عدد دروس كل وحدة من الخطة الفصلية في دليل المدرس (ص ١٨–٢٢)،
+      // والمقدمة ٢ والمرجع ٤ (خارج جدول الدليل).
+      const guideLessons = <String, int>{
+        'p1-u1': 8, 'p1-u2': 6, 'p1-u3': 5, 'p1-u4': 7, 'p1-u5': 7,
+        'p1-u6': 5, 'p1-u7': 8, 'p1-u8': 5, 'p1-u9': 4, 'p1-u10': 7,
+        'p2-u1': 7, 'p2-u2': 7, 'p2-u3': 7, 'p2-u4': 5, 'p2-u5': 7,
+        'p2-u6': 6, 'p2-u7': 5, 'p2-u8': 7, 'p2-u9': 5,
+      };
       expect(plans.first.teachingDays, 2);
       expect(plans.last.teachingDays, 4);
       for (final row in plans.skip(1).take(19)) {
-        expect(row.teachingDays, 6);
+        expect(row.teachingDays, guideLessons[row.unitId], reason: row.unitId);
       }
       expect(
-        plans.fold(0, (sum, r) => sum + r.teachingDays),
-        2 + 19 * 6 + 4,
+        plans.skip(1).take(10).fold(0, (sum, r) => sum + r.teachingDays),
+        62,
       );
+      expect(
+        plans.skip(11).take(9).fold(0, (sum, r) => sum + r.teachingDays),
+        56,
+      );
+      expect(plans.fold(0, (sum, r) => sum + r.teachingDays), 2 + 62 + 56 + 4);
+
+      // محور التقويم يذكر توزيع الدروس كما في الدليل.
+      final u7 = plans.firstWhere((r) => r.unitId == 'p1-u7');
+      expect(u7.examFocus, startsWith('امتحان نصف السنة'));
+      expect(u7.examFocus, contains('قواعد اللغة العربية ٣'));
+      final p2u6 = plans.firstWhere((r) => r.unitId == 'p2-u6');
+      expect(p2u6.examFocus, startsWith('امتحان نهاية السنة'));
+      expect(p2u6.examFocus, contains('التعبير ٢'));
+      expect(p2u6.examFocus, isNot(contains('الإملاء')));
 
       // أسابيع البداية غير متناقصة.
       for (var i = 1; i < plans.length; i++) {
@@ -565,6 +586,34 @@ void main() {
 
       final roundTrip = DailyPlanEntry.fromJson(edited.toJson());
       expect(roundTrip.toJson(), edited.toJson());
+    });
+
+    test('topic sheets follow the guide objectives and teaching plans', () {
+      final entries = buildDefaultDailyPlan(content.library, CurriculumPart.part1);
+      DailyPlanEntry sheet(String unitId, String topicId) =>
+          entries.firstWhere((e) => e.id == 'daily-$unitId-$topicId');
+
+      final grammar = sheet('p1-u2', 't5');
+      expect(grammar.specificGoal, contains('الأهداف السلوكية (دليل المدرس ص ٥١–٥٢)'));
+      expect(grammar.specificGoal, contains('يعرّف المعرب والمبني.'));
+      expect(grammar.warmup, contains('مراجعة الدرس السابق'));
+
+      final expression = sheet('p1-u2', 't8');
+      expect(expression.subject, 'التعبير');
+      expect(expression.specificGoal, contains('التعبير الشفهي والتحريري'));
+      expect(expression.specificGoal, isNot(contains('كتابة صحيحة')));
+      expect(expression.homework, contains('دفتر التعبير'));
+
+      final orthography = sheet('p1-u1', 't8');
+      expect(orthography.subject, 'الإملاء');
+      expect(orthography.warmup, contains('مادة الإملاء'));
+
+      final evaluative = sheet('p1-u1', 't9');
+      expect(evaluative.specificGoal, contains('الأهداف السلوكية'));
+      expect(evaluative.homework, contains('النص التقويمي'));
+
+      // The introduction is outside the guide's tables and keeps its line.
+      expect(sheet('intro', 't1').specificGoal, isNot(contains('الأهداف السلوكية')));
     });
 
     test('focus helpers produce the sheet header lines', () {

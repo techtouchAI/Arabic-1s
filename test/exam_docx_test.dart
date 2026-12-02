@@ -141,17 +141,17 @@ void main() {
     }
   });
 
-  test('review Word export is explicitly partial, traceable, and embeds the chosen font', () async {
+  test('guide-solutions Word export is traceable to the guide and embeds the chosen font', () async {
     final content = await loadTestContent();
     final unit = content.library.unitById('p1-u1')!;
     final plan = TextbookReviewPlan.forUnit(content.library, unit);
     final bytes = await TextbookReviewExporter.buildDocxBytes(plan, QuestionPrintFont.plex, bundle: DiskAssetBundle());
     final archive = ZipDecoder().decodeBytes(bytes);
     final document = utf8.decode(archive.findFile('word/document.xml')!.content as List<int>);
-    expect(document, contains('لا تمثل هذه الوثيقة حلولاً كاملة'));
-    expect(document, contains('لم تُعتمد بمراجعة تربوية مستقلة'));
-    expect(document, contains('المادة غير كافية للإجابة'));
-    expect(document, contains('المصدر:'));
+    expect(document, contains('حلول تمارين الكتاب من دليل المدرس الرسمي'));
+    expect(document, contains('منقولة كما وردت في دليل المدرس الرسمي المعتمد'));
+    expect(document, contains('الحل: بإدخال تاء الفاعل'));
+    expect(document, contains('المصدر: دليل المدرس الرسمي (ج١ ص ٤٢)'));
     expect(document, contains('IBM Plex Sans Arabic'));
     expect(document, contains('\u2408')); // Existing OCR control is made visible in XML.
     expect(document, isNot(contains('\u0008')));
