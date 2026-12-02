@@ -290,6 +290,13 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Removes the daily sheets of the units outside the guide's table,
+  /// keeping every other sheet as the teacher left it.
+  Future<void> removeDailySheetsOutsideGuide() async {
+    await studyPlans.removeSheetsOutsideGuide();
+    notifyListeners();
+  }
+
   /// Rebuilds the annual plan from the guide's semester table, keeping the
   /// daily sheets and the settings.
   Future<void> regenerateAnnualPlan() async {

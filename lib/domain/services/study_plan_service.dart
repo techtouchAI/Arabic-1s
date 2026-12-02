@@ -93,6 +93,25 @@ class StudyPlanService {
     return _plans!;
   }
 
+  /// Removes the sheets of the units outside the guide's table (the
+  /// introduction and the orthography reference) from saved guide-session
+  /// sheets. Every other sheet keeps the teacher's edits; a day label still
+  /// as generated («اليوم …» for its old position) follows the new position.
+  Future<StudyPlans> removeSheetsOutsideGuide() async {
+    final plans = _plans ?? buildDefaultAnnual();
+    final kept = <DailyPlanEntry>[];
+    for (var i = 0; i < plans.dailyEntries.length; i++) {
+      final entry = plans.dailyEntries[i];
+      if (isOutsideGuideEntryId(entry.id)) continue;
+      kept.add(entry.dayLabel == dayLabelFor(i + 1)
+          ? entry.copyWith(dayLabel: dayLabelFor(kept.length + 1))
+          : entry);
+    }
+    _plans = plans.copyWith(dailyEntries: List<DailyPlanEntry>.unmodifiable(kept));
+    await persist(_plans!);
+    return _plans!;
+  }
+
   /// Rebuilds only the annual rows from the guide's semester table (the
   /// daily sheets and the settings are kept) and records the current annual
   /// layout.
