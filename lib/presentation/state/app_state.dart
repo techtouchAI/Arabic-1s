@@ -283,6 +283,19 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Rebuilds the daily sheets from the teacher's guide, keeping the annual
+  /// plan and the settings.
+  Future<void> regenerateDailyPlan() async {
+    await studyPlans.regenerateDaily(part: activePart);
+    notifyListeners();
+  }
+
+  /// Switches the grammar teaching method and rebuilds the grammar sheets.
+  Future<void> setGrammarMethod(GrammarTeachingMethod method) async {
+    await studyPlans.setGrammarMethod(method, part: activePart);
+    notifyListeners();
+  }
+
   void updateAnnualRow(AnnualPlanRow row) {
     studyPlans.updateAnnualRow(row);
     notifyListeners();

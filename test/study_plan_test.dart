@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:bayan/data/local/content_loader.dart';
 import 'package:bayan/domain/models/library.dart';
 import 'package:bayan/domain/models/question_print_settings.dart';
@@ -12,8 +14,18 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final LoadedAppContent content = loadTestContentSync();
 
+  /// Sheets of the default daily plan of [part]: one per guide session of the
+  /// core units (٦٢ / ٥٦) plus one per topic of the introduction and of the
+  /// orthography reference, which are outside the guide's table.
+  int expectedDailySheets(CurriculumPart part) {
+    final outside = <String>['intro', 'orthography-expression']
+        .map((id) => content.library.unitById(id)!.topics.length)
+        .fold(0, (sum, n) => sum + n);
+    return (part == CurriculumPart.part1 ? 62 : 56) + outside;
+  }
+
   group('default annual plan', () {
-    test('is generated in official curriculum order with balanced days', () {
+    test('is generated in official curriculum order with the guide lesson counts', () {
       final plans = buildDefaultAnnualPlan(content.library);
 
       // مقدمة المنهج + 10 وحدات (جزء 1) + 9 وحدات (جزء 2) + مرجع الإملاء.
@@ -23,16 +35,37 @@ void main() {
       expect(plans.last.unitId, 'orthography-expression');
       expect(plans.last.sectionLabel, contains('مرجع الإملاء'));
 
-      // كل وحدة أساسية ٦ أيام، المقدمة ٢ والمرجع ٤.
+      // عدد دروس كل وحدة من الخطة الفصلية في دليل المدرس (ص ١٨–٢٢)،
+      // والمقدمة ٢ والمرجع ٤ (خارج جدول الدليل).
+      const guideLessons = <String, int>{
+        'p1-u1': 8, 'p1-u2': 6, 'p1-u3': 5, 'p1-u4': 7, 'p1-u5': 7,
+        'p1-u6': 5, 'p1-u7': 8, 'p1-u8': 5, 'p1-u9': 4, 'p1-u10': 7,
+        'p2-u1': 7, 'p2-u2': 7, 'p2-u3': 7, 'p2-u4': 5, 'p2-u5': 7,
+        'p2-u6': 6, 'p2-u7': 5, 'p2-u8': 7, 'p2-u9': 5,
+      };
       expect(plans.first.teachingDays, 2);
       expect(plans.last.teachingDays, 4);
       for (final row in plans.skip(1).take(19)) {
-        expect(row.teachingDays, 6);
+        expect(row.teachingDays, guideLessons[row.unitId], reason: row.unitId);
       }
       expect(
-        plans.fold(0, (sum, r) => sum + r.teachingDays),
-        2 + 19 * 6 + 4,
+        plans.skip(1).take(10).fold(0, (sum, r) => sum + r.teachingDays),
+        62,
       );
+      expect(
+        plans.skip(11).take(9).fold(0, (sum, r) => sum + r.teachingDays),
+        56,
+      );
+      expect(plans.fold(0, (sum, r) => sum + r.teachingDays), 2 + 62 + 56 + 4);
+
+      // محور التقويم يذكر توزيع الدروس كما في الدليل.
+      final u7 = plans.firstWhere((r) => r.unitId == 'p1-u7');
+      expect(u7.examFocus, startsWith('امتحان نصف السنة'));
+      expect(u7.examFocus, contains('قواعد اللغة العربية ٣'));
+      final p2u6 = plans.firstWhere((r) => r.unitId == 'p2-u6');
+      expect(p2u6.examFocus, startsWith('امتحان نهاية السنة'));
+      expect(p2u6.examFocus, contains('التعبير ٢'));
+      expect(p2u6.examFocus, isNot(contains('الإملاء')));
 
       // أسابيع البداية غير متناقصة.
       for (var i = 1; i < plans.length; i++) {
@@ -60,42 +93,148 @@ void main() {
   });
 
   group('default daily plan', () {
-    test('gives each curriculum topic a complete sheet in order', () {
-      final entries = buildDefaultDailyPlan(content.library, CurriculumPart.part1);
-      final topics = dailyPlanUnitsForPart(content.library, CurriculumPart.part1)
-          .expand((unit) => unit.topics)
-          .toList();
-      expect(entries, hasLength(topics.length));
-      expect(entries.map((e) => e.topicTitle), topics.map((t) => t.title));
-      expect(entries.map((e) => e.content),
-          topics.map((t) => composeDailyContent(<Topic>[t])));
-      expect(entries.every((e) => e.content.isNotEmpty), isTrue);
+    test('gives every guide session its own sheet, in the guide lesson order', () {
+      for (final part in CurriculumPart.values) {
+        final entries = buildDefaultDailyPlan(content.library, part);
+        expect(entries, hasLength(expectedDailySheets(part)), reason: part.name);
+        // «التمهيد» has its own field, so «العرض» starts at step ٢ on every sheet.
+        final guideEntries = entries.where((e) =>
+            !e.id.startsWith('daily-intro-') && !e.id.startsWith('daily-orthography-expression-'));
+        for (final entry in guideEntries) {
+          expect(entry.content, isNot(contains('\n\n١- ')), reason: entry.id);
+        }
+        expect(entries.map((entry) => entry.id).toSet().length, entries.length);
+        for (final unit in content.library.unitsForPart(part)) {
+          final plan = content.library.guidePlan.unitPlan(unit.id)!;
+          final ids = entries.where((e) => e.id.startsWith('daily-${unit.id}-')).map((e) => e.id);
+          expect(ids, <String>[
+            for (final lesson in plan.lessons)
+              for (var i = 0; i < lesson.lessons; i++) guideSessionEntryId(unit.id, lesson.kind, i),
+          ], reason: unit.id);
+        }
+      }
+      final p1 = buildDefaultDailyPlan(content.library, CurriculumPart.part1);
+      expect(p1.where((e) => e.id.startsWith('daily-p1-u7-grammar-')), hasLength(3));
+      expect(p1.where((e) => e.id.startsWith('daily-p1-u1-evaluative-')), hasLength(2));
     });
 
-    test('both curriculum parts preserve topic order and full source text', () {
+    test('every textbook fragment of a core unit reaches one of its sheets', () {
+      const guideCategories = <String>{
+        'opener', 'reading', 'grammar', 'orthography', 'expression', 'evaluative',
+      };
       for (final part in CurriculumPart.values) {
-        final units = dailyPlanUnitsForPart(content.library, part);
-        final topics = units.expand((unit) => unit.topics).toList();
-        final entries = buildDefaultDailyPlan(content.library, part);
-        expect(entries.length, topics.length);
-        expect(entries.map((entry) => entry.id).toSet().length, entries.length);
-        for (var i = 0; i < topics.length; i++) {
-          final topic = topics[i];
-          expect(entries[i].topicTitle, topic.title);
-          for (final bullet in topic.bullets.where((s) => s.trim().isNotEmpty)) {
-            expect(entries[i].content, contains(bullet));
-          }
-          for (final item in topic.listItems.where((s) => s.trim().isNotEmpty)) {
-            expect(entries[i].content, contains(item));
-          }
-          for (final pair in topic.taqwim) {
-            if (pair.say.trim().isNotEmpty) {
-              expect(entries[i].content, contains(pair.say));
-            }
-            if (pair.dontSay.trim().isNotEmpty) {
-              expect(entries[i].content, contains(pair.dontSay));
+        for (final method in GrammarTeachingMethod.values) {
+          final entries = buildDefaultDailyPlan(content.library, part, method: method);
+          for (final unit in content.library.unitsForPart(part)) {
+            final text = entries
+                .where((e) => e.id.startsWith('daily-${unit.id}-'))
+                .map((e) => '${e.warmup}\n${e.content}')
+                .join('\n');
+            for (final topic in unit.topics.where((t) => guideCategories.contains(t.category))) {
+              for (final bullet in topic.bullets.where((s) => s.trim().isNotEmpty)) {
+                expect(text, contains(bullet), reason: '${unit.id} ${topic.id} ${method.id}');
+              }
+              for (final item in topic.listItems.where((s) => s.trim().isNotEmpty)) {
+                expect(text, contains(item), reason: '${unit.id} ${topic.id}');
+              }
+              for (final pair in topic.taqwim) {
+                if (pair.say.trim().isNotEmpty) expect(text, contains(pair.say));
+                if (pair.dontSay.trim().isNotEmpty) expect(text, contains(pair.dontSay));
+              }
             }
           }
+        }
+      }
+    });
+
+    test('the introduction and the orthography reference keep one sheet per topic', () {
+      final entries = buildDefaultDailyPlan(content.library, CurriculumPart.part1);
+      final intro = content.library.unitById('intro')!;
+      expect(entries.first.id, 'daily-intro-${intro.topics.first.id}');
+      expect(entries.first.content, composeDailyContent(<Topic>[intro.topics.first]));
+      final reference = content.library.unitById('orthography-expression')!;
+      expect(entries.last.id, 'daily-orthography-expression-${reference.topics.last.id}');
+    });
+
+    test('sheets follow the guide teaching plan of their lesson type', () {
+      final entries = buildDefaultDailyPlan(content.library, CurriculumPart.part1);
+      DailyPlanEntry sheet(String id) => entries.firstWhere((e) => e.id == id);
+      final plans = content.library.guidePlan.teachingPlans;
+
+      // Reading: two sessions of the integrated reading plan (ص ٢٣).
+      final reading1 = sheet('daily-p1-u1-reading-1');
+      final reading2 = sheet('daily-p1-u1-reading-2');
+      expect(reading1.subject, 'المطالعة والنصوص');
+      expect(reading1.focus, 'المطالعة والنصوص — الحصة ١ من ٢');
+      expect(reading1.topicTitle, 'سورة النمل');
+      expect(reading1.generalGoals, plans['reading']!.generalGoals);
+      expect(reading1.content, startsWith('خطة لتدريس المطالعة بالأسلوب التكاملي (دليل المدرس ص ٢٣)'));
+      expect(reading1.content, contains('٢- قراءة المدرس الأنموذجية'));
+      expect(reading1.content, isNot(contains('١- التمهيد')));
+      expect(reading1.warmup, contains('من الكتاب المدرسي (افتتاح الوحدة):'));
+      expect(reading1.content, contains('٤- شرح المفردات اللغوية'));
+      expect(reading1.content, isNot(contains('٥- القراءة الجهرية للطلبة')));
+      expect(reading2.content, contains('٥- القراءة الجهرية للطلبة'));
+      expect(reading2.content, contains('٧- الواجب البيتي'));
+      expect(reading1.content, contains('توجيهات الدليل ص ٣٤–٣٥:'));
+      expect(reading1.warmup, startsWith('اعتمد على التمهيد الموجود في بداية الوحدة'));
+      expect(reading1.warmup, contains('تمهيد الوحدة (دليل المدرس):'));
+      expect(reading1.specificGoal, contains('الأهداف السلوكية (دليل المدرس'));
+      expect(reading1.homework, isEmpty);
+      expect(reading2.homework, 'يطلب المدرس إلى طلبته حل التمرينات الخاصة بالموضوع');
+
+      // Grammar: the default inductive method (ص ٢٤).
+      final grammar = sheet('daily-p1-u2-grammar-1');
+      expect(grammar.subject, 'قواعد اللغة العربية');
+      expect(grammar.content, startsWith('خطة تدريس القواعد — الطريقة الاستقرائية'));
+      expect(grammar.content, contains('٤- التعميم'));
+      expect(grammar.specificGoal, contains('يعرّف المعرب والمبني.'));
+      expect(grammar.aids, 'السبورة والأقلام الملونة.');
+
+      // الإملاء والخط: two sheets, handwriting with its own plan (ص ٢٦–٢٧).
+      final spelling = sheet('daily-p1-u1-orthography-1');
+      final handwriting = sheet('daily-p1-u1-orthography-2');
+      expect(spelling.subject, 'الإملاء');
+      expect(spelling.warmup, 'ذكّر الطالب أن التنوين من علامات الاسم.');
+      expect(handwriting.subject, 'الخط');
+      expect(handwriting.content, startsWith('خطة تدريس الخط (دليل المدرس ص ٢٧)'));
+      final orthographyTopic =
+          content.library.unitById('p1-u1')!.topics.firstWhere((topic) => topic.id == 't8');
+      final handwritingHeading = orthographyTopic.bullets.firstWhere((b) => b.startsWith('ب /'));
+      expect(handwriting.content, contains(handwritingHeading));
+      expect(spelling.content, isNot(contains(handwritingHeading)));
+      expect(handwriting.warmup, 'ذكّر الطلبة بالحروف الهجائية.');
+
+      // Oral and written expression are separate sheets (ص ٢٦–٢٧).
+      final oral = sheet('daily-p1-u2-expression-1');
+      final written = sheet('daily-p1-u2-expression-2');
+      expect(oral.subject, 'التعبير الشفهي');
+      expect(written.subject, 'التعبير التحريري');
+      expect(oral.generalGoals, plans['oral-expression']!.generalGoals);
+      expect(written.content, contains('كتابة الموضوع تحريرياً في دفتر التعبير'));
+      expect(written.content, contains('اطلب إلى الطلبة البدء بكتابة الموضوع.'));
+
+      // The evaluative text (ص ٢٨) states its specific goal outright.
+      final evaluative = sheet('daily-p1-u2-evaluative-1');
+      expect(evaluative.specificGoal, startsWith(plans['evaluative']!.specificGoals));
+      expect(evaluative.notes, contains('لأن الغرض من النص التقويمي'));
+    });
+
+    test('grammar sheets follow the chosen teaching method', () {
+      for (final method in GrammarTeachingMethod.values) {
+        final entries = buildDefaultDailyPlan(content.library, CurriculumPart.part1, method: method);
+        final grammar = entries.where((e) => e.id.startsWith('daily-p1-u7-grammar-')).toList();
+        expect(grammar, hasLength(3), reason: method.id);
+        expect(grammar.first.content, startsWith('خطة تدريس القواعد — ${method.label}'));
+        final steps = grammar.map((e) => e.content).join('\n');
+        switch (method) {
+          case GrammarTeachingMethod.inductive:
+            expect(steps, contains('٣- الربط أو التداعي أو المقارنة أو الموازنة'));
+          case GrammarTeachingMethod.deductive:
+            expect(grammar.first.content, contains('٢- عرض القاعدة'));
+            expect(grammar[1].content, contains('٣- تفصيل القاعدة'));
+          case GrammarTeachingMethod.text:
+            expect(grammar.first.content, contains('٢- كتابة النص على السبورة وقراءته'));
         }
       }
     });
@@ -164,8 +303,8 @@ void main() {
           const StudyPlans(annualRows: <AnnualPlanRow>[], dailyEntries: <DailyPlanEntry>[])
               .sanitize(content.library);
       expect(sanitized.annualRows, hasLength(21));
-      expect(sanitized.dailyEntries, hasLength(dailyPlanUnitsForPart(content.library, CurriculumPart.part1)
-              .expand((unit) => unit.topics).length));
+      expect(sanitized.dailyEntries, hasLength(expectedDailySheets(CurriculumPart.part1)));
+      expect(sanitized.dailyLayoutOutdated, isFalse);
     });
 
     test('repairs dangling units and duplicate/empty ids', () {
@@ -227,8 +366,7 @@ void main() {
       final plans = await service.load();
       expect(service.isLoaded, isTrue);
       expect(plans.annualRows, hasLength(21));
-      expect(plans.dailyEntries, hasLength(dailyPlanUnitsForPart(content.library, CurriculumPart.part1)
-              .expand((unit) => unit.topics).length));
+      expect(plans.dailyEntries, hasLength(expectedDailySheets(CurriculumPart.part1)));
 
       final stored = service.persist(plans);
       expect(await stored, isTrue);
@@ -241,10 +379,9 @@ void main() {
         defaultPart: CurriculumPart.part2,
       );
       final plans = await service.load();
-      final topics = dailyPlanUnitsForPart(content.library, CurriculumPart.part2)
-          .expand((unit) => unit.topics);
-      expect(plans.dailyEntries.map((entry) => entry.topicTitle),
-          topics.map((topic) => topic.title));
+      expect(plans.dailyEntries, hasLength(expectedDailySheets(CurriculumPart.part2)));
+      expect(plans.dailyEntries.where((e) => e.id.startsWith('daily-p2-')), hasLength(56));
+      expect(plans.dailyEntries.where((e) => e.id.startsWith('daily-p1-')), isEmpty);
     });
 
     test('regenerates defaults when the stored document is corrupt', () async {
@@ -334,6 +471,74 @@ void main() {
       final restored = await restoredService.restoreFromBackup(backup);
       expect(restored.annualRows.first.unitLabel, 'موحفظ');
     });
+
+    test('a plan saved with the per-topic layout is flagged and rebuilt on request', () async {
+      final legacy = StudyPlans(
+        annualRows: buildDefaultAnnualPlan(content.library),
+        dailyEntries: const <DailyPlanEntry>[
+          DailyPlanEntry(id: 'daily-p1-u1-t2', dayLabel: 'اليوم الأول', focus: 'تمهيد وقراءة', content: 'قديم'),
+        ],
+        settings: const StudyPlanSettings(bodyFontSize: 13),
+      ).toJson()
+        ..remove('dailyLayout');
+      final service = StudyPlanService(
+        library: content.library,
+        repository: MemoryStudyPlanRepository(initial: jsonEncode(legacy)),
+      );
+      final loaded = await service.load();
+      expect(loaded.dailyLayoutOutdated, isTrue);
+      expect(loaded.dailyEntries.single.content, 'قديم');
+
+      service.updateAnnualRow(loaded.annualRows.first.copyWith(unitLabel: 'مقدمة معدلة'));
+      final rebuilt = await service.regenerateDaily(part: CurriculumPart.part1);
+      expect(rebuilt.dailyLayoutOutdated, isFalse);
+      expect(rebuilt.dailyEntries, hasLength(expectedDailySheets(CurriculumPart.part1)));
+      expect(rebuilt.annualRows.first.unitLabel, 'مقدمة معدلة');
+      expect(rebuilt.settings.bodyFontSize, 13);
+
+      final reloaded = await StudyPlanService(
+        library: content.library,
+        repository: MemoryStudyPlanRepository(initial: jsonEncode(rebuilt.toJson())),
+      ).load();
+      expect(reloaded.dailyLayoutOutdated, isFalse);
+    });
+
+    test('switching the grammar method rewrites only the grammar sheets', () async {
+      final service = makeService();
+      await service.load();
+      final before = service.plans.dailyEntries;
+      final reading = before.firstWhere((e) => e.id == 'daily-p1-u1-reading-1');
+      service.updateDailyEntry(reading.copyWith(warmup: 'تمهيد المدرس'));
+      final grammar = before.firstWhere((e) => e.id == 'daily-p1-u1-grammar-1');
+      service.updateDailyEntry(grammar.copyWith(dateText: '٢٠٢٦/١٢/٠٢', done: true));
+
+      final after = await service.setGrammarMethod(GrammarTeachingMethod.text, part: CurriculumPart.part1);
+      expect(after.settings.grammarMethod, GrammarTeachingMethod.text);
+      expect(after.dailyEntries, hasLength(before.length));
+      final rewritten = after.dailyEntries.firstWhere((e) => e.id == 'daily-p1-u1-grammar-1');
+      expect(rewritten.content, startsWith('خطة تدريس القواعد — طريقة النص'));
+      expect(rewritten.dateText, '٢٠٢٦/١٢/٠٢');
+      expect(rewritten.done, isTrue);
+      expect(after.dailyEntries.firstWhere((e) => e.id == 'daily-p1-u1-reading-1').warmup, 'تمهيد المدرس');
+
+      // A reset keeps the chosen method and the sheet settings.
+      await service.resetToDefaults(part: CurriculumPart.part1);
+      expect(service.plans.settings.grammarMethod, GrammarTeachingMethod.text);
+      expect(
+        service.plans.dailyEntries.firstWhere((e) => e.id == 'daily-p1-u1-grammar-1').content,
+        startsWith('خطة تدريس القواعد — طريقة النص'),
+      );
+    });
+
+    test('the grammar method round-trips through the saved settings', () {
+      const settings = StudyPlanSettings(grammarMethod: GrammarTeachingMethod.deductive);
+      expect(StudyPlanSettings.fromJson(settings.toJson()), settings);
+      expect(StudyPlanSettings.fromJson(const <String, dynamic>{}).grammarMethod,
+          GrammarTeachingMethod.inductive);
+      expect(StudyPlanSettings.fromJson(const <String, dynamic>{'grammarMethod': 'bogus'}).grammarMethod,
+          GrammarTeachingMethod.inductive);
+      expect(settings.resetTypography().grammarMethod, GrammarTeachingMethod.deductive);
+    });
   });
 
   group('AppState integration', () {
@@ -345,8 +550,7 @@ void main() {
 
       expect(state.studyPlans.isLoaded, isTrue);
       expect(state.studyPlans.plans.annualRows, hasLength(21));
-      expect(state.studyPlans.plans.dailyEntries, hasLength(dailyPlanUnitsForPart(content.library, CurriculumPart.part1)
-              .expand((unit) => unit.topics).length));
+      expect(state.studyPlans.plans.dailyEntries, hasLength(expectedDailySheets(CurriculumPart.part1)));
     });
 
     test('plan edits notify listeners and persist', () async {
@@ -480,19 +684,26 @@ void main() {
       final entries =
           buildDefaultDailyPlan(content.library, CurriculumPart.part1);
 
-      expect(entries, hasLength(dailyPlanUnitsForPart(content.library, CurriculumPart.part1)
-              .expand((unit) => unit.topics).length));
+      expect(entries, hasLength(expectedDailySheets(CurriculumPart.part1)));
       for (final entry in entries) {
         expect(entry.dayLabel, isNotEmpty);
         expect(entry.subject, isNotEmpty);
         expect(entry.topicTitle, isNotEmpty);
         expect(entry.grade, DailyPlanSheetDefaults.grade);
-        expect(entry.generalGoals, DailyPlanSheetDefaults.generalGoals);
         expect(entry.specificGoal, isNotEmpty);
         expect(entry.warmup, isNotEmpty);
-        expect(entry.aids, DailyPlanSheetDefaults.aids);
+        expect(entry.aids, isNotEmpty);
         expect(entry.content, isNotEmpty);
-        expect(entry.homework, isNotEmpty);
+        final guideSheet = !entry.id.startsWith('daily-intro-') &&
+            !entry.id.startsWith('daily-orthography-expression-');
+        if (guideSheet) {
+          // The guide's general goals of the lesson type replace the fixed line.
+          expect(entry.generalGoals, isNot(DailyPlanSheetDefaults.generalGoals), reason: entry.id);
+          expect(entry.generalGoals, isNotEmpty, reason: entry.id);
+        } else {
+          expect(entry.generalGoals, DailyPlanSheetDefaults.generalGoals);
+          expect(entry.homework, isNotEmpty);
+        }
       }
     });
 
@@ -565,6 +776,13 @@ void main() {
 
       final roundTrip = DailyPlanEntry.fromJson(edited.toJson());
       expect(roundTrip.toJson(), edited.toJson());
+    });
+
+    test('the reference topics outside the guide keep their topic lines', () {
+      final entries = buildDefaultDailyPlan(content.library, CurriculumPart.part1);
+      final intro = entries.firstWhere((e) => e.id == 'daily-intro-t1');
+      expect(intro.specificGoal, isNot(contains('الأهداف السلوكية')));
+      expect(intro.homework, isNotEmpty);
     });
 
     test('focus helpers produce the sheet header lines', () {

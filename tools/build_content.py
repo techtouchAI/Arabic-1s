@@ -29,6 +29,7 @@ from curriculum_data import (  # noqa: E402
     legend,
 )
 from generate_illustrations import generate_all  # noqa: E402
+from guide_grammar_rules import GUIDE_GRAMMAR_RULES  # noqa: E402
 from pdf_extractor import ExtractedLine, ExtractedPage, extract_page, open_patched_pdf  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -699,7 +700,16 @@ def build_lessons_json() -> dict:
     """Format the 19 structured Grammar + Taqwim + Irab reference lessons."""
     lessons: List[dict] = []
     for item in GRAMMAR_LESSONS:
-        body_blocks: List[dict] = [{"kind": "heading", "text": "القواعد الأساسية والضوابط"}]
+        guide = GUIDE_GRAMMAR_RULES[item["unitId"]]
+        body_blocks: List[dict] = [
+            {
+                "kind": "heading",
+                "text": f"القاعدة كما وردت في دليل المدرس (ص {guide['pages']})",
+            }
+        ]
+        for rule in guide["rules"]:
+            body_blocks.append({"kind": "bullet", "text": rule})
+        body_blocks.append({"kind": "heading", "text": "القواعد الأساسية والضوابط"})
         for rule in item["rules"]:
             body_blocks.append({"kind": "bullet", "text": rule})
         body_blocks.append({"kind": "heading", "text": "الشواهد والأمثلة التطبيقية"})

@@ -101,13 +101,13 @@ class TopicCard extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.md),
 
-            // Reviewed solutions are intentionally partial; unanswered book
-            // fragments are not presented as verified or as lacking evidence.
+            // Solutions are copied from the official teacher's guide; a guide
+            // answer may cover a whole exercise and sits under its heading.
             if (topic.kind == 'exercises')
               Padding(
                 padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                 child: Text(
-                  'مراجعة حلول تمارين الكتاب لم تكتمل بعد؛ الإجابات المعروضة مقترحة وغير معتمدة تربويًا.',
+                  'الحلول منقولة من دليل المدرس الرسمي المعتمد؛ وقد يرد حل التمرين كاملًا تحت عنوانه.',
                   style: theme.textTheme.bodySmall,
                 ),
               ),
@@ -212,19 +212,30 @@ class _SolutionDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final citation = solution.guideCitation;
     return ExpansionTile(
       title: Text(solution.status == 'insufficient'
-          ? 'المادة غير كافية للإجابة'
-          : 'إجابة مقترحة غير معتمدة تربويًا'),
+          ? 'لا يورد دليل المدرس حلًّا'
+          : (solution.isFromTeacherGuide ? 'الحل من دليل المدرس الرسمي' : 'إجابة مقترحة غير معتمدة تربويًا')),
+      subtitle: citation.isEmpty ? null : Text(citation, style: theme.textTheme.bodySmall),
       tilePadding: EdgeInsets.zero,
       childrenPadding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         SelectableText(
           solution.status == 'insufficient' ? solution.reason : solution.answer,
           style: theme.textTheme.bodyMedium,
         ),
+        if (solution.auditNote.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            child: SelectableText(
+              solution.auditNote,
+              style: theme.textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic),
+            ),
+          ),
         Text(
-          'المصدر: ${unit.topics.where((t) => solution.sourceTopicIds.contains(t.id)).map((t) => t.title).join('، ')}',
+          'المصدر: ${citation.isNotEmpty ? citation : unit.topics.where((t) => solution.sourceTopicIds.contains(t.id)).map((t) => t.title).join('، ')}',
           style: theme.textTheme.bodySmall,
         ),
       ],

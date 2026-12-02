@@ -1,7 +1,7 @@
 import '../models/library.dart';
 
-/// Draft records only. They are not independently approved answers, and this
-/// is not a claim that every question has been identified or solved.
+/// Textbook fragments that have a solution from the official teacher's guide.
+/// A guide answer may cover a whole exercise and is attached to its heading.
 class TextbookReviewItem {
   const TextbookReviewItem({required this.topic, required this.solution, required this.prompt});
 

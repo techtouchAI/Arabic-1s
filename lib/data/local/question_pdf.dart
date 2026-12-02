@@ -291,8 +291,8 @@ abstract final class QuestionPrinter {
           textDirection: pw.TextDirection.rtl, overflow: pw.TextOverflow.span),
     );
     final content = <pw.Widget>[
-      line('مسودات إجابات الكتاب غير المعتمدة — ${plan.unit.displayTitle}', heading: true),
-      line('الإجابات مقترحة ولم تُعتمد بمراجعة تربوية مستقلة. مراجعة الكتاب لم تكتمل. لا تمثل هذه الوثيقة حلولاً كاملة.'),
+      line('حلول تمارين الكتاب من دليل المدرس الرسمي — ${plan.unit.displayTitle}', heading: true),
+      line('الحلول منقولة كما وردت في دليل المدرس الرسمي المعتمد للصف الأول المتوسط، مع ذكر الجزء والصفحة؛ و«ملاحظة تدقيق» إضافة توضيحية لا تغيّر نص الدليل. قد يرد حل التمرين كاملًا تحت عنوانه.'),
     ];
     String? previousTopic;
     for (final item in plan.items) {
@@ -303,12 +303,15 @@ abstract final class QuestionPrinter {
       content.add(line(item.prompt, heading: true));
       final solution = item.solution;
       content.add(line(solution.status == 'insufficient'
-          ? 'المادة غير كافية للإجابة: ${solution.reason}' : 'إجابة مقترحة: ${solution.answer}'));
-      final sources = plan.unit.topics.where((topic) => solution.sourceTopicIds.contains(topic.id))
-          .map((topic) => topic.title).join('، ');
+          ? 'لا يورد دليل المدرس حلًّا: ${solution.reason}'
+          : (solution.isFromTeacherGuide ? 'الحل: ${solution.answer}' : 'إجابة مقترحة: ${solution.answer}')));
+      if (solution.auditNote.isNotEmpty) content.add(line(solution.auditNote));
+      final sources = solution.guideCitation.isNotEmpty ? solution.guideCitation
+          : plan.unit.topics.where((topic) => solution.sourceTopicIds.contains(topic.id))
+              .map((topic) => topic.title).join('، ');
       content.add(line('المصدر: $sources'));
     }
-    final document = pw.Document(title: 'مسودات إجابات الكتاب', author: 'بَيَان — الأول المتوسط');
+    final document = pw.Document(title: 'حلول تمارين الكتاب — دليل المدرس', author: 'بَيَان — الأول المتوسط');
     document.addPage(pw.MultiPage(
       pageFormat: PdfPrintStyle.pageFormat, margin: PdfPrintStyle.margin,
       textDirection: pw.TextDirection.rtl, theme: style.theme,

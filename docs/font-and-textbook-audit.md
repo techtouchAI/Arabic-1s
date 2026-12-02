@@ -1,43 +1,72 @@
-# Font and textbook-answer work: partial, independently audited
+# Font and textbook-answer work: answers from the official teacher's guide
 
-## Textbook fragments
+## Textbook fragments and the official teacher's guide
 
 The revision bank is not the textbook exercise inventory. Across all topic
 `bullets`, `listItems`, and `taqwim` say/don't-say fields there are **2,276
-fragments**, including 752 in 55 exercise topics. A fragment can be a heading, continuation, quoted prose or
-multiple subquestions; it must not be counted as a distinct question. Outside
-exercise bullets, 194 unreviewed fragments contain a question mark. These are
-only candidates: some are quoted prose and other questions lack a mark or span
-fragments. Other structured fields still need review too.
+fragments**, including 752 in 55 exercise topics. A fragment can be a heading,
+continuation, quoted prose or multiple subquestions; it must not be counted as a
+distinct question.
 
-There are 20 drafted answers and one documented insufficient-material case,
-including two questions outside exercise topics. Nineteen exercise fragments
-have records, leaving 733 without a record; overall 2,255 topic fragments have
-no record. None of the 21 records has a documented independent educational
-review. The tool `tools/audit_textbook_solutions.py` checks unchanged prompt,
-unique location, same-unit source-topic references, exact supporting quotations,
-and a review record bound by digest to the claim and citations. The identified
-`p1-u1/t7` response concerning «في دين الله» now cites `t7`, where the quoted
-text appears, instead of the unrelated `t2`.
+### Source of the answers
 
-`--require-complete` fails until each inventoried fragment has a classification
-and documented review, and every cited topic of an answer has an exact quotation
-and an explanation. The automated checks establish traceability only: they
-cannot verify whether the explanation entails the answer, whether a reviewer
-actually performed a review, or whether that reviewer is independent. Reviewers
-must actually examine the book, the question and the answer; no reviewer or
-approval was invented for the current records. This is not a claim that all
-fragments are questions or that all other content is covered. Split-question
-grouping, source verification and pedagogical checking remain necessary.
+Every answer in `assets/content/textbook_exercise_solutions.json` (schema 2) is
+now transcribed from the **official, approved teacher's guide** (دليل مدرس اللغة
+العربية للصف الأول المتوسط، الجزءان الأول والثاني), shipped as a split archive in
+`دليل اللغة العربية/`. The scanned guide pages were transcribed unit by unit into
+`docs/teacher-guide/` (`00-intro.md` plus one file per unit) and checked against
+the student's book. `tools/teacher_guide_solutions.py` maps each guide answer to
+the exact textbook fragment it answers and writes the asset; `--check` fails
+when the asset is stale.
 
-The unit screen shows applicable draft records beside their exact fragments,
-explicitly labelled as not educationally approved, including a reason for the
-insufficient-material case. A Word export of those records only is available
-when a unit has records, labelled incomplete and unapproved, with topic references. It embeds the selected bundled font's regular and bold
-faces; the original OCR backspace in one question is displayed as U+2408 in
-Word because XML forbids U+0008, while the original content is unchanged.
-The document still requires actual Word/LibreOffice and device inspection; PDF
-export of these answers is not implemented. Neither export implies completion.
+| Measure | Value |
+|---|---|
+| Records from the guide (`source: teacher_guide`) | 446 (408 exercises/activities + 38 oral-expression questions) |
+| Records marked insufficient | 0 |
+| Records carrying a «ملاحظة تدقيق» | 48 |
+| Exercise fragments with a record | 313 of 752 (the rest are headings, continuations or sub-items covered by the record on their exercise heading) |
+
+Each record keeps the exact prompt, `guidePart` and `guidePages`, so the app,
+the Word export and the PDF export cite «دليل المدرس الرسمي (ج١ ص ٤٢)». Guide
+text is reproduced as printed. Where the guide and the book differ (item labels
+or numbering, an answer that does not match the printed item, an obvious slip)
+the record carries an `auditNote` beginning «ملاحظة تدقيق»; the note explains
+the difference and never replaces the guide's answer. No reviewer or approval
+is invented.
+
+`tools/audit_textbook_solutions.py` rejects unknown sources, guide records
+without part/page provenance, changed prompts and duplicate locations, and
+reports the coverage figures above. `tools/test_textbook_solutions.py` runs it
+together with `--check`.
+
+### Titles corrected to the guide and the book
+
+The guide's semester table (ص ١٨–٢٢) and the student's book were used to correct
+the third-lesson titles of p1-u2 «العلم والعلماء», p1-u5 «صفات الرسول (ص)»,
+p2-u1 «أهمية الحفاظ على البيئة», p2-u6 «الوقت ثروة» and p2-u8 «العفو عن الإساءة
+شجاعة», and the p2-u4 reading title «من عهد الإمام علي (ع) إلى محمد بن أبي بكر».
+The تقويم اللسان pairs already matched the guide.
+
+### Plans
+
+`tools/teacher_guide_plan.py` builds `assets/content/teacher_guide_plan.json`
+from the guide's semester table and the «الأهداف السلوكية والسقف الزمني» page of
+every unit. The annual plan schedules each unit for the guide's lesson count
+(part 1: 62 lessons, part 2: 56) and lists the per-lesson breakdown in the exam
+focus cell; the daily topic sheets carry the guide's behavioural objectives for
+their lesson and follow the guide's teaching-plan steps (ص ٢٣–٢٨) for التمهيد
+and الواجب. One conflict is recorded: p1-u8's unit page gives the evaluative
+text two lessons while the semester table gives one; the table is adopted.
+
+### Display
+
+The unit screen shows each guide answer beside its exact fragment with its
+citation and any audit note. A Word export and a PDF export of a unit's guide
+answers are available; the Word file embeds the selected bundled font's regular
+and bold faces. The original OCR backspace in one question is displayed as
+U+2408 in Word because XML forbids U+0008, while the original content is
+unchanged. The documents still need inspection in Word/LibreOffice and on
+devices.
 
 ## Existing fonts and limits
 

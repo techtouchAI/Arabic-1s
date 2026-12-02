@@ -152,7 +152,7 @@ void main() {
     expect(text(doc), isNot(contains('ملاحظات')));
   });
 
-  test('draft review PDF uses the question PDF pipeline', () async {
+  test('guide-solutions PDF uses the question PDF pipeline', () async {
     final library = loadTestContentSync().library;
     final plan = TextbookReviewPlan.forUnit(library, library.unitById('p1-u1')!);
     final bytes = await QuestionPrinter.buildTextbookReviewPdfBytes(plan, QuestionPrintFont.plex,
