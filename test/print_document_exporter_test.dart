@@ -94,7 +94,7 @@ void main() {
   test('annual Word has repeated header and obeys visible columns', () async {
     const row = AnnualPlanRow(id: 'unit-1', sectionLabel: 'قسم', unitId: 'x', unitLabel: 'عنوان',
         unitTitle: '', pages: '10', readingTitle: 'قراءة', grammarTitle: 'نحو', teachingDays: 5,
-        startWeek: 1, examFocus: 'تقويم', notes: 'SECRET NOTE');
+        startWeek: 1, examFocus: 'SECRET NOTE');
     const plans = StudyPlans(annualRows: [row], dailyEntries: [],
         settings: StudyPlanSettings(visibleAnnualColumns: {'unit', 'days'}));
     final doc = document(await PrintDocumentExporter.plan(plans, StudyPlanMode.annual, bundle: DiskAssetBundle()));
@@ -122,6 +122,25 @@ void main() {
     expect(header.findAllElements('w:sz').first.getAttribute('w:val'), '32');
     expect(text(doc), contains('فرعي'));
     expect(text(doc), contains('المجموع'));
+  });
+
+  test('annual Word fits column widths to their text', () async {
+    final library = loadTestContentSync().library;
+    final plans = StudyPlans(annualRows: buildDefaultAnnualPlan(library), dailyEntries: const []);
+    final doc = document(await PrintDocumentExporter.plan(plans, StudyPlanMode.annual, bundle: DiskAssetBundle()));
+    final widths = <String, int>{};
+    final ids = StudyPlanColumns.annual.map((c) => c.id).toList();
+    final grid = doc.findAllElements('w:gridCol').toList();
+    expect(grid, hasLength(ids.length));
+    for (var i = 0; i < ids.length; i++) {
+      widths[ids[i]] = int.parse(grid[i].getAttribute('w:w')!);
+    }
+    expect(widths.values.fold<int>(0, (a, b) => a + b), closeTo(10466, ids.length));
+    for (final compact in <String>['index', 'pages', 'days', 'week']) {
+      expect(widths[compact]!, lessThan(widths['reading']!), reason: compact);
+      expect(widths[compact]!, lessThan(widths['unit']!), reason: compact);
+    }
+    expect(text(doc), isNot(contains('ملاحظات')));
   });
 
   test('draft review PDF uses the question PDF pipeline', () async {

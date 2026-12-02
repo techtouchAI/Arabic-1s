@@ -156,6 +156,32 @@ void main() {
       expect(pages.map((p) => p.number), List<int>.generate(pages.length, (i) => i + 3));
       expect(pages.where((p) => p.regions.any((r) => r.target == 'content')).length, greaterThan(1));
     });
+
+    test('a page whose content continues is filled to the bottom, without balancing', () {
+      const settings = StudyPlanSettings();
+      final long = List<String>.filled(60, 'سطر من نص الدرس الكامل.').join('\n');
+      final pages = topic(settings, _entry.copyWith(content: long));
+      expect(pages.length, greaterThan(1));
+      final firstContent = pages.first.regions.lastWhere((r) => r.target == 'content');
+      const bottom = 841.89 - 28 - 24;
+      final line = settings.bodyFontSize * 1.2 + settings.lineSpacing;
+      // At most one carried widow line may be missing from a full page.
+      expect(firstContent.rect.bottom, greaterThan(bottom - 2 * line - 0.5));
+      expect(pages.last.regions.where((r) => r.target == 'content'), isNotEmpty);
+    });
+
+    test('the closing fields never sit alone on a nearly empty last page', () {
+      for (final count in <int>[24, 28, 32, 36, 40, 44]) {
+        final long = List<String>.filled(count, 'سطر من نص الدرس الكامل.').join('\n');
+        final pages = topic(const StudyPlanSettings(), _entry.copyWith(content: long));
+        if (pages.length < 2) continue;
+        final regions = pages.last.regions;
+        final top = regions.map((r) => r.rect.top).reduce((a, b) => a < b ? a : b);
+        final bottom = regions.map((r) => r.rect.bottom).reduce((a, b) => a > b ? a : b);
+        const capacity = 841.89 - 28 - 24 - 28;
+        expect(bottom - top, greaterThan(capacity * 0.2 - 20), reason: '$count lines');
+      }
+    });
   });
 
   group('annual pages', () {
@@ -179,6 +205,21 @@ void main() {
       expect(rowHeight(const StudyPlanSettings(rowSpacing: 2, bodyFontSize: 16)), greaterThan(base));
       expect(annual(const StudyPlanSettings(rowSpacing: 16, bodyFontSize: 16)).length,
           greaterThan(annual(const StudyPlanSettings(rowSpacing: 0, bodyFontSize: 9)).length));
+    });
+
+    test('compact columns are as narrow as their text and notes are gone', () {
+      final page = annual(const StudyPlanSettings()).first;
+      double centre(String label) {
+        final line = page.textLines.firstWhere((l) => l.text.trim() == label);
+        return line.x + line.width / 2;
+      }
+
+      // Adjacent centres are half the sum of the two column widths.
+      final compactPair = (centre('الأيام') - centre('الأسبوع')).abs();
+      final textPair = (centre('المطالعة') - centre('القواعد')).abs();
+      expect(compactPair, lessThan(textPair));
+      expect(compactPair, lessThan(75));
+      expect(page.textLines.any((l) => l.text.contains('ملاحظات')), isFalse);
     });
 
     test('rejects invalid settings', () {

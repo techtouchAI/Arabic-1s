@@ -25,6 +25,7 @@ import '../domain/models/daily_plan_document.dart';
 import '../domain/models/question_print_settings.dart';
 import '../domain/models/study_plan.dart';
 import '../domain/services/pdf_page_balance.dart';
+import '../domain/services/table_column_fit.dart';
 
 /// Font families used to compose a sheet.
 ///
@@ -416,65 +417,49 @@ class _Composer {
       ..style = ui.PaintingStyle.stroke..strokeWidth = 1);
   }
 
+  /// Smallest final page a document-closing paragraph may leave: its carried
+  /// remainder and the fields after it fill at least a fifth of a page.
+  static const double _minimumTailFraction = 0.2;
+
+  /// Flows [shaped] down the page and onto as many pages as it needs.
+  ///
+  /// Each page is filled with every line that fits ([paragraphPageBreak]).
+  /// When [closesSheet] is set, the paragraph is followed only by
+  /// [followingHeight] of closing fields, so the break also keeps the final
+  /// page from holding just a sliver of content.
   void _flowParagraph(_Shaped shaped, {double gap = 3,
-      double followingHeight = 0, bool boxed = false}) {
+      double followingHeight = 0, bool closesSheet = false, bool boxed = false}) {
     final paragraph = shaped.paragraph;
     final metrics = paragraph.computeLineMetrics();
     if (metrics.isEmpty) return;
+    final bottoms = <double>[
+      for (var i = 0; i < metrics.length; i++)
+        i == metrics.length - 1 ? paragraph.height : metrics[i].baseline + metrics[i].descent,
+    ];
+    final capacity = _bottom - _contentTop;
     var line = 0;
     var sourceTop = 0.0;
     while (line < metrics.length) {
       final available = _bottom - _cursor;
-      if (available <= 0) {
-        _newPage();
-        continue;
-      }
-      var end = line;
-      var sourceBottom = sourceTop;
-      while (end < metrics.length) {
-        final candidate = end == metrics.length - 1
-            ? paragraph.height
-            : metrics[end].baseline + metrics[end].descent;
-        if (candidate - sourceTop > available + 0.001) break;
-        sourceBottom = candidate;
-        end++;
-      }
+      final end = available <= 0
+          ? line
+          : paragraphPageBreak(
+              lineBottoms: bottoms,
+              firstLine: line,
+              sourceTop: sourceTop,
+              available: available,
+              pageCapacity: capacity,
+              followingHeight: closesSheet ? gap + followingHeight : 0,
+              minimumTail: closesSheet ? capacity * _minimumTailFraction : 0,
+            );
       if (end == line) {
-        if (_cursor > margin + 0.01) {
+        if (_cursor > _contentTop + 0.01) {
           _newPage();
           continue;
         }
         throw StateError('A text line is taller than the available A4 page.');
       }
-      if (end == metrics.length && followingHeight > 0) {
-        final bottoms = <double>[
-          for (var i = 0; i < metrics.length; i++)
-            i == metrics.length - 1 ? paragraph.height : metrics[i].baseline + metrics[i].descent,
-        ];
-        end = balanceFinalParagraphBreak(
-          lineBottoms: bottoms,
-          firstLine: line,
-          sourceTop: sourceTop,
-          usedOnPage: _cursor - margin,
-          available: available,
-          pageCapacity: _bottom - margin,
-          followingHeight: gap + followingHeight,
-        );
-        sourceBottom = bottoms[end - 1];
-      }
-      if (end < metrics.length) {
-        final bottoms = <double>[
-          for (var i = 0; i < metrics.length; i++)
-            i == metrics.length - 1 ? paragraph.height : metrics[i].baseline + metrics[i].descent,
-        ];
-        end = balancePenultimateParagraphBreak(
-          lineBottoms: bottoms, firstLine: line, fittingEnd: end,
-          sourceTop: sourceTop, usedOnPage: _cursor - margin,
-          available: available, pageCapacity: _bottom - margin,
-          followingHeight: gap + followingHeight,
-        );
-        sourceBottom = bottoms[end - 1];
-      }
+      final sourceBottom = bottoms[end - 1];
       final height = sourceBottom - sourceTop;
       final canvas = _canvas!;
       if (boxed) _sheetBox(margin, _cursor, _width, height);
@@ -502,6 +487,7 @@ class _Composer {
     ui.TextAlign align = ui.TextAlign.right,
     double gap = 3,
     double followingHeight = 0,
+    bool closesSheet = false,
     bool boxed = false,
     String? target,
   }) =>
@@ -510,6 +496,7 @@ class _Composer {
                 width: _width, fontSize: size ?? _bodySize, align: align),
             gap: gap,
             followingHeight: followingHeight,
+            closesSheet: closesSheet,
             boxed: boxed,
           ));
 
@@ -653,20 +640,31 @@ class _Composer {
         case DailyPlanBlockKind.field:
           _field(block.label!, block.text, target: block.id);
         case DailyPlanBlockKind.displayHeading:
+          // Keep the heading with the first two lines of the text it opens.
+          final heading = _paragraph([_Span(block.text, bold: true)],
+              width: _width, fontSize: _bodySize).paragraph.height;
+          final line = _bodySize * 1.2 + settings.lineSpacing;
+          if (_cursor + heading + 3 + 2 * line > _bottom + 0.001 &&
+              _cursor > _contentTop + 0.01) {
+            _newPage();
+          }
           _text(block.text, isBold: true, color: DailyPlanSheetStyle.label,
               gap: 3, boxed: true, target: block.id);
         case DailyPlanBlockKind.content:
-          // Measure the actual subsequent fields at the same width and size.
-          // Rebalance only a paragraph that already spans pages and whose
-          // short tail would otherwise spill onto a separate page.
+          // When only fields follow, the content closes the sheet: measure
+          // those fields at their real width and size so the last page is
+          // never left with a sliver of content.
           final following = sheet.blocks.skip(index + 1);
+          final closesSheet =
+              following.every((item) => item.kind == DailyPlanBlockKind.field);
           var followingHeight = 0.0;
-          if (following.every((item) => item.kind == DailyPlanBlockKind.field)) {
+          if (closesSheet) {
             for (final item in following) {
               followingHeight += _fieldHeight(item.label!, item.text) + settings.rowSpacing;
             }
           }
           _text(block.text, gap: 6, followingHeight: followingHeight,
+              closesSheet: closesSheet,
               boxed: true, target: block.id);
       }
     }
@@ -852,50 +850,45 @@ class _Composer {
           align: row.cells[i].compact ? ui.TextAlign.center : ui.TextAlign.right),
   ];
 
-  /// Column widths that never break a header word or a compact value, with
-  /// the remaining width shared by the text columns in proportion to their
-  /// weights. Falls back to proportional scaling when nothing else fits.
+  /// Column widths fitted to the measured text ([fitTableColumns]): compact
+  /// columns (row number, pages, days, week) are exactly as wide as their
+  /// header word or value, and the text columns share the rest in proportion
+  /// to how much text they hold, so rows stay as short as possible.
   List<double> _annualColumnWidths(AnnualPlanTable table, double heading, double body) {
     final columns = table.columns;
     if (columns.isEmpty) return const <double>[];
     const unbounded = 100000.0;
+    const padding = 2 * _cellPadX + 1;
     final rows = <AnnualPlanTableRow>[for (final s in table.sections) ...s.rows];
-    final minimums = <double>[];
+    final extents = <TableColumnExtent>[];
     for (var i = 0; i < columns.length; i++) {
-      var minimum = _paragraph([_Span(columns[i].label, bold: true)],
-          width: unbounded, fontSize: heading).paragraph.minIntrinsicWidth;
+      final header = _paragraph([_Span(columns[i].label, bold: true)],
+          width: unbounded, fontSize: heading).paragraph;
       final compact = AnnualPlanTable.compactColumns.contains(columns[i].id);
-      var content = 0.0;
+      var minimum = header.minIntrinsicWidth;
+      var preferred = compact ? minimum : header.maxIntrinsicWidth;
       for (final row in rows) {
         final cell = row.cells[i];
-        final shaped = _paragraph([_Span(cell.displayText, bold: cell.columnId == 'unit')],
+        final value = _paragraph([_Span(cell.displayText, bold: cell.columnId == 'unit')],
             width: unbounded, fontSize: body).paragraph;
-        content = math.max(content, compact ? shaped.maxIntrinsicWidth : shaped.minIntrinsicWidth);
+        // A compact value is never wrapped, so its whole width is its minimum.
+        minimum = math.max(minimum, compact ? value.maxIntrinsicWidth : value.minIntrinsicWidth);
+        preferred = math.max(preferred, value.maxIntrinsicWidth);
         final secondary = cell.secondary;
         if (secondary != null) {
-          content = math.max(content, _paragraph([_Span(secondary)], width: unbounded,
-              fontSize: body * 0.9).paragraph.minIntrinsicWidth);
+          final note = _paragraph([_Span(secondary)], width: unbounded,
+              fontSize: body * 0.9).paragraph;
+          minimum = math.max(minimum, note.minIntrinsicWidth);
+          preferred = math.max(preferred, note.maxIntrinsicWidth);
         }
       }
-      if (!compact) content = math.min(content, _width * 0.22);
-      minimum = math.max(minimum, content);
-      minimums.add(minimum.ceilToDouble() + 2 * _cellPadX + 1);
+      extents.add(TableColumnExtent(
+        minimum: minimum.ceilToDouble() + padding,
+        preferred: preferred.ceilToDouble() + padding,
+        fixed: compact,
+      ));
     }
-    final total = minimums.fold<double>(0, (sum, w) => sum + w);
-    if (total >= _width) {
-      return <double>[for (final w in minimums) w * _width / total];
-    }
-    final flexible = <int>[
-      for (var i = 0; i < columns.length; i++)
-        if (!AnnualPlanTable.compactColumns.contains(columns[i].id)) i,
-    ];
-    final receivers = flexible.isEmpty ? List<int>.generate(columns.length, (i) => i) : flexible;
-    final weight = receivers.fold<double>(0, (sum, i) => sum + columns[i].weight);
-    final extra = _width - total;
-    return <double>[
-      for (var i = 0; i < columns.length; i++)
-        minimums[i] + (receivers.contains(i) ? extra * columns[i].weight / weight : 0),
-    ];
+    return fitTableColumns(extents, _width);
   }
 
   /// Draws one table row, moving it whole to the next page when possible and

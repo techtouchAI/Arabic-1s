@@ -66,7 +66,8 @@ class AnnualPlanTable {
       'المنهج التكاملي — اللغة العربية للصف الأول المتوسط';
   static const String emptyMessage = 'لا توجد وحدات — أضف سطراً من التطبيق.';
 
-  /// Columns whose short values are centred and never wrapped mid-value.
+  /// Columns whose short values are centred, never wrapped mid-value and
+  /// sized to their text (the row number, pages, days and week).
   static const Set<String> compactColumns = <String>{
     'index',
     'pages',
@@ -116,7 +117,7 @@ class AnnualPlanTable {
       case 'exam':
         return AnnualPlanCell(id, row.examFocus);
       default:
-        return AnnualPlanCell(id, row.notes);
+        throw ArgumentError.value(id, 'id', 'Unknown annual plan column');
     }
   }
 }

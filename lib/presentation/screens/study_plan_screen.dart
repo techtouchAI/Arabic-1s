@@ -255,7 +255,6 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
       teachingDays: 6,
       startWeek: plans.totalWeeks + 1,
       examFocus: '',
-      notes: '',
     );
     state.appendAnnualRow(row);
     _openAnnualEditor(row);
@@ -1098,15 +1097,6 @@ class _AnnualUnitCard extends StatelessWidget {
                 bodySize: bodySize,
               ),
           ]),
-          SizedBox(height: AppSpacing.xs + rowSpacing),
-          if (visible.contains('notes'))
-            _labeledCell(
-              'ملاحظات',
-              row.notes,
-              border: border,
-              muted: muted,
-              bodySize: bodySize,
-            ),
         ],
       ),
     );
@@ -1205,7 +1195,6 @@ class _AnnualRowCardState extends State<_AnnualRowCard> {
       'orthography':
           TextEditingController(text: widget.row.orthographyTitle),
       'exam': TextEditingController(text: widget.row.examFocus),
-      'notes': TextEditingController(text: widget.row.notes),
       'startWeek':
           TextEditingController(text: toArabicDigits(widget.row.startWeek)),
       'teachingDays':
@@ -1223,7 +1212,6 @@ class _AnnualRowCardState extends State<_AnnualRowCard> {
       _controllers['grammar']!.text = widget.row.grammarTitle;
       _controllers['orthography']!.text = widget.row.orthographyTitle;
       _controllers['exam']!.text = widget.row.examFocus;
-      _controllers['notes']!.text = widget.row.notes;
       _controllers['startWeek']!.text = toArabicDigits(widget.row.startWeek);
       _controllers['teachingDays']!.text =
           toArabicDigits(widget.row.teachingDays);
@@ -1245,7 +1233,6 @@ class _AnnualRowCardState extends State<_AnnualRowCard> {
     String? grammar,
     String? orthography,
     String? exam,
-    String? notes,
     int? teachingDays,
     int? startWeek,
   }) {
@@ -1257,7 +1244,6 @@ class _AnnualRowCardState extends State<_AnnualRowCard> {
         grammarTitle: grammar,
         orthographyTitle: orthography,
         examFocus: exam,
-        notes: notes,
         teachingDays: teachingDays,
         startWeek: startWeek,
       ),
@@ -1339,12 +1325,6 @@ class _AnnualRowCardState extends State<_AnnualRowCard> {
               'محور التقويم',
               _controllers['exam']!,
               (String v) => _commit(exam: v),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            _field(
-              'ملاحظات',
-              _controllers['notes']!,
-              (String v) => _commit(notes: v),
             ),
             const SizedBox(height: AppSpacing.sm),
             _numberField(

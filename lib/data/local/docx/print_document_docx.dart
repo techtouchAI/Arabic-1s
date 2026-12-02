@@ -33,6 +33,13 @@ class PrintDocumentDocx {
   final double? rowSpacing;
   final StringBuffer _body = StringBuffer();
 
+  /// Width of a full-width table on the A4 page, in twentieths of a point.
+  static const int tableWidthDxa = 10466;
+
+  /// Left and right margin inside every table cell, in points.
+  static const double cellSidePadding = 5;
+  static const int _sidePadding = 100; // cellSidePadding in dxa
+
   void paragraph(String text, {bool heading = false, bool bold = false,
       bool centered = false, bool underlines = false}) {
     _body.write(_paragraph(text, heading: heading, bold: bold,
@@ -100,7 +107,7 @@ class PrintDocumentDocx {
     if (rows.any((r) => r.cells.fold<int>(0, (sum, c) => sum + c.span) != weights.length)) {
       throw ArgumentError('Table columns must have matching widths and cells');
     }
-    const width = 10466;
+    const width = tableWidthDxa;
     final total = weights.fold<double>(0, (sum, value) => sum + value);
     if (total <= 0 || weights.any((w) => !w.isFinite || w <= 0)) {
       throw ArgumentError('Table widths must be positive and finite');
@@ -115,8 +122,8 @@ class PrintDocumentDocx {
         '<w:tblLayout w:type="fixed"/><w:tblBorders>${border('top')}${border('left')}'
         '${border('bottom')}${border('right')}${border('insideH')}${border('insideV')}'
         '</w:tblBorders><w:tblCellMar><w:top w:w="$padding" w:type="dxa"/>'
-        '<w:left w:w="100" w:type="dxa"/><w:bottom w:w="$padding" w:type="dxa"/>'
-        '<w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>');
+        '<w:left w:w="$_sidePadding" w:type="dxa"/><w:bottom w:w="$padding" w:type="dxa"/>'
+        '<w:right w:w="$_sidePadding" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>');
     for (final w in widths) { _body.write('<w:gridCol w:w="$w"/>'); }
     _body.write('</w:tblGrid>');
     for (final row in rows) {

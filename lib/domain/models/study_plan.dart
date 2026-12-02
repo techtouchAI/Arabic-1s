@@ -31,39 +31,36 @@ enum StudyPlanMode {
   }
 }
 
-/// One column of a printed plan sheet. [weight] controls the relative
-/// width of the column on the printed sheet; the teacher toggles visibility
-/// per column.
+/// One column of a printed plan sheet; the teacher toggles visibility per
+/// column. Printed widths are fitted to each column's actual text.
 class PlanColumn {
-  const PlanColumn(this.id, this.label, {required this.weight});
+  const PlanColumn(this.id, this.label);
 
   final String id;
   final String label;
-  final double weight;
 }
 
 abstract final class StudyPlanColumns {
   static const List<PlanColumn> annual = <PlanColumn>[
-    PlanColumn('index', '#', weight: 5),
-    PlanColumn('unit', 'الوحدة', weight: 20),
-    PlanColumn('pages', 'الصفحات', weight: 7),
-    PlanColumn('reading', 'المطالعة', weight: 13),
-    PlanColumn('grammar', 'القواعد', weight: 13),
-    PlanColumn('orthography', 'الإملاء والتعبير', weight: 11),
-    PlanColumn('days', 'أيام التدريس', weight: 6),
-    PlanColumn('week', 'الأسبوع', weight: 7),
-    PlanColumn('exam', 'محور التقويم', weight: 11),
-    PlanColumn('notes', 'ملاحظات', weight: 15),
+    PlanColumn('index', '#'),
+    PlanColumn('unit', 'الوحدة'),
+    PlanColumn('pages', 'الصفحات'),
+    PlanColumn('reading', 'المطالعة'),
+    PlanColumn('grammar', 'القواعد'),
+    PlanColumn('orthography', 'الإملاء والتعبير'),
+    PlanColumn('days', 'الأيام'),
+    PlanColumn('week', 'الأسبوع'),
+    PlanColumn('exam', 'محور التقويم'),
   ];
 
   static const List<PlanColumn> daily = <PlanColumn>[
-    PlanColumn('day', 'اليوم', weight: 14),
-    PlanColumn('date', 'التاريخ', weight: 12),
-    PlanColumn('focus', 'محور الدرس', weight: 16),
-    PlanColumn('content', 'محتوى الدرس', weight: 34),
-    PlanColumn('homework', 'الواجب', weight: 12),
-    PlanColumn('notes', 'ملاحظات', weight: 12),
-    PlanColumn('done', 'تم', weight: 5),
+    PlanColumn('day', 'اليوم'),
+    PlanColumn('date', 'التاريخ'),
+    PlanColumn('focus', 'محور الدرس'),
+    PlanColumn('content', 'محتوى الدرس'),
+    PlanColumn('homework', 'الواجب'),
+    PlanColumn('notes', 'ملاحظات'),
+    PlanColumn('done', 'تم'),
   ];
 
   static PlanColumn? annualColumn(String id) {
@@ -96,7 +93,6 @@ abstract final class StudyPlanColumns {
     'days',
     'week',
     'exam',
-    'notes',
   };
 
   static const Set<String> allDailyIds = <String>{
@@ -237,9 +233,12 @@ class StudyPlanSettings {
           json['lineSpacing'], d.lineSpacing, minLineSpacing, maxLineSpacing),
       rowSpacing: spacing(
           json['rowSpacing'], d.rowSpacing, minRowSpacing, maxRowSpacing),
+      // Ids of columns that no longer exist (the removed annual notes
+      // column) are dropped from older saved settings.
       visibleAnnualColumns: ((json['visibleAnnualColumns'] as List<dynamic>?) ??
               const <dynamic>[])
           .map((e) => e as String)
+          .where(StudyPlanColumns.allAnnualIds.contains)
           .toSet(),
       visibleDailyColumns: ((json['visibleDailyColumns'] as List<dynamic>?) ??
               const <dynamic>[])
@@ -302,7 +301,6 @@ class AnnualPlanRow {
     required this.teachingDays,
     required this.startWeek,
     required this.examFocus,
-    this.notes = '',
   });
 
   /// Restores a row written by [toJson]; missing keys keep sensible defaults
@@ -336,7 +334,6 @@ class AnnualPlanRow {
           ((json['teachingDays'] as int?) ?? d.teachingDays).clamp(1, 60),
       startWeek: ((json['startWeek'] as int?) ?? d.startWeek).clamp(1, 52),
       examFocus: (json['examFocus'] as String?) ?? d.examFocus,
-      notes: (json['notes'] as String?) ?? d.notes,
     );
   }
 
@@ -352,7 +349,6 @@ class AnnualPlanRow {
   final int teachingDays;
   final int startWeek;
   final String examFocus;
-  final String notes;
 
   AnnualPlanRow copyWith({
     String? id,
@@ -367,7 +363,6 @@ class AnnualPlanRow {
     int? teachingDays,
     int? startWeek,
     String? examFocus,
-    String? notes,
   }) =>
       AnnualPlanRow(
         id: id ?? this.id,
@@ -382,7 +377,6 @@ class AnnualPlanRow {
         teachingDays: teachingDays ?? this.teachingDays,
         startWeek: startWeek ?? this.startWeek,
         examFocus: examFocus ?? this.examFocus,
-        notes: notes ?? this.notes,
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -398,7 +392,6 @@ class AnnualPlanRow {
         'teachingDays': teachingDays,
         'startWeek': startWeek,
         'examFocus': examFocus,
-        'notes': notes,
       };
 }
 
@@ -729,7 +722,6 @@ List<AnnualPlanRow> buildDefaultAnnualPlan(StudyLibrary library) {
         teachingDays: unitDays,
         startWeek: startWeekForDays(teachingDays),
         examFocus: examFocus,
-        notes: '',
       ),
     );
     teachingDays += unitDays;
