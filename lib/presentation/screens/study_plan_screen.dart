@@ -26,6 +26,7 @@ import '../../data/local/print_document_exporter.dart';
 import '../../data/local/exam_document_exporter.dart';
 import '../../data/local/pdf_file_exporter.dart';
 import '../../domain/models/study_plan.dart';
+import '../../domain/models/teacher_guide_plan.dart';
 import '../state/app_state.dart';
 import '../widgets/plan_page_viewer.dart';
 import '../widgets/plan_sheet_pages.dart';
@@ -240,6 +241,78 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
     }
   }
 
+  /// Rebuilds the daily sheets from the teacher's guide after confirmation.
+  Future<void> _regenerateDaily() async {
+    final state = AppScope.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('إعادة إنشاء الخطة اليومية وفق الدليل'),
+        content: const Text(
+          'ستُستبدل أوراق الخطة اليومية بورقة لكل حصة من حصص دليل المدرس، '
+          'وفق خطته التدريسية لكل نوع من الدروس. الخطة السنوية والإعدادات لا تتغير. هل تريد المتابعة؟',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('إعادة الإنشاء'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await state.regenerateDailyPlan();
+    }
+  }
+
+  /// Lets the teacher pick the guide's grammar teaching method; the grammar
+  /// sheets are rebuilt with that method's steps.
+  Future<void> _chooseGrammarMethod() async {
+    final state = AppScope.of(context);
+    final current = _plans.settings.grammarMethod;
+    final note = state.library.guidePlan.grammarMethodNote;
+    final chosen = await showDialog<GrammarTeachingMethod>(
+      context: context,
+      builder: (BuildContext context) => SimpleDialog(
+        title: const Text('طريقة تدريس القواعد'),
+        children: <Widget>[
+          if (note.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.sm),
+              child: Text(note, style: Theme.of(context).textTheme.bodySmall),
+            ),
+          for (final method in GrammarTeachingMethod.values)
+            SimpleDialogOption(
+              key: ValueKey<String>('grammar-method-${method.id}'),
+              onPressed: () => Navigator.of(context).pop(method),
+              child: Row(
+                children: <Widget>[
+                  Icon(
+                    method == current ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                    size: 20,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(child: Text(method.label)),
+                ],
+              ),
+            ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
+            child: Text('تُعاد كتابة أوراق القواعد بخطوات الطريقة المختارة؛ وتبقى بقية الأوراق كما هي.'),
+          ),
+        ],
+      ),
+    );
+    if (chosen != null && chosen != current && mounted) {
+      await state.setGrammarMethod(chosen);
+    }
+  }
+
   void _addAnnualRow(AppState state) {
     final plans = _plans;
     final index = plans.annualRows.length + 1;
@@ -350,6 +423,12 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
                     icon: Icon(_showPages ? Icons.edit_note : Icons.picture_as_pdf_outlined),
                     onPressed: () => setState(() => _showPages = !_showPages),
                   ),
+                  if (_mode == StudyPlanMode.daily) IconButton.outlined(
+                    key: const ValueKey<String>('grammar-method'),
+                    tooltip: 'طريقة تدريس القواعد: ${_plans.settings.grammarMethod.label}',
+                    icon: const Icon(Icons.school_outlined),
+                    onPressed: _chooseGrammarMethod,
+                  ),
                   IconButton.outlined(
                     tooltip: 'إعادة الضبط',
                     icon: const Icon(Icons.refresh),
@@ -367,6 +446,21 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
                 ],
               ),
             ),
+            if (_mode == StudyPlanMode.daily && _plans.dailyLayoutOutdated)
+              MaterialBanner(
+                key: const ValueKey<String>('daily-layout-outdated'),
+                leading: const Icon(Icons.auto_fix_high_outlined),
+                content: const Text(
+                  'الخطة اليومية المحفوظة مبنية على التقسيم السابق (ورقة لكل موضوع). '
+                  'أعد إنشاءها لتصبح ورقة لكل حصة وفق خطط دليل المدرس.',
+                ),
+                actions: <Widget>[
+                  TextButton(
+                    onPressed: _regenerateDaily,
+                    child: const Text('إعادة الإنشاء وفق الدليل'),
+                  ),
+                ],
+              ),
             Expanded(
               child: _mode == StudyPlanMode.daily
                   ? _DailyTitleList(

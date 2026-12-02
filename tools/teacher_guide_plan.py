@@ -5,10 +5,14 @@ Sources (transcribed from the scanned guide in «دليل اللغة العرب�
   * docs/teacher-guide/00-intro.md — «جدول عدد الدروس لكل وحدة — الخطة الفصلية»
     (guide pp. 18–22): the authoritative lesson count of every lesson in every unit.
   * docs/teacher-guide/p[12]-u*.md — «الأهداف السلوكية والسقف الزمني»: the
-    behavioural objectives of each lesson.
+    behavioural objectives of each lesson, and «التمهيد»: the unit's warm-up.
+  * docs/teacher-guide/00-intro.md — «خامساً: خطط تدريسية» (pp. 23–28): the
+    teaching plan of every lesson type (see tools/guide_teaching_plans.py).
+  * assets/content/curriculum.json — the textbook fragments placed in each step.
 
-The app uses the totals for the annual plan and the objectives for the daily
-sheets. Run with --check in CI to make sure the asset is up to date.
+The app takes the annual plan's lesson counts from here and builds one daily
+sheet per guide lesson (حصة) from the sessions. Run with --check in CI to make
+sure the asset is up to date.
 """
 from __future__ import annotations
 
@@ -18,9 +22,16 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from guide_teaching_plans import (  # noqa: E402
+    AIDS_SOURCES, DEFAULT_GRAMMAR_METHOD, GRAMMAR_METHODS, TEACHING_PLANS, build_sessions,
+    plan_general_goals)
+from guide_lesson_walkthrough import parse_unit as parse_walkthroughs  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE_DIR = ROOT / 'docs' / 'teacher-guide'
 OUTPUT = ROOT / 'assets' / 'content' / 'teacher_guide_plan.json'
+CURRICULUM = ROOT / 'assets' / 'content' / 'curriculum.json'
 AR_DIGITS = str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789')
 TO_AR = str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩')
 PAGE_RE = re.compile(r'ص\s*([0-9٠-٩]{1,3}(?:\s*[–-]\s*[0-9٠-٩]{0,3})?)')
@@ -150,12 +161,61 @@ def parse_objectives(md_path: Path):
     return lessons
 
 
+def parse_unit_warmup(md_path: Path) -> list[str]:
+    """The unit's «التمهيد» guidance, one instruction per line."""
+    text = md_path.read_text(encoding='utf8')
+    match = re.search(r'^## التمهيد[^\n]*\n(.*?)(?=^## )', text, re.S | re.M)
+    if not match:
+        return []
+    body = re.sub(r'\s*\n\s*(?!- )', ' ', match.group(1).strip())
+    items = [line.strip()[2:].strip() if line.strip().startswith('- ') else line.strip()
+             for line in body.split('\n') if line.strip()]
+    if len(items) == 1:
+        items = [part.strip() for part in items[0].split('؛') if part.strip()]
+    return [item if item.endswith('.') else item + '.' for item in items]
+
+
+def grammar_method_note() -> str:
+    """«طرائق تدريس القواعد …» from «التعريف بالمنهج التكاملي» (guide p. 5)."""
+    intro = (GUIDE_DIR / '00-intro.md').read_text(encoding='utf8')
+    match = re.search(r'^- (طرائق تدريس القواعد:.*?)(?=^- |^#|\Z)', intro, re.S | re.M)
+    if not match:
+        raise SystemExit('00-intro.md: «طرائق تدريس القواعد» not found')
+    return re.sub(r'\s+', ' ', match.group(1)).strip() + ' (ص ٥)'
+
+
+def teaching_plans() -> dict:
+    plans = {}
+    for plan_id, plan in TEACHING_PLANS.items():
+        plans[plan_id] = {
+            'title': plan['title'],
+            'subject': plan['subject'],
+            'guidePages': plan['pages'],
+            'generalGoals': plan_general_goals(plan_id),
+            # A specific goal the plan states outright (the evaluative text) …
+            'specificGoals': plan.get('specificGoals', ''),
+            # … or the plan's rule for deriving it («تحدد من ضمن النص»), which the
+            # unit's behavioural objectives fulfil.
+            'specificGoalsRule': plan.get('specificGoalsRule', ''),
+            'aids': plan['aids'],
+            'aidsSource': AIDS_SOURCES.get(plan_id, 'plan'),
+            'stepIds': [step['id'] for step in plan['steps']],
+            'steps': [{'label': step['label'], 'text': step['text']} for step in plan['steps']],
+        }
+    return plans
+
+
 def build():
     table, note, table_pages = parse_semester_table()
+    curriculum = {u['id']: u for u in json.loads(CURRICULUM.read_text(encoding='utf8'))['units']}
     units, report = [], []
     for unit_id, rows in table.items():
         md = GUIDE_DIR / f'{unit_id}.md'
         objectives = parse_objectives(md)
+        warmup = parse_unit_warmup(md)
+        walkthroughs: dict[str, object] = {}
+        for walk in parse_walkthroughs(md):
+            walkthroughs.setdefault(walk.kind, walk)
         by_kind: dict[str, list[dict]] = {}
         for item in objectives:
             by_kind.setdefault(item['kind'], []).append(item)
@@ -178,6 +238,10 @@ def build():
                 'objectives': obj['objectives'] if obj else [],
                 'guidePages': re.sub(r'\s*[–-]$', '', obj['page'] if obj else '').translate(TO_AR),
                 **({'auditNote': 'ملاحظة تدقيق: ' + row['note']} if row.get('note') else {}),
+                'walkthroughPages': (walkthroughs[row['kind']].pages.rstrip('–- ')
+                                     if row['kind'] in walkthroughs else ''),
+                **lesson_sessions(curriculum[unit_id], row['kind'], row['count'], warmup,
+                                  walkthroughs.get(row['kind'])),
             })
         units.append({
             'unitId': unit_id,
@@ -187,15 +251,35 @@ def build():
         })
     totals = {f'part{p}': sum(u['totalLessons'] for u in units if u['guidePart'] == p) for p in (1, 2)}
     payload = {
-        'schemaVersion': 1,
+        'schemaVersion': 2,
         'source': 'دليل مدرس اللغة العربية للصف الأول المتوسط (الجزءان الأول والثاني) – الطبعة الرسمية المعتمدة',
         'semesterPlanPages': table_pages.translate(TO_AR),
         'note': note,
         'totals': totals,
         'discrepancies': report,
+        'teachingPlansPages': '٢٣–٢٨',
+        'grammarMethods': list(GRAMMAR_METHODS),
+        'defaultGrammarMethod': DEFAULT_GRAMMAR_METHOD,
+        'grammarMethodNote': grammar_method_note(),
+        'teachingPlans': teaching_plans(),
         'units': units,
     }
     return payload, report
+
+
+def lesson_sessions(unit: dict, kind: str, lessons: int, warmup: list[str], walkthrough=None) -> dict:
+    """Daily sessions of a guide lesson; grammar lists one set per teaching method."""
+    def with_unit_warmup(sessions: list[dict]) -> list[dict]:
+        # The unit's «التمهيد» guidance opens its first reading lesson.
+        if kind == 'reading' and sessions and warmup:
+            sessions[0]['unitWarmup'] = warmup
+        return sessions
+
+    if kind == 'grammar':
+        methods = {m: build_sessions(unit, kind, lessons, method=m, walkthrough=walkthrough)
+                   for m in GRAMMAR_METHODS}
+        return {'sessions': methods[DEFAULT_GRAMMAR_METHOD], 'methods': methods}
+    return {'sessions': with_unit_warmup(build_sessions(unit, kind, lessons, walkthrough=walkthrough))}
 
 
 def main() -> int:

@@ -142,6 +142,7 @@ class StudyPlanSettings {
     this.rowSpacing = defaultRowSpacing,
     this.visibleAnnualColumns = StudyPlanColumns.allAnnualIds,
     this.visibleDailyColumns = StudyPlanColumns.allDailyIds,
+    this.grammarMethod = GrammarTeachingMethod.inductive,
   });
 
   static const int minFontSize = 9;
@@ -167,6 +168,9 @@ class StudyPlanSettings {
   final Set<String> visibleAnnualColumns;
   final Set<String> visibleDailyColumns;
 
+  /// The guide method the grammar sheets of the daily plan follow.
+  final GrammarTeachingMethod grammarMethod;
+
   static bool isValidFontSize(int? value) =>
       value != null && value >= minFontSize && value <= maxFontSize;
 
@@ -188,6 +192,7 @@ class StudyPlanSettings {
     double? rowSpacing,
     Set<String>? visibleAnnualColumns,
     Set<String>? visibleDailyColumns,
+    GrammarTeachingMethod? grammarMethod,
   }) =>
       StudyPlanSettings(
         font: font ?? this.font,
@@ -199,14 +204,16 @@ class StudyPlanSettings {
         visibleAnnualColumns:
             visibleAnnualColumns ?? this.visibleAnnualColumns,
         visibleDailyColumns: visibleDailyColumns ?? this.visibleDailyColumns,
+        grammarMethod: grammarMethod ?? this.grammarMethod,
       );
 
-  /// Restores the typography and spacing defaults while keeping the font and
-  /// the teacher's column choices.
+  /// Restores the typography and spacing defaults while keeping the font,
+  /// the teacher's column choices and the grammar teaching method.
   StudyPlanSettings resetTypography() => StudyPlanSettings(
         font: font,
         visibleAnnualColumns: visibleAnnualColumns,
         visibleDailyColumns: visibleDailyColumns,
+        grammarMethod: grammarMethod,
       );
 
   factory StudyPlanSettings.fromJson(Map<String, dynamic> json) {
@@ -244,6 +251,7 @@ class StudyPlanSettings {
               const <dynamic>[])
           .map((e) => e as String)
           .toSet(),
+      grammarMethod: GrammarTeachingMethod.fromId(json['grammarMethod'] as String?),
     );
   }
 
@@ -256,6 +264,7 @@ class StudyPlanSettings {
         'rowSpacing': rowSpacing,
         'visibleAnnualColumns': visibleAnnualColumns.toList(growable: false),
         'visibleDailyColumns': visibleDailyColumns.toList(growable: false),
+        'grammarMethod': grammarMethod.id,
       };
 
   static bool _sameSet(Set<String> a, Set<String> b) =>
@@ -271,7 +280,8 @@ class StudyPlanSettings {
       other.lineSpacing == lineSpacing &&
       other.rowSpacing == rowSpacing &&
       _sameSet(other.visibleAnnualColumns, visibleAnnualColumns) &&
-      _sameSet(other.visibleDailyColumns, visibleDailyColumns);
+      _sameSet(other.visibleDailyColumns, visibleDailyColumns) &&
+      other.grammarMethod == grammarMethod;
 
   @override
   int get hashCode => Object.hash(
@@ -283,6 +293,7 @@ class StudyPlanSettings {
         rowSpacing,
         Object.hashAllUnordered(visibleAnnualColumns),
         Object.hashAllUnordered(visibleDailyColumns),
+        grammarMethod,
       );
 }
 
@@ -582,7 +593,13 @@ class StudyPlans {
     required this.annualRows,
     required this.dailyEntries,
     this.settings = const StudyPlanSettings(),
+    this.dailyLayout = currentDailyLayout,
   });
+
+  /// Layout of generated daily sheets:
+  /// 1 — one sheet per textbook topic (before the guide was adopted);
+  /// 2 — one sheet per guide session (حصة), following the guide's teaching plans.
+  static const int currentDailyLayout = 2;
 
   factory StudyPlans.fromJson(Map<String, dynamic> json) => StudyPlans(
         annualRows: ((json['annualRows'] as List<dynamic>?) ?? const <dynamic>[])
@@ -595,11 +612,21 @@ class StudyPlans {
         settings: json['settings'] is Map<String, dynamic>
             ? StudyPlanSettings.fromJson(json['settings'] as Map<String, dynamic>)
             : const StudyPlanSettings(),
+        // Documents saved before the layout was recorded used layout 1.
+        dailyLayout: (json['dailyLayout'] as int?) ?? 1,
       );
 
   final List<AnnualPlanRow> annualRows;
   final List<DailyPlanEntry> dailyEntries;
   final StudyPlanSettings settings;
+
+  /// Layout the saved daily sheets were generated with ([currentDailyLayout]).
+  final int dailyLayout;
+
+  /// True when the saved daily sheets predate the guide's session layout; the
+  /// screen offers to rebuild them (the teacher's edits are never replaced
+  /// silently).
+  bool get dailyLayoutOutdated => dailyLayout < currentDailyLayout;
 
   int get annualRowCount => annualRows.length;
   int get dailyEntryCount => dailyEntries.length;
@@ -616,11 +643,13 @@ class StudyPlans {
     List<AnnualPlanRow>? annualRows,
     List<DailyPlanEntry>? dailyEntries,
     StudyPlanSettings? settings,
+    int? dailyLayout,
   }) =>
       StudyPlans(
         annualRows: annualRows ?? this.annualRows,
         dailyEntries: dailyEntries ?? this.dailyEntries,
         settings: settings ?? this.settings,
+        dailyLayout: dailyLayout ?? this.dailyLayout,
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -629,6 +658,7 @@ class StudyPlans {
         'dailyEntries':
             dailyEntries.map((entry) => entry.toJson()).toList(growable: false),
         'settings': settings.toJson(),
+        'dailyLayout': dailyLayout,
       };
 
   /// Fills a fully empty plan with the generated defaults (first open), then
@@ -641,7 +671,8 @@ class StudyPlans {
     if (annualRows.isEmpty && dailyEntries.isEmpty) {
       return StudyPlans(
         annualRows: buildDefaultAnnualPlan(library),
-        dailyEntries: buildDefaultDailyPlan(library, defaultPart),
+        dailyEntries: buildDefaultDailyPlan(library, defaultPart, method: settings.grammarMethod),
+        settings: settings,
       );
     }
     final usedIds = <String>{};
@@ -1086,14 +1117,47 @@ List<Unit> dailyPlanUnitsForPart(StudyLibrary library, CurriculumPart part) {
   ];
 }
 
-/// Builds one editable sheet per curriculum topic, in unit and topic order.
-/// Existing persisted plans are not silently regenerated or overwritten.
+/// Builds the default daily plan of [part].
+///
+/// Every core unit gets one sheet per session (حصة) of the official teacher's
+/// guide: each guide lesson of the unit (المطالعة والنصوص، القواعد، الإملاء
+/// والخط أو التعبير، النص التقويمي) is split into as many sessions as the
+/// guide's semester table allots it, and every session follows the guide's
+/// teaching plan for that lesson type step by step — grammar with the
+/// teacher's chosen [method]. Handwriting (الخط) and written expression
+/// (التعبير التحريري) are sessions of their own, as in the guide. The shared
+/// introduction and the orthography reference, which are outside the guide's
+/// table, keep one sheet per topic. Existing persisted plans are never
+/// silently regenerated or overwritten.
 List<DailyPlanEntry> buildDefaultDailyPlan(
   StudyLibrary library,
-  CurriculumPart part,
-) {
+  CurriculumPart part, {
+  GrammarTeachingMethod method = GrammarTeachingMethod.inductive,
+}) {
   final entries = <DailyPlanEntry>[];
+  final guide = library.guidePlan;
   for (final unit in dailyPlanUnitsForPart(library, part)) {
+    final unitPlan = guide.unitPlan(unit.id);
+    if (unitPlan != null && unitPlan.lessons.any((l) => l.sessions.isNotEmpty)) {
+      for (final lesson in unitPlan.lessons) {
+        final sessions = lesson.sessionsFor(method);
+        for (var i = 0; i < sessions.length; i++) {
+          entries.add(
+            guideSessionEntry(
+              guide: guide,
+              unit: unit,
+              lesson: lesson,
+              session: sessions[i],
+              sessionIndex: i,
+              sessionCount: sessions.length,
+              method: method,
+              dayIndex: entries.length + 1,
+            ),
+          );
+        }
+      }
+      continue;
+    }
     for (final topic in unit.topics) {
       final focus = focusForTopic(topic);
       final content = composeDailyContent(<Topic>[topic]);
@@ -1114,3 +1178,206 @@ List<DailyPlanEntry> buildDefaultDailyPlan(
   }
   return List<DailyPlanEntry>.unmodifiable(entries);
 }
+
+/// Stable id of the sheet of session [sessionIndex] (0-based) of a guide
+/// lesson, e.g. `daily-p1-u1-grammar-2`.
+String guideSessionEntryId(String unitId, String lessonKind, int sessionIndex) =>
+    'daily-$unitId-$lessonKind-${sessionIndex + 1}';
+
+/// True for the sheet ids of grammar sessions, which depend on the method.
+bool isGuideGrammarEntryId(String id) =>
+    RegExp(r'^daily-.+-grammar-\d+$').hasMatch(id);
+
+/// One daily sheet for a session of a guide lesson.
+DailyPlanEntry guideSessionEntry({
+  required TeacherGuidePlan guide,
+  required Unit unit,
+  required TeacherGuideLesson lesson,
+  required GuideSession session,
+  required int sessionIndex,
+  required int sessionCount,
+  required GrammarTeachingMethod method,
+  required int dayIndex,
+}) {
+  final plan = guide.teachingPlans[session.plan];
+  final secondary = session.secondaryPlan == null ? null : guide.teachingPlans[session.secondaryPlan];
+  final count = sessionCount > 1
+      ? ' — الحصة ${toArabicDigits(sessionIndex + 1)} من ${toArabicDigits(sessionCount)}'
+      : '';
+  final subject = <String>[
+    plan?.subject ?? lesson.kindLabel,
+    if (secondary != null) secondary.subject,
+  ].join(' و');
+  return DailyPlanEntry(
+    id: guideSessionEntryId(unit.id, lesson.kind, sessionIndex),
+    dayLabel: dayLabelFor(dayIndex),
+    focus: '${lesson.kindLabel}$count',
+    subject: subject,
+    topicTitle: guideSessionTopicTitle(unit, lesson, session),
+    generalGoals: _joinNonEmpty(<String>[
+      plan?.generalGoals ?? '',
+      if (secondary != null && secondary.generalGoals != plan?.generalGoals) secondary.generalGoals,
+    ], '\n'),
+    specificGoal: guideSpecificGoal(plan, lesson),
+    warmup: guideSessionWarmup(session),
+    aids: session.aids,
+    content: composeGuideSessionContent(
+      guide: guide,
+      unit: unit,
+      lesson: lesson,
+      session: session,
+      method: method,
+    ),
+    homework: session.homework,
+    notes: session.notes.join('\n'),
+  );
+}
+
+/// الموضوع of a session sheet: the topic the guide's semester table names for
+/// the lesson; a handwriting session names its own skill.
+String guideSessionTopicTitle(Unit unit, TeacherGuideLesson lesson, GuideSession session) {
+  if (session.plan == 'handwriting') {
+    return 'الخط — ${unit.displayTitle}';
+  }
+  if (lesson.topic.isNotEmpty) {
+    return lesson.topic;
+  }
+  switch (lesson.kind) {
+    case GuideLessonKind.reading:
+      return unit.readingTitle.isNotEmpty ? unit.readingTitle : unit.displayTitle;
+    case GuideLessonKind.grammar:
+      return unit.grammarTitle.isNotEmpty ? unit.grammarTitle : unit.displayTitle;
+    case GuideLessonKind.evaluative:
+      return unit.evaluativeTitle ?? unit.displayTitle;
+    default:
+      return unit.thirdLessonTitle ?? unit.displayTitle;
+  }
+}
+
+/// الهدف الخاص: the plan's own specific goal (the evaluative text) and the
+/// lesson's behavioural objectives from the unit pages — the guide derives the
+/// specific goals of every other lesson from its text («تحدد من ضمن النص»).
+String guideSpecificGoal(GuideTeachingPlan? plan, TeacherGuideLesson lesson) {
+  final buffer = StringBuffer();
+  if (plan != null && plan.specificGoals.isNotEmpty) {
+    buffer.write(plan.specificGoals);
+  }
+  if (lesson.objectives.isNotEmpty) {
+    if (buffer.isNotEmpty) buffer.write('\n');
+    final pages = lesson.guidePages.isEmpty ? '' : ' ص ${lesson.guidePages}';
+    buffer.write('الأهداف السلوكية (دليل المدرس$pages): يتوقع من الطالب أن:');
+    for (var i = 0; i < lesson.objectives.length; i++) {
+      buffer.write('\n${toArabicDigits(i + 1)}- ${lesson.objectives[i]}');
+    }
+  }
+  return buffer.toString();
+}
+
+/// التمهيد of a session: the lesson's own warm-up from the guide, followed on
+/// the unit's first reading session by the unit's «التمهيد» guidance.
+String guideSessionWarmup(GuideSession session) {
+  if (session.unitWarmup.isEmpty) {
+    return session.warmup;
+  }
+  final buffer = StringBuffer(session.warmup)..write('\nتمهيد الوحدة (دليل المدرس):');
+  for (final line in session.unitWarmup) {
+    buffer.write('\n- $line');
+  }
+  return buffer.toString();
+}
+
+/// العرض of a session: the steps of the guide's teaching plan taught in this
+/// session, in the guide's numbering, each with the plan's explanation, the
+/// unit's guide walkthrough for that step and the textbook content that
+/// belongs to it — complete and untruncated.
+String composeGuideSessionContent({
+  required TeacherGuidePlan guide,
+  required Unit unit,
+  required TeacherGuideLesson lesson,
+  required GuideSession session,
+  required GrammarTeachingMethod method,
+}) {
+  final buffer = StringBuffer();
+  void heading(String planId) {
+    final plan = guide.teachingPlans[planId];
+    if (plan == null) return;
+    if (buffer.isNotEmpty) buffer.write('\n\n');
+    final pages = plan.guidePages.isEmpty ? '' : ' ص ${plan.guidePages}';
+    final title = planId.startsWith('grammar-')
+        ? 'خطة تدريس القواعد — ${method.label}'
+        : plan.title;
+    buffer.write('$title (دليل المدرس$pages)');
+  }
+
+  var currentPlan = '';
+  for (final step in session.steps) {
+    // A merged session (a one-lesson إملاء وخط) lists each plan under its title.
+    final stepPlan = step.plan.isEmpty ? session.plan : step.plan;
+    if (stepPlan != currentPlan) {
+      heading(stepPlan);
+      currentPlan = stepPlan;
+    }
+    buffer.write('\n\n${toArabicDigits(step.number)}- ${step.label}');
+    if (step.text.isNotEmpty) {
+      buffer.write(' (${step.text})');
+    }
+    if (step.guide.isNotEmpty) {
+      final pages = lesson.walkthroughPages.isEmpty ? '' : ' ص ${lesson.walkthroughPages}';
+      buffer.write('\nتوجيهات الدليل$pages:');
+      for (final line in step.guide) {
+        buffer.write('\n$line');
+      }
+    }
+    final textbook = <String>[
+      for (final ref in step.content) composeTopicFragment(unit, ref),
+    ].where((part) => part.isNotEmpty).toList(growable: false);
+    if (textbook.isNotEmpty) {
+      buffer.write('\nمن الكتاب المدرسي:\n');
+      buffer.write(textbook.join('\n\n'));
+    }
+  }
+  return buffer.toString();
+}
+
+/// The text of one textbook fragment placed in a guide step: the bullet range,
+/// then the topic's side list and تقويم اللسان pairs when the step owns them.
+String composeTopicFragment(Unit unit, GuideContentRef ref) {
+  Topic? topic;
+  for (final candidate in unit.topics) {
+    if (candidate.id == ref.topicId) {
+      topic = candidate;
+      break;
+    }
+  }
+  if (topic == null) {
+    return '';
+  }
+  final bullets = topic.bullets;
+  final start = ref.bulletStart.clamp(0, bullets.length);
+  final end = ref.bulletEnd.clamp(start, bullets.length);
+  final parts = <String>[
+    for (final bullet in bullets.sublist(start, end))
+      if (bullet.trim().isNotEmpty) bullet,
+  ];
+  if (ref.listItems) {
+    final listTitle = topic.listTitle;
+    if (listTitle != null && listTitle.trim().isNotEmpty) {
+      parts.add(listTitle);
+    }
+    parts.addAll(topic.listItems.where((item) => item.trim().isNotEmpty));
+  }
+  if (ref.taqwim) {
+    for (final pair in topic.taqwim) {
+      if (pair.say.trim().isNotEmpty) {
+        parts.add('قُلْ: ${pair.say}');
+      }
+      if (pair.dontSay.trim().isNotEmpty) {
+        parts.add('ولا تَقُلْ: ${pair.dontSay}');
+      }
+    }
+  }
+  return parts.join('\n');
+}
+
+String _joinNonEmpty(List<String> parts, String separator) =>
+    parts.where((part) => part.isNotEmpty).join(separator);

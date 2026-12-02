@@ -52,21 +52,70 @@ class StudyPlanService {
         ),
       );
 
-  /// Builds an editable daily sheet for each topic in [part], in order.
-  StudyPlans buildDefaultDaily(CurriculumPart part) => StudyPlans(
+  /// Builds an editable daily sheet for each guide session of [part], in
+  /// order, with the grammar sheets following [settings]' teaching method.
+  /// The teacher's sheet settings are carried over unchanged.
+  StudyPlans buildDefaultDaily(
+    CurriculumPart part, {
+    StudyPlanSettings settings = const StudyPlanSettings(),
+  }) =>
+      StudyPlans(
         annualRows: buildDefaultAnnualPlan(_library),
-        dailyEntries: buildDefaultDailyPlan(_library, part),
+        dailyEntries: buildDefaultDailyPlan(_library, part, method: settings.grammarMethod),
+        settings: settings,
       );
 
   /// Regenerates the current plan set, resetting daily entries to the
-  /// standard sequence for [mode].
+  /// standard sequence for [mode]. Sheet settings are kept.
   StudyPlans regenerateFor(StudyPlanMode mode, {CurriculumPart? part}) {
+    final settings = _plans?.settings ?? const StudyPlanSettings();
     final generated = mode == StudyPlanMode.daily
-        ? buildDefaultDaily(part ?? defaultPart)
-        : buildDefaultAnnual();
+        ? buildDefaultDaily(part ?? defaultPart, settings: settings)
+        : buildDefaultAnnual().copyWith(settings: settings);
     _plans = generated;
     unawaited(persist(generated));
     return generated;
+  }
+
+  /// Rebuilds only the daily sheets of [part] from the guide (the annual plan
+  /// and the settings are kept) and records the current daily layout.
+  Future<StudyPlans> regenerateDaily({CurriculumPart? part}) async {
+    final plans = _plans ?? buildDefaultAnnual();
+    _plans = plans.copyWith(
+      dailyEntries: buildDefaultDailyPlan(
+        _library,
+        part ?? defaultPart,
+        method: plans.settings.grammarMethod,
+      ),
+      dailyLayout: StudyPlans.currentDailyLayout,
+    );
+    await persist(_plans!);
+    return _plans!;
+  }
+
+  /// Switches the grammar teaching method and rebuilds the grammar sheets
+  /// with the guide's steps for [method]. Every other sheet, and the day and
+  /// date of each grammar sheet, are kept as the teacher left them.
+  Future<StudyPlans> setGrammarMethod(GrammarTeachingMethod method, {CurriculumPart? part}) async {
+    final plans = _plans ?? buildDefaultAnnual();
+    final settings = plans.settings.copyWith(grammarMethod: method);
+    var entries = plans.dailyEntries;
+    if (!plans.dailyLayoutOutdated) {
+      final generated = <String, DailyPlanEntry>{
+        for (final entry in buildDefaultDailyPlan(_library, part ?? defaultPart, method: method))
+          if (isGuideGrammarEntryId(entry.id)) entry.id: entry,
+      };
+      entries = <DailyPlanEntry>[
+        for (final entry in plans.dailyEntries)
+          if (generated[entry.id] case final DailyPlanEntry fresh)
+            fresh.copyWith(dayLabel: entry.dayLabel, dateText: entry.dateText, done: entry.done)
+          else
+            entry,
+      ];
+    }
+    _plans = plans.copyWith(settings: settings, dailyEntries: List<DailyPlanEntry>.unmodifiable(entries));
+    await persist(_plans!);
+    return _plans!;
   }
 
   Future<StudyPlans> load({String? rawJson}) async {
@@ -225,8 +274,13 @@ class StudyPlanService {
     unawaited(persist(_plans!));
   }
 
+  /// Replaces the plan content with the generated defaults; the sheet
+  /// settings (fonts, columns, grammar method) are kept.
   Future<void> resetToDefaults({CurriculumPart? part}) async {
-    _plans = part == null ? buildDefaultAnnual() : buildDefaultDaily(part);
+    final settings = _plans?.settings ?? const StudyPlanSettings();
+    _plans = part == null
+        ? buildDefaultAnnual().copyWith(settings: settings)
+        : buildDefaultDaily(part, settings: settings);
     await persist(_plans!);
   }
 }

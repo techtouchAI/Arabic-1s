@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import sys
 import unittest
@@ -62,6 +63,137 @@ class TeacherGuidePlanTest(unittest.TestCase):
         third = self.units['p2-u6']['lessons'][2]
         self.assertEqual(third['kind'], 'expression')
         self.assertIn('ملاحظة تدقيق', third['auditNote'])
+
+
+    def test_teaching_plans_are_verbatim_from_the_guide(self):
+        intro = (ROOT / 'docs' / 'teacher-guide' / '00-intro.md').read_text(encoding='utf8')
+        flat = re.sub(r'\s+', ' ', re.sub(r'\n\s*>?\s*', ' ', intro))
+        plans = self.plan['teachingPlans']
+        self.assertEqual(set(plans), {'reading', 'grammar-inductive', 'grammar-deductive', 'grammar-text',
+                                      'orthography', 'handwriting', 'oral-expression', 'written-expression',
+                                      'evaluative'})
+        for plan_id, plan in plans.items():
+            strings = [plan['generalGoals'], plan['specificGoals'], plan['specificGoalsRule']]
+            if plan['aidsSource'] == 'unit-pages':
+                units = ''.join(p.read_text(encoding='utf8') for p in (ROOT / 'docs' / 'teacher-guide').glob('p*.md'))
+                self.assertIn(f'**الوسائل التعليمية:** {plan["aids"]}', units, plan_id)
+            elif plan['aidsSource'] == 'reading-plan':
+                self.assertEqual(plan['aids'], plans['reading']['aids'])
+            else:
+                strings.append(plan['aids'])
+            for step in plan['steps']:
+                strings += [step['label'], step['text']]
+            for text in filter(None, strings):
+                self.assertIn(text.rstrip('.'), flat, f'{plan_id}: {text}')
+
+    def test_grammar_methods(self):
+        intro = (ROOT / 'docs' / 'teacher-guide' / '00-intro.md').read_text(encoding='utf8')
+        self.assertEqual(self.plan['grammarMethods'], ['inductive', 'deductive', 'text'])
+        self.assertEqual(self.plan['defaultGrammarMethod'], 'inductive')
+        self.assertIn('«طريقة النص هي المثلى هنا؛ لأنها تحقق غايات هذا المنهج أكثر من سواها»',
+                      self.plan['grammarMethodNote'])
+        self.assertIn('طرائق تدريس القواعد', intro)
+        for unit in self.units.values():
+            grammar = next(l for l in unit['lessons'] if l['kind'] == 'grammar')
+            self.assertEqual(grammar['sessions'], grammar['methods']['inductive'])
+
+    def test_daily_sessions_follow_the_lesson_counts(self):
+        for unit_id, unit in self.units.items():
+            sessions = sum(len(l['sessions']) for l in unit['lessons'])
+            self.assertEqual(sessions, GUIDE_TOTALS[unit_id], unit_id)
+            for lesson in unit['lessons']:
+                self.assertEqual(len(lesson['sessions']), lesson['lessons'], f'{unit_id} {lesson["kind"]}')
+                for method, method_sessions in lesson.get('methods', {}).items():
+                    self.assertEqual(len(method_sessions), lesson['lessons'], f'{unit_id} {method}')
+
+    def test_every_textbook_fragment_is_placed_exactly_once(self):
+        kinds = {'opener': 'reading', 'reading': 'reading', 'grammar': 'grammar', 'orthography': 'orthography',
+                 'expression': 'expression', 'evaluative': 'evaluative'}
+        for method in self.plan['grammarMethods']:
+            for unit_id, unit in self.units.items():
+                seen: dict[tuple, int] = {}
+                for lesson in unit['lessons']:
+                    sessions = lesson['methods'][method] if lesson['kind'] == 'grammar' else lesson['sessions']
+                    for session in sessions:
+                        for step in session['steps']:
+                            for ref in step['content']:
+                                for i in range(ref['bulletStart'], ref['bulletEnd']):
+                                    key = (ref['topicId'], 'b', i)
+                                    seen[key] = seen.get(key, 0) + 1
+                                if ref['listItems']:
+                                    seen[(ref['topicId'], 'list')] = seen.get((ref['topicId'], 'list'), 0) + 1
+                                if ref['taqwim']:
+                                    seen[(ref['topicId'], 'taqwim')] = seen.get((ref['topicId'], 'taqwim'), 0) + 1
+                expected = set()
+                for topic in self.curriculum[unit_id]['topics']:
+                    if topic['category'] not in kinds:
+                        continue
+                    expected |= {(topic['id'], 'b', i) for i in range(len(topic['bullets']))}
+                    if topic.get('listItems') or topic.get('listTitle'):
+                        expected.add((topic['id'], 'list'))
+                    if topic.get('taqwim'):
+                        expected.add((topic['id'], 'taqwim'))
+                self.assertEqual(set(seen), expected, f'{unit_id} {method}')
+                self.assertEqual({k for k, v in seen.items() if v != 1}, set(), f'{unit_id} {method}')
+
+    def test_every_walkthrough_block_reaches_a_sheet(self):
+        from guide_lesson_walkthrough import assign, is_structural, parse_unit
+        from guide_teaching_plans import build_sessions
+        for unit_id, unit in self.units.items():
+            walks = {w.kind: w for w in reversed(parse_unit(ROOT / 'docs' / 'teacher-guide' / f'{unit_id}.md'))}
+            self.assertEqual({l['kind'] for l in unit['lessons']}, set(walks), unit_id)
+            for lesson in unit['lessons']:
+                walk = walks[lesson['kind']]
+                for method in self.plan['grammarMethods']:
+                    buckets = assign(walk, lesson['kind'], method)
+                    placed = sum(len(b['warmup']) + len(b['aids']) + len(b['notes']) - b['aidsNotes']
+                                 + sum(len(v) for v in b['steps'].values()) for b in buckets.values())
+                    self.assertEqual(placed, len([b for b in walk.blocks if not is_structural(b)]),
+                                     f'{unit_id} {lesson["kind"]}')
+                    sessions = build_sessions(self.curriculum[unit_id], lesson['kind'], lesson['lessons'],
+                                              method=method, walkthrough=walk)
+                    shown = sum(len(step['guide']) for s in sessions for step in s['steps'])
+                    self.assertEqual(shown, sum(len(v) for b in buckets.values() for v in b['steps'].values()),
+                                     f'{unit_id} {lesson["kind"]} {method}')
+                    if lesson['kind'] != 'grammar':
+                        break
+
+    def test_sheets_open_with_the_units_own_warmup(self):
+        missing = {(unit_id, lesson['kind'], s['plan'])
+                   for unit_id, unit in self.units.items() for lesson in unit['lessons']
+                   for s in lesson['sessions'][:1] + [x for x in lesson['sessions'][1:]
+                                                       if x['plan'] != lesson['sessions'][0]['plan']]
+                   if s['warmupSource'] != 'unit'}
+        # Where the guide gives no lesson warm-up the sheet opens with the plan's
+        # first step: the p1-u8 reading lesson (p. 150, which also gets the unit's
+        # «التمهيد») and the written-expression lessons whose only instruction is
+        # «اكتب الموضوع في دفترك …».
+        written_only = {(u, 'expression', 'written-expression')
+                        for u in ('p1-u5', 'p1-u7', 'p1-u10', 'p2-u1', 'p2-u6', 'p2-u8')}
+        self.assertEqual(missing, {('p1-u8', 'reading', 'reading')} | written_only)
+        p1u8 = self.units['p1-u8']['lessons'][0]['sessions'][0]
+        self.assertTrue(p1u8['unitWarmup'])
+
+    def test_session_structure_matches_the_guide_plans(self):
+        p1u1 = {l['kind']: l for l in self.units['p1-u1']['lessons']}
+        reading = p1u1['reading']['sessions']
+        self.assertEqual([s['number'] for s in reading[0]['steps']], [1, 2, 3, 4])
+        self.assertEqual([s['number'] for s in reading[1]['steps']], [5, 6, 7])
+        self.assertIn('مهّد للفكرة الرئيسة', reading[0]['unitWarmup'][0])
+        self.assertEqual(reading[1]['homework'], 'يطلب المدرس إلى طلبته حل التمرينات الخاصة بالموضوع')
+        self.assertEqual(reading[0]['homework'], '')
+        spelling, writing = p1u1['orthography']['sessions']
+        self.assertEqual((spelling['plan'], writing['plan']), ('orthography', 'handwriting'))
+        self.assertEqual(writing['steps'][0]['content'][0]['bulletStart'], 25)
+        expression = {l['kind']: l for l in self.units['p1-u2']['lessons']}['expression']['sessions']
+        self.assertEqual([s['plan'] for s in expression], ['oral-expression', 'written-expression'])
+        self.assertEqual(expression[1]['steps'][0]['content'][0]['bulletStart'], 6)
+        grammar = {l['kind']: l for l in self.units['p1-u7']['lessons']}['grammar']
+        self.assertEqual([[s['label'] for s in x['steps']] for x in grammar['methods']['inductive']],
+                         [['العرض', 'الربط أو التداعي أو المقارنة أو الموازنة'], ['التعميم'],
+                          ['التطبيق', 'الواجب البيتي']])
+        self.assertEqual([[s['label'] for s in x['steps']] for x in grammar['methods']['deductive']],
+                         [['عرض القاعدة'], ['تفصيل القاعدة'], ['التطبيق']])
 
 
 if __name__ == '__main__':

@@ -412,6 +412,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          # Restores ~/.gradle/caches and the wrapper keyed on the Gradle files.
+          cache: gradle
+      - name: Configure the Gradle plugin repositories
+        # Lets Flutter's included Gradle build resolve its plugins from Google's
+        # Maven repository and Maven Central, not the Plugin Portal alone.
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp .github/gradle/plugin-repositories.init.gradle.kts "$HOME/.gradle/init.d/"
       - name: Restore the Flutter SDK
         id: sdk
         uses: actions/cache@v4
@@ -457,6 +465,7 @@ jobs:
             assets/content/glossary.json \
             assets/content/exam_bank.json \
             assets/content/textbook_exercise_solutions.json \
+            assets/content/teacher_guide_plan.json \
             assets/fonts/Almarai-Regular.ttf \
             assets/fonts/Almarai-Bold.ttf \
             assets/fonts/Almarai-Light.ttf \
