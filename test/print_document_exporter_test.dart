@@ -93,24 +93,49 @@ void main() {
 
   test('annual Word has repeated header and obeys visible columns', () async {
     const row = AnnualPlanRow(id: 'unit-1', sectionLabel: 'قسم', unitId: 'x', unitLabel: 'عنوان',
-        unitTitle: '', pages: '10', readingTitle: 'قراءة', grammarTitle: 'نحو', teachingDays: 5,
-        startWeek: 1, examFocus: 'SECRET NOTE');
+        unitTitle: '', pages: 'SECRET PAGES', lessons: <AnnualPlanLesson>[
+          AnnualPlanLesson(lesson: 'الأول', topic: 'SECRET TOPIC', count: 2),
+        ]);
     const plans = StudyPlans(annualRows: [row], dailyEntries: [],
-        settings: StudyPlanSettings(visibleAnnualColumns: {'unit', 'days'}));
+        settings: StudyPlanSettings(visibleAnnualColumns: {'unit', 'count'}));
     final doc = document(await PrintDocumentExporter.plan(plans, StudyPlanMode.annual, bundle: DiskAssetBundle()));
     expect(doc.findAllElements('w:tblHeader'), hasLength(1));
     expect(text(doc), contains('عنوان'));
-    expect(text(doc), isNot(contains('SECRET NOTE')));
+    expect(text(doc), contains('درسان'));
+    expect(text(doc), isNot(contains('SECRET')));
     // Two header cells, one section row spanning both columns, two cells.
     expect(doc.findAllElements('w:tc'), hasLength(5));
     expect(text(doc), contains('قسم'));
     expect(doc.findAllElements('w:gridSpan').single.getAttribute('w:val'), '2');
+    expect(doc.findAllElements('w:vMerge'), isEmpty);
+  });
+
+  test('annual Word merges the unit cell over its lesson rows, as the guide does', () async {
+    const row = AnnualPlanRow(id: 'unit-1', sectionLabel: '', unitId: 'x', unitLabel: 'الأولى',
+        unitTitle: '', lessons: <AnnualPlanLesson>[
+          AnnualPlanLesson(lesson: 'الأول: المطالعة والنصوص', topic: 'سورة النمل', count: 2),
+          AnnualPlanLesson(lesson: 'الثاني: قواعد اللغة العربية', topic: 'أقسام الكلام', count: 2),
+          AnnualPlanLesson(lesson: 'النص التقويمي', topic: 'قصيدة', count: 1),
+        ]);
+    const plans = StudyPlans(annualRows: [row], dailyEntries: []);
+    final doc = document(await PrintDocumentExporter.plan(plans, StudyPlanMode.annual, bundle: DiskAssetBundle()));
+    final rows = doc.findAllElements('w:tr').toList();
+    // Header + one row per lesson.
+    expect(rows, hasLength(4));
+    final merges = doc.findAllElements('w:vMerge').toList();
+    expect(merges, hasLength(3));
+    expect(merges.first.getAttribute('w:val'), 'restart');
+    expect(merges.skip(1).every((m) => m.getAttribute('w:val') == null), isTrue);
+    expect(rows[1].findAllElements('w:tc').first.innerText, contains('الأولى'));
+    expect(rows[3].innerText, contains('درس واحد'));
+    expect(text(doc), contains('المجموع: ٥ دروس'));
   });
 
   test('annual Word applies row spacing, heading size and the totals band', () async {
     const row = AnnualPlanRow(id: 'unit-1', sectionLabel: '', unitId: 'x', unitLabel: 'عنوان',
-        unitTitle: 'فرعي', pages: '10', readingTitle: 'قراءة', grammarTitle: 'نحو', teachingDays: 5,
-        startWeek: 1, examFocus: 'تقويم');
+        unitTitle: 'فرعي', pages: '10', lessons: <AnnualPlanLesson>[
+          AnnualPlanLesson(lesson: 'الأول', topic: 'قراءة', count: 2),
+        ]);
     const plans = StudyPlans(annualRows: [row], dailyEntries: [],
         settings: StudyPlanSettings(headingFontSize: 16, rowSpacing: 7.5));
     final doc = document(await PrintDocumentExporter.plan(plans, StudyPlanMode.annual, bundle: DiskAssetBundle()));
@@ -124,14 +149,15 @@ void main() {
         .findAllElements('w:sz').first.getAttribute('w:val')!;
     expect(headerSize('الوحدة'), '32');
     // Short columns set their header word at the body size (11 pt).
-    expect(headerSize('الأيام'), '22');
+    expect(headerSize('عدد الدروس'), '22');
     expect(text(doc), contains('فرعي'));
     expect(text(doc), contains('المجموع'));
   });
 
   test('annual Word fits column widths to their text', () async {
     final library = loadTestContentSync().library;
-    final plans = StudyPlans(annualRows: buildDefaultAnnualPlan(library), dailyEntries: const []);
+    final plans = StudyPlans(annualRows: buildDefaultAnnualPlan(library), dailyEntries: const [],
+        settings: const StudyPlanSettings(visibleAnnualColumns: StudyPlanColumns.allAnnualIds));
     final doc = document(await PrintDocumentExporter.plan(plans, StudyPlanMode.annual, bundle: DiskAssetBundle()));
     final widths = <String, int>{};
     final ids = StudyPlanColumns.annual.map((c) => c.id).toList();
@@ -143,9 +169,9 @@ void main() {
     expect(widths.values.fold<int>(0, (a, b) => a + b), closeTo(10466, ids.length));
     // Short columns are only as wide as their header word or value
     // (under 75 pt); the text columns share the remaining width.
-    for (final compact in <String>['index', 'pages', 'days', 'week']) {
+    for (final compact in <String>['index', 'pages', 'count', 'week']) {
       expect(widths[compact]!, lessThan(1500), reason: compact);
-      for (final text in <String>['reading', 'orthography']) {
+      for (final text in <String>['lesson', 'topic']) {
         expect(widths[compact]!, lessThan(widths[text]!), reason: '$compact < $text');
       }
     }

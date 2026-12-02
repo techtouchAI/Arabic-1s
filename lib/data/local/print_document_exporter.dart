@@ -119,7 +119,7 @@ abstract final class PrintDocumentExporter {
       }
     } else {
       // The same table model as the on-screen pages and the PDF: section
-      // rows, sequential numbering, zebra rows and the totals band.
+      // rows, sequential unit numbering, zebra units and the totals band.
       final table = AnnualPlanTable.fromPlans(plans);
       final teacher = teacherName?.trim() ?? '';
       doc.paragraph(AnnualPlanTable.title, heading: true, centered: true);
@@ -148,12 +148,25 @@ abstract final class PrintDocumentExporter {
                   heading: true, color: teal, span: table.columns.length),
             ], fill: 'E7F1F0'));
           }
+          // One Word row per lesson line; the unit cells are merged
+          // vertically over the unit's lessons, as in the guide's table.
           for (final row in section.rows) {
-            rows.add(DocxTableRow(<DocxTableCell>[
-              for (final cell in row.cells)
-                DocxTableCell(cell.displayText, secondary: cell.secondary,
-                    bold: cell.columnId == 'unit', centered: cell.compact),
-            ], fill: striped ? 'F6F9FA' : null));
+            final merged = row.lines.length > 1;
+            for (var k = 0; k < row.lines.length; k++) {
+              rows.add(DocxTableRow(<DocxTableCell>[
+                for (final cell in row.lines[k])
+                  if (merged && cell.spansLines)
+                    DocxTableCell(k == 0 ? cell.displayText : '',
+                        secondary: k == 0 ? cell.secondary : null,
+                        bold: cell.columnId == 'unit', centered: cell.compact,
+                        verticalMerge: k == 0
+                            ? DocxVerticalMerge.restart
+                            : DocxVerticalMerge.continued)
+                  else
+                    DocxTableCell(cell.displayText, secondary: cell.secondary,
+                        bold: cell.columnId == 'unit', centered: cell.compact),
+              ], fill: striped ? 'F6F9FA' : null));
+            }
             striped = !striped;
           }
         }

@@ -1,10 +1,10 @@
 /// Immutable models for the teacher's daily and annual study plans
 /// (الخطة اليومية والخطة السنوية), printable as professional A4 PDF sheets.
 ///
-/// The annual plan is generated in formal curriculum order (مقدمة المنهج،
-/// الجزء الأول، الجزء الثاني، مرجع الإملاء) with per-unit teaching days,
-/// start weeks and exam focus; the daily plan is a teacher-editable sequence
-/// of day entries. Every field is editable afterwards, so the teacher keeps
+/// The annual plan reproduces the teacher's guide semester table (الخطة
+/// الفصلية، دليل المدرس ص ١٨–٢٢): for each unit of the two parts, its lessons,
+/// their topics and lesson counts, with the week column left for the teacher
+/// to fill; the daily plan is a teacher-editable sequence of day entries. Every field is editable afterwards, so the teacher keeps
 /// full control of the content printed on each A4 sheet.
 library;
 
@@ -45,12 +45,10 @@ abstract final class StudyPlanColumns {
     PlanColumn('index', '#'),
     PlanColumn('unit', 'الوحدة'),
     PlanColumn('pages', 'الصفحات'),
-    PlanColumn('reading', 'المطالعة'),
-    PlanColumn('grammar', 'القواعد'),
-    PlanColumn('orthography', 'الإملاء والتعبير'),
-    PlanColumn('days', 'الأيام'),
+    PlanColumn('lesson', 'الدرس'),
+    PlanColumn('topic', 'الموضوع'),
+    PlanColumn('count', 'عدد الدروس'),
     PlanColumn('week', 'الأسبوع'),
-    PlanColumn('exam', 'محور التقويم'),
   ];
 
   static const List<PlanColumn> daily = <PlanColumn>[
@@ -87,13 +85,36 @@ abstract final class StudyPlanColumns {
     'index',
     'unit',
     'pages',
-    'reading',
-    'grammar',
-    'orthography',
-    'days',
+    'lesson',
+    'topic',
+    'count',
     'week',
-    'exam',
   };
+
+  /// The columns of the guide's semester table, in its order: الوحدة،
+  /// الدرس، الموضوع، عدد الدروس، الأسبوع. The row number and the textbook
+  /// pages are optional extras the teacher may show.
+  static const Set<String> defaultAnnualIds = <String>{
+    'unit',
+    'lesson',
+    'topic',
+    'count',
+    'week',
+  };
+
+  /// Maps annual column ids saved before the guide's table was adopted
+  /// (one column per lesson kind, teaching days and an exam note) onto the
+  /// guide's columns; ids of columns that no longer exist are dropped.
+  static Set<String> migrateAnnualIds(Iterable<String> saved) {
+    final ids = saved.toSet();
+    const lessonKinds = <String>{'reading', 'grammar', 'orthography'};
+    return <String>{
+      for (final id in ids)
+        if (allAnnualIds.contains(id)) id,
+      if (ids.any(lessonKinds.contains)) ...<String>{'lesson', 'topic'},
+      if (ids.contains('days')) 'count',
+    };
+  }
 
   static const Set<String> allDailyIds = <String>{
     'day',
@@ -140,7 +161,7 @@ class StudyPlanSettings {
     this.compactLines = false,
     this.lineSpacing = 0,
     this.rowSpacing = defaultRowSpacing,
-    this.visibleAnnualColumns = StudyPlanColumns.allAnnualIds,
+    this.visibleAnnualColumns = StudyPlanColumns.defaultAnnualIds,
     this.visibleDailyColumns = StudyPlanColumns.allDailyIds,
     this.grammarMethod = GrammarTeachingMethod.inductive,
   });
@@ -240,13 +261,11 @@ class StudyPlanSettings {
           json['lineSpacing'], d.lineSpacing, minLineSpacing, maxLineSpacing),
       rowSpacing: spacing(
           json['rowSpacing'], d.rowSpacing, minRowSpacing, maxRowSpacing),
-      // Ids of columns that no longer exist (the removed annual notes
-      // column) are dropped from older saved settings.
-      visibleAnnualColumns: ((json['visibleAnnualColumns'] as List<dynamic>?) ??
-              const <dynamic>[])
-          .map((e) => e as String)
-          .where(StudyPlanColumns.allAnnualIds.contains)
-          .toSet(),
+      // Older saved settings name the columns of the previous annual layout;
+      // they are mapped onto the guide's semester-table columns.
+      visibleAnnualColumns: StudyPlanColumns.migrateAnnualIds(
+          ((json['visibleAnnualColumns'] as List<dynamic>?) ?? const <dynamic>[])
+              .map((e) => e as String)),
       visibleDailyColumns: ((json['visibleDailyColumns'] as List<dynamic>?) ??
               const <dynamic>[])
           .map((e) => e as String)
@@ -297,7 +316,81 @@ class StudyPlanSettings {
       );
 }
 
-/// One row of the annual plan: a curriculum unit with its teaching schedule.
+/// One line of the guide's semester table (الخطة الفصلية): a lesson of a
+/// unit, its topic, the number of lessons the guide gives it and the week,
+/// which the guide leaves blank for the teacher to fill.
+class AnnualPlanLesson {
+  const AnnualPlanLesson({
+    required this.lesson,
+    required this.topic,
+    required this.count,
+    this.week = '',
+  });
+
+  /// Restores a lesson written by [toJson]; missing keys keep empty values.
+  factory AnnualPlanLesson.fromJson(Map<String, dynamic> json) => AnnualPlanLesson(
+        lesson: (json['lesson'] as String?) ?? '',
+        topic: (json['topic'] as String?) ?? '',
+        count: ((json['count'] as int?) ?? 0).clamp(0, maxCount),
+        week: (json['week'] as String?) ?? '',
+      );
+
+  /// Largest lesson count accepted from the editor or a saved record.
+  static const int maxCount = 20;
+
+  /// The guide's lesson label, e.g. «الأول: المطالعة والنصوص».
+  final String lesson;
+
+  /// The topic named in the guide's table.
+  final String topic;
+
+  /// عدد الدروس; 0 means not stated.
+  final int count;
+
+  /// الأسبوع, free text written by the teacher (blank in the guide).
+  final String week;
+
+  AnnualPlanLesson copyWith({String? lesson, String? topic, int? count, String? week}) =>
+      AnnualPlanLesson(
+        lesson: lesson ?? this.lesson,
+        topic: topic ?? this.topic,
+        count: count ?? this.count,
+        week: week ?? this.week,
+      );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'lesson': lesson,
+        'topic': topic,
+        'count': count,
+        'week': week,
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      other is AnnualPlanLesson &&
+      other.lesson == lesson &&
+      other.topic == topic &&
+      other.count == count &&
+      other.week == week;
+
+  @override
+  int get hashCode => Object.hash(lesson, topic, count, week);
+}
+
+/// Lesson count as the guide's table writes it: «درس واحد»، «درسان»،
+/// «٣ دروس»; empty when the count is not stated.
+String lessonCountLabel(int count) => count <= 0
+    ? ''
+    : count == 1
+        ? 'درس واحد'
+        : count == 2
+            ? 'درسان'
+            : count % 100 >= 3 && count % 100 <= 10
+                ? '${toArabicDigits(count)} دروس'
+                : '${toArabicDigits(count)} درساً';
+
+/// One unit of the annual plan with the lines of the guide's semester table
+/// that belong to it.
 class AnnualPlanRow {
   const AnnualPlanRow({
     required this.id,
@@ -305,47 +398,47 @@ class AnnualPlanRow {
     required this.unitId,
     required this.unitLabel,
     required this.unitTitle,
-    required this.pages,
-    required this.readingTitle,
-    required this.grammarTitle,
-    this.orthographyTitle = '',
-    required this.teachingDays,
-    required this.startWeek,
-    required this.examFocus,
+    this.pages = '',
+    this.lessons = const <AnnualPlanLesson>[],
   });
 
-  /// Restores a row written by [toJson]; missing keys keep sensible defaults
-  /// so a partially damaged record still opens.
+  /// Restores a row written by [toJson]; missing keys keep empty values so a
+  /// partially damaged record still opens. A row saved by the previous
+  /// layout (one field per lesson kind) keeps its texts as lessons without a
+  /// count, until the teacher rebuilds the plan from the guide.
   factory AnnualPlanRow.fromJson(Map<String, dynamic> json) {
-    const d = AnnualPlanRow(
-      id: '',
-      sectionLabel: '',
-      unitId: '',
-      unitLabel: '',
-      unitTitle: '',
-      pages: '',
-      readingTitle: '',
-      grammarTitle: '',
-      teachingDays: 6,
-      startWeek: 1,
-      examFocus: '',
-    );
+    final rawLessons = json['lessons'];
     return AnnualPlanRow(
-      id: (json['id'] as String?) ?? d.id,
-      sectionLabel: (json['sectionLabel'] as String?) ?? d.sectionLabel,
-      unitId: (json['unitId'] as String?) ?? d.unitId,
-      unitLabel: (json['unitLabel'] as String?) ?? d.unitLabel,
-      unitTitle: (json['unitTitle'] as String?) ?? d.unitTitle,
-      pages: (json['pages'] as String?) ?? d.pages,
-      readingTitle: (json['readingTitle'] as String?) ?? d.readingTitle,
-      grammarTitle: (json['grammarTitle'] as String?) ?? d.grammarTitle,
-      orthographyTitle:
-          (json['orthographyTitle'] as String?) ?? d.orthographyTitle,
-      teachingDays:
-          ((json['teachingDays'] as int?) ?? d.teachingDays).clamp(1, 60),
-      startWeek: ((json['startWeek'] as int?) ?? d.startWeek).clamp(1, 52),
-      examFocus: (json['examFocus'] as String?) ?? d.examFocus,
+      id: (json['id'] as String?) ?? '',
+      sectionLabel: (json['sectionLabel'] as String?) ?? '',
+      unitId: (json['unitId'] as String?) ?? '',
+      unitLabel: (json['unitLabel'] as String?) ?? '',
+      unitTitle: (json['unitTitle'] as String?) ?? '',
+      pages: (json['pages'] as String?) ?? '',
+      lessons: List<AnnualPlanLesson>.unmodifiable(rawLessons is List<dynamic>
+          ? rawLessons.map((e) => AnnualPlanLesson.fromJson(e as Map<String, dynamic>))
+          : _legacyLessons(json)),
     );
+  }
+
+  static List<AnnualPlanLesson> _legacyLessons(Map<String, dynamic> json) {
+    const fields = <(String, String)>[
+      ('readingTitle', 'المطالعة والنصوص'),
+      ('grammarTitle', 'قواعد اللغة العربية'),
+      ('orthographyTitle', 'الإملاء والتعبير'),
+    ];
+    final lessons = <AnnualPlanLesson>[];
+    for (final (key, label) in fields) {
+      final topic = ((json[key] as String?) ?? '').trim();
+      if (topic.isNotEmpty) {
+        lessons.add(AnnualPlanLesson(lesson: label, topic: topic, count: 0));
+      }
+    }
+    final week = json['startWeek'];
+    if (lessons.isNotEmpty && week is int) {
+      lessons[0] = lessons[0].copyWith(week: toArabicDigits(week));
+    }
+    return lessons;
   }
 
   final String id;
@@ -354,12 +447,12 @@ class AnnualPlanRow {
   final String unitLabel;
   final String unitTitle;
   final String pages;
-  final String readingTitle;
-  final String grammarTitle;
-  final String orthographyTitle;
-  final int teachingDays;
-  final int startWeek;
-  final String examFocus;
+
+  /// The unit's lines of the guide's table, in the guide's order.
+  final List<AnnualPlanLesson> lessons;
+
+  /// Total of the unit's lesson counts.
+  int get totalLessons => lessons.fold(0, (sum, lesson) => sum + lesson.count);
 
   AnnualPlanRow copyWith({
     String? id,
@@ -368,12 +461,7 @@ class AnnualPlanRow {
     String? unitLabel,
     String? unitTitle,
     String? pages,
-    String? readingTitle,
-    String? grammarTitle,
-    String? orthographyTitle,
-    int? teachingDays,
-    int? startWeek,
-    String? examFocus,
+    List<AnnualPlanLesson>? lessons,
   }) =>
       AnnualPlanRow(
         id: id ?? this.id,
@@ -382,12 +470,7 @@ class AnnualPlanRow {
         unitLabel: unitLabel ?? this.unitLabel,
         unitTitle: unitTitle ?? this.unitTitle,
         pages: pages ?? this.pages,
-        readingTitle: readingTitle ?? this.readingTitle,
-        grammarTitle: grammarTitle ?? this.grammarTitle,
-        orthographyTitle: orthographyTitle ?? this.orthographyTitle,
-        teachingDays: teachingDays ?? this.teachingDays,
-        startWeek: startWeek ?? this.startWeek,
-        examFocus: examFocus ?? this.examFocus,
+        lessons: lessons ?? this.lessons,
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -397,12 +480,7 @@ class AnnualPlanRow {
         'unitLabel': unitLabel,
         'unitTitle': unitTitle,
         'pages': pages,
-        'readingTitle': readingTitle,
-        'grammarTitle': grammarTitle,
-        'orthographyTitle': orthographyTitle,
-        'teachingDays': teachingDays,
-        'startWeek': startWeek,
-        'examFocus': examFocus,
+        'lessons': lessons.map((lesson) => lesson.toJson()).toList(growable: false),
       };
 }
 
@@ -594,12 +672,21 @@ class StudyPlans {
     required this.dailyEntries,
     this.settings = const StudyPlanSettings(),
     this.dailyLayout = currentDailyLayout,
+    this.annualLayout = currentAnnualLayout,
   });
 
   /// Layout of generated daily sheets:
   /// 1 — one sheet per textbook topic (before the guide was adopted);
   /// 2 — one sheet per guide session (حصة), following the guide's teaching plans.
   static const int currentDailyLayout = 2;
+
+  /// Layout of generated annual rows:
+  /// 1 — one row per unit with a column per lesson kind, teaching days,
+  ///     computed start weeks and exam notes, plus an introduction and an
+  ///     orthography-reference row outside the guide;
+  /// 2 — the guide's semester table: the units of both parts with their
+  ///     lessons, topics and lesson counts, and a blank week column.
+  static const int currentAnnualLayout = 2;
 
   factory StudyPlans.fromJson(Map<String, dynamic> json) => StudyPlans(
         annualRows: ((json['annualRows'] as List<dynamic>?) ?? const <dynamic>[])
@@ -614,6 +701,7 @@ class StudyPlans {
             : const StudyPlanSettings(),
         // Documents saved before the layout was recorded used layout 1.
         dailyLayout: (json['dailyLayout'] as int?) ?? 1,
+        annualLayout: (json['annualLayout'] as int?) ?? 1,
       );
 
   final List<AnnualPlanRow> annualRows;
@@ -628,28 +716,33 @@ class StudyPlans {
   /// silently).
   bool get dailyLayoutOutdated => dailyLayout < currentDailyLayout;
 
+  /// Layout the saved annual rows were generated with ([currentAnnualLayout]).
+  final int annualLayout;
+
+  /// True when the saved annual rows predate the guide's semester table; the
+  /// screen offers to rebuild them, never replacing the teacher's edits
+  /// silently.
+  bool get annualLayoutOutdated => annualLayout < currentAnnualLayout;
+
   int get annualRowCount => annualRows.length;
   int get dailyEntryCount => dailyEntries.length;
 
-  int get totalTeachingDays =>
-      annualRows.fold(0, (sum, row) => sum + row.teachingDays);
-
-  int get totalWeeks => annualRows.fold(
-        0,
-        (sum, row) => sum > row.startWeek ? sum : row.startWeek,
-      );
+  /// Total of the lesson counts of every unit (١١٨ in the guide: ٦٢ + ٥٦).
+  int get totalLessons => annualRows.fold(0, (sum, row) => sum + row.totalLessons);
 
   StudyPlans copyWith({
     List<AnnualPlanRow>? annualRows,
     List<DailyPlanEntry>? dailyEntries,
     StudyPlanSettings? settings,
     int? dailyLayout,
+    int? annualLayout,
   }) =>
       StudyPlans(
         annualRows: annualRows ?? this.annualRows,
         dailyEntries: dailyEntries ?? this.dailyEntries,
         settings: settings ?? this.settings,
         dailyLayout: dailyLayout ?? this.dailyLayout,
+        annualLayout: annualLayout ?? this.annualLayout,
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -659,6 +752,7 @@ class StudyPlans {
             dailyEntries.map((entry) => entry.toJson()).toList(growable: false),
         'settings': settings.toJson(),
         'dailyLayout': dailyLayout,
+        'annualLayout': annualLayout,
       };
 
   /// Fills a fully empty plan with the generated defaults (first open), then
@@ -723,101 +817,41 @@ class StudyPlans {
   }
 }
 
-/// Teaching days of a core unit when the guide plan is unavailable.
-const int fallbackUnitTeachingDays = 6;
-
-/// Lesson breakdown of one unit as the guide's semester table states it,
-/// e.g. «المطالعة والنصوص ٢، قواعد اللغة العربية ٢، التعبير ٢، النص التقويمي ١».
-String guideLessonBreakdown(TeacherGuideUnitPlan plan) => plan.lessons
-    .map((lesson) => '${lesson.kindLabel} ${toArabicDigits(lesson.lessons)}')
-    .join('، ');
-
-/// Builds the formal annual plan in official curriculum order:
-/// مقدمة المنهج، الجزء الأول (١٠ وحدات)، الجزء الثاني (٩ وحدات)،
-/// then the الإملاء والخط والتعبير reference.
-///
-/// Each core unit is scheduled for the number of lessons the official
-/// teacher's guide assigns to it in its semester plan (الخطة الفصلية، دليل
-/// المدرس ص ١٨–٢٢) — one lesson per teaching day — and the exam focus cell
-/// names the guide's per-lesson breakdown. The introduction (٢) and the
-/// orthography reference (٤) are app-only rows outside the guide's table.
+/// Builds the annual plan exactly as the official teacher's guide sets it
+/// out in its semester table (الخطة الفصلية، دليل المدرس ص ١٨–٢٢): the ten
+/// units of the first part, then the nine units of the second, each with
+/// its lessons, their topics and their lesson counts (٦٢ + ٥٦ = ١١٨). The
+/// week column is blank, as in the guide, for the teacher to fill. Nothing
+/// outside the guide's table (dates, exams, holidays, extra rows) is added.
 List<AnnualPlanRow> buildDefaultAnnualPlan(StudyLibrary library) {
   final rows = <AnnualPlanRow>[];
-  var teachingDays = 0;
   final guide = library.guidePlan;
 
-  int daysFor(Unit unit) =>
-      guide.unitPlan(unit.id)?.totalLessons ?? fallbackUnitTeachingDays;
-
-  String focusFor(Unit unit, String exam) {
-    final plan = guide.unitPlan(unit.id);
-    if (plan == null || plan.lessons.isEmpty) {
-      return exam;
+  void addPart(CurriculumPart part, String sectionLabel) {
+    for (final unit in library.unitsForPart(part)) {
+      final plan = guide.unitPlan(unit.id);
+      rows.add(
+        AnnualPlanRow(
+          id: 'annual-${rows.length + 1}',
+          sectionLabel: sectionLabel,
+          unitId: unit.id,
+          unitLabel: unit.unitLabel.isNotEmpty
+              ? unit.unitLabel
+              : 'الوحدة ${toArabicDigits(unit.order)}',
+          unitTitle: unit.displayTitle,
+          pages: unit.pageRange,
+          lessons: List<AnnualPlanLesson>.unmodifiable(<AnnualPlanLesson>[
+            for (final lesson in plan?.lessons ?? const <TeacherGuideLesson>[])
+              AnnualPlanLesson(lesson: lesson.lesson, topic: lesson.topic, count: lesson.lessons),
+          ]),
+        ),
+      );
     }
-    return '$exam — ${guideLessonBreakdown(plan)}';
   }
 
-  void addRow(
-    Unit unit,
-    String sectionLabel,
-    int unitDays,
-    String examFocus,
-  ) {
-    rows.add(
-      AnnualPlanRow(
-        id: 'annual-${rows.length + 1}',
-        sectionLabel: sectionLabel,
-        unitId: unit.id,
-        unitLabel: unit.unitLabel.isNotEmpty
-            ? unit.unitLabel
-            : 'الوحدة ${toArabicDigits(unit.order)}',
-        unitTitle: unit.displayTitle,
-        pages: unit.pageRange,
-        readingTitle: unit.readingTitle,
-        grammarTitle: unit.grammarTitle,
-        orthographyTitle: unit.thirdLessonTitle ?? '',
-        teachingDays: unitDays,
-        startWeek: startWeekForDays(teachingDays),
-        examFocus: examFocus,
-      ),
-    );
-    teachingDays += unitDays;
-  }
-
-  final intro = library.unitById('intro');
-  if (intro != null) {
-    addRow(intro, 'مقدمة المنهج التكاملي', 2, 'تمهيد المنهج');
-  }
-  for (final unit in library.unitsForPart(CurriculumPart.part1)) {
-    addRow(
-      unit,
-      'الجزء الأول — الفصل الدراسي الأول',
-      daysFor(unit),
-      focusFor(unit, 'امتحان نصف السنة'),
-    );
-  }
-  for (final unit in library.unitsForPart(CurriculumPart.part2)) {
-    addRow(
-      unit,
-      'الجزء الثاني — الفصل الدراسي الثاني',
-      daysFor(unit),
-      focusFor(unit, 'امتحان نهاية السنة'),
-    );
-  }
-  final orthography = library.unitById('orthography-expression');
-  if (orthography != null) {
-    addRow(orthography, 'مرجع الإملاء والخط والتعبير', 4, 'مرجع الإملاء');
-  }
+  addPart(CurriculumPart.part1, 'الجزء الأول (الفصل الدراسي الأول)');
+  addPart(CurriculumPart.part2, 'الجزء الثاني (الفصل الدراسي الثاني)');
   return List<AnnualPlanRow>.unmodifiable(rows);
-}
-
-/// First school week (1–52) that starts at or after [daysBefore] teaching
-/// days have already been scheduled (a five-day school week).
-int startWeekForDays(int daysBefore) {
-  if (daysBefore <= 0) {
-    return 1;
-  }
-  return (daysBefore + 4) ~/ 5 + 1;
 }
 
 /// Arabic day label: «اليوم الأول»، «اليوم الثاني»، … «اليوم ١٢».
