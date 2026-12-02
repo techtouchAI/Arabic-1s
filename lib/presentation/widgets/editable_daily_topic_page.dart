@@ -4,16 +4,46 @@ import '../../core/theme/daily_plan_sheet_style.dart';
 import '../../domain/models/study_plan.dart';
 import '../../domain/models/daily_plan_document.dart';
 
-/// Editable representation of the same model used by daily PDF and Word export.
-/// The paper grows as text is entered; PDF export independently paginates A4.
+/// A request to focus the editable field of a sheet area. A new request
+/// object (even for the same field) focuses it again.
+class EditableFieldFocusRequest {
+  EditableFieldFocusRequest(this.target);
+
+  /// The sheet area: an entry field id such as `warmup`, or
+  /// `displayHeading` for the display heading label.
+  final String target;
+}
+
+/// Editable representation of the same model used by the A4 pages and the
+/// PDF and Word exports. Every value and label of the sheet is a text field
+/// in the configured print font, size, line spacing and row spacing.
 class EditableDailyTopicPage extends StatelessWidget {
-  const EditableDailyTopicPage({super.key, required this.entry, required this.settings,
-    required this.onFieldChanged, required this.onLabelChanged});
+  const EditableDailyTopicPage({
+    super.key,
+    required this.entry,
+    required this.settings,
+    required this.onFieldChanged,
+    required this.onLabelChanged,
+    this.paper = true,
+    this.focusRequest,
+    this.onFocusTarget,
+  });
 
   final DailyPlanEntry entry;
   final StudyPlanSettings settings;
   final void Function(String field, String value) onFieldChanged;
   final void Function(String label, String value) onLabelChanged;
+
+  /// Draws the fields on a white A4-proportioned paper. Disable inside an
+  /// editor panel where the A4 pages are shown separately.
+  final bool paper;
+
+  /// Focuses (and scrolls to) the field of a tapped sheet area.
+  final EditableFieldFocusRequest? focusRequest;
+
+  /// Reports the sheet area whose field gained focus (null when focus
+  /// leaves the form), so the A4 pages can highlight it.
+  final ValueChanged<String?>? onFocusTarget;
 
   @override
   Widget build(BuildContext context) {
@@ -24,28 +54,107 @@ class EditableDailyTopicPage extends StatelessWidget {
     final textStyle = TextStyle(fontFamily: settings.font.family, fontSize: body,
       height: 1.2 + settings.lineSpacing / body, color: const Color(0xff232229));
     final labelStyle = textStyle.copyWith(color: DailyPlanSheetStyle.label, fontWeight: FontWeight.bold);
-    Widget field(String id, String label, String value, {bool heading = false, String? labelId}) =>
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
+    final rowGap = settings.rowSpacing / 2;
+
+    Widget inline({
+      required String keyId,
+      required String value,
+      required String semantic,
+      required TextStyle style,
+      required ValueChanged<String> onChanged,
+      required String target,
+      bool primary = true,
+      bool centered = false,
+    }) =>
+        _InlineField(
+          key: ValueKey<String>(keyId),
+          value: value,
+          label: semantic,
+          style: style,
+          centered: centered,
+          onChanged: onChanged,
+          focusRequest: primary && focusRequest?.target == target ? focusRequest : null,
+          onFocused: onFocusTarget == null ? null : (bool focused) => onFocusTarget!(focused ? target : null),
+        );
+
+    String labelOf(String id) => entry.sheetLabels[id] ?? DailyPlanSheetDefaults.labels[id] ?? '';
+
+    Widget field(String id, String value, {String? labelId, bool heading = false, bool hasLabel = true}) {
+      final key = labelId ?? id;
+      final label = hasLabel ? labelOf(key) : '';
+      return Padding(
+        padding: EdgeInsets.symmetric(vertical: rowGap),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (label.isNotEmpty || labelId != null) ...[
-            Expanded(flex: DailyPlanSheetStyle.labelFlex, child: _InlineField(
-              key: ValueKey<String>('editable-label-${labelId ?? id}'),
-              value: entry.sheetLabels[labelId ?? id] ?? label,
-              label: 'عنوان $label', style: labelStyle,
-              onChanged: (value) => onLabelChanged(labelId ?? id, value),
+          if (hasLabel) ...[
+            Expanded(flex: DailyPlanSheetStyle.labelFlex, child: inline(
+              keyId: 'editable-label-$key',
+              value: label,
+              semantic: 'عنوان $label',
+              style: labelStyle,
+              target: id,
+              primary: false,
+              onChanged: (value) => onLabelChanged(key, value),
             )),
             Text(' :- ', style: labelStyle),
           ],
-          Expanded(flex: DailyPlanSheetStyle.valueFlex, child: _InlineField(
-            key: ValueKey<String>('editable-$id'),
+          Expanded(flex: DailyPlanSheetStyle.valueFlex, child: inline(
+            keyId: 'editable-$id',
             value: value,
-            label: label.isEmpty ? id : label,
+            semantic: label.isEmpty ? id : label,
             style: heading ? labelStyle : textStyle,
+            target: id,
             onChanged: (value) => onFieldChanged(id, value),
           )),
         ]),
       );
+    }
+
+    final children = <Widget>[
+      inline(
+        keyId: 'editable-sheetTitle',
+        value: entry.sheetTitle,
+        semantic: 'عنوان الورقة',
+        style: textStyle.copyWith(fontSize: settings.headingFontSize * 1.5, fontWeight: FontWeight.bold,
+            height: 1.2 + settings.lineSpacing / (settings.headingFontSize * 1.5)),
+        centered: true,
+        target: 'sheetTitle',
+        onChanged: (value) => onFieldChanged('sheetTitle', value),
+      ),
+      const SizedBox(height: 10),
+      for (final item in sheet.sheetMetadata)
+        item.labelId == null
+            ? field(item.id, item.value, hasLabel: false)
+            : field(item.id, item.value, labelId: item.labelId),
+      if (settings.visibleDailyColumns.contains('focus')) field('focus', entry.focus),
+      Text(DailyPlanSheetDefaults.separator, textAlign: TextAlign.center, style: textStyle,
+          maxLines: 1, overflow: TextOverflow.clip),
+      field('generalGoals',
+          entry.generalGoals.isEmpty ? DailyPlanSheetDefaults.generalGoals : entry.generalGoals,
+          heading: true, hasLabel: false),
+      field('specificGoal', entry.specificGoal),
+      field('warmup', entry.warmup),
+      Padding(
+        padding: EdgeInsets.symmetric(vertical: rowGap),
+        child: inline(
+          keyId: 'editable-label-displayHeading',
+          value: labelOf('displayHeading'),
+          semantic: 'عنوان العرض',
+          style: labelStyle,
+          target: 'displayHeading',
+          onChanged: (value) => onLabelChanged('displayHeading', value),
+        ),
+      ),
+      field('content', entry.content, hasLabel: false),
+      field('aids', entry.aids.isEmpty ? DailyPlanSheetDefaults.aids : entry.aids),
+      if (settings.visibleDailyColumns.contains('homework')) field('homework', entry.homework),
+      if (settings.visibleDailyColumns.contains('notes')) field('notes', entry.notes),
+    ];
+
+    final form = Directionality(
+      textDirection: TextDirection.rtl,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    );
+    if (!paper) return form;
     return LayoutBuilder(builder: (context, constraints) {
       final width = constraints.maxWidth;
       return Container(
@@ -55,36 +164,7 @@ class EditableDailyTopicPage extends StatelessWidget {
         decoration: BoxDecoration(color: Colors.white, boxShadow: [
           BoxShadow(color: Colors.black.withValues(alpha: .18), blurRadius: 8, offset: const Offset(0, 3)),
         ]),
-        child: Directionality(textDirection: TextDirection.rtl, child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _InlineField(
-              key: const ValueKey<String>('editable-sheetTitle'),
-              value: entry.sheetTitle, label: 'عنوان الورقة',
-              style: textStyle.copyWith(fontSize: settings.headingFontSize * 1.5, fontWeight: FontWeight.bold),
-              centered: true,
-              onChanged: (value) => onFieldChanged('sheetTitle', value),
-            ),
-            const SizedBox(height: 12),
-            for (final item in sheet.sheetMetadata)
-              field(item.id, item.label, item.value, labelId: item.labelId),
-            if (settings.visibleDailyColumns.contains('focus')) field('focus', 'محور الدرس', entry.focus),
-            Text(DailyPlanSheetDefaults.separator, textAlign: TextAlign.center, style: textStyle),
-            field('generalGoals', '', entry.generalGoals.isEmpty ? DailyPlanSheetDefaults.generalGoals : entry.generalGoals, heading: true),
-            field('specificGoal', 'الهدف الخاص', entry.specificGoal),
-            field('warmup', 'التمهيد', entry.warmup),
-            _InlineField(
-              key: const ValueKey<String>('editable-label-displayHeading'),
-              value: entry.sheetLabels['displayHeading'] ?? 'العرض :-',
-              label: 'عنوان العرض', style: labelStyle,
-              onChanged: (value) => onLabelChanged('displayHeading', value),
-            ),
-            field('content', '', entry.content),
-            field('aids', 'الوسائل التعليمية', entry.aids.isEmpty ? DailyPlanSheetDefaults.aids : entry.aids),
-            if (settings.visibleDailyColumns.contains('homework')) field('homework', 'الواجب', entry.homework),
-            if (settings.visibleDailyColumns.contains('notes')) field('notes', 'ملاحظات', entry.notes),
-          ],
-        )),
+        child: form,
       );
     });
   }
@@ -92,12 +172,15 @@ class EditableDailyTopicPage extends StatelessWidget {
 
 class _InlineField extends StatefulWidget {
   const _InlineField({super.key, required this.value, required this.label,
-    required this.style, required this.onChanged, this.centered = false});
+    required this.style, required this.onChanged, this.centered = false,
+    this.focusRequest, this.onFocused});
   final String value;
   final String label;
   final TextStyle style;
   final bool centered;
   final ValueChanged<String> onChanged;
+  final EditableFieldFocusRequest? focusRequest;
+  final ValueChanged<bool>? onFocused;
 
   @override
   State<_InlineField> createState() => _InlineFieldState();
@@ -111,7 +194,26 @@ class _InlineFieldState extends State<_InlineField> {
   void initState() {
     super.initState();
     _controller = TextEditingController(text: widget.value);
-    _focus = FocusNode();
+    _focus = FocusNode()..addListener(_focusChanged);
+    _handleFocusRequest(null);
+  }
+
+  void _focusChanged() => widget.onFocused?.call(_focus.hasFocus);
+
+  void _handleFocusRequest(EditableFieldFocusRequest? previous) {
+    final request = widget.focusRequest;
+    if (request == null || identical(request, previous)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !identical(widget.focusRequest, request)) return;
+      _focus.requestFocus();
+      _controller.selection = TextSelection.collapsed(offset: _controller.text.length);
+      Scrollable.ensureVisible(
+        context,
+        alignment: 0.2,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOutCubic,
+      );
+    });
   }
 
   @override
@@ -120,12 +222,15 @@ class _InlineFieldState extends State<_InlineField> {
     if (widget.value != oldWidget.value && widget.value != _controller.text && !_focus.hasFocus) {
       _controller.text = widget.value;
     }
+    _handleFocusRequest(oldWidget.focusRequest);
   }
 
   @override
   void dispose() {
     _controller.dispose();
-    _focus.dispose();
+    _focus
+      ..removeListener(_focusChanged)
+      ..dispose();
     super.dispose();
   }
 

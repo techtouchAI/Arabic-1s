@@ -18,6 +18,7 @@ class PrintDocumentDocx {
     required this.headingSize,
     this.compact = false,
     this.extraLineSpacing = 0,
+    this.rowSpacing,
   });
 
   final QuestionPrintFont font;
@@ -26,7 +27,17 @@ class PrintDocumentDocx {
   final int headingSize;
   final bool compact;
   final double extraLineSpacing;
+
+  /// Space after each paragraph in points (the plan sheets' row spacing);
+  /// null keeps the compact/regular defaults.
+  final double? rowSpacing;
   final StringBuffer _body = StringBuffer();
+
+  /// Width of a full-width table on the A4 page, in twentieths of a point.
+  static const int tableWidthDxa = 10466;
+
+  /// Left and right margin inside every table cell (5 pt, as on the sheet).
+  static const int _sidePadding = 100;
 
   void paragraph(String text, {bool heading = false, bool bold = false,
       bool centered = false, bool underlines = false}) {
@@ -86,39 +97,69 @@ class PrintDocumentDocx {
 
   void pageBreak() => _body.write('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
 
-  void table(List<String> headings, List<List<String>> rows, List<double> weights) {
-    if (headings.isEmpty) return;
-    if (weights.length != headings.length || rows.any((r) => r.length != headings.length)) {
+  /// A bordered RTL table. Header rows repeat on every printed page.
+  /// [cellPadding] is the top and bottom cell margin in points (the sheet's
+  /// row spacing); each row's cell spans must cover all [weights] columns.
+  void table(List<DocxTableRow> rows, List<double> weights,
+      {double cellPadding = 0, String borderColor = '94A3B8'}) {
+    if (weights.isEmpty) return;
+    if (rows.any((r) => r.cells.fold<int>(0, (sum, c) => sum + c.span) != weights.length)) {
       throw ArgumentError('Table columns must have matching widths and cells');
     }
-    const width = 10466;
+    const width = tableWidthDxa;
     final total = weights.fold<double>(0, (sum, value) => sum + value);
     if (total <= 0 || weights.any((w) => !w.isFinite || w <= 0)) {
       throw ArgumentError('Table widths must be positive and finite');
     }
+    if (!cellPadding.isFinite || cellPadding < 0) {
+      throw ArgumentError.value(cellPadding, 'cellPadding');
+    }
     final widths = weights.map((w) => (width * w / total).round()).toList();
+    final padding = (cellPadding * 20).round();
+    String border(String side) => '<w:$side w:val="single" w:sz="4" w:color="$borderColor"/>';
     _body.write('<w:tbl><w:tblPr><w:tblW w:w="$width" w:type="dxa"/><w:bidiVisual/>'
-        '<w:tblBorders><w:top w:val="single" w:sz="4"/><w:left w:val="single" w:sz="4"/>'
-        '<w:bottom w:val="single" w:sz="4"/><w:right w:val="single" w:sz="4"/>'
-        '<w:insideH w:val="single" w:sz="4"/><w:insideV w:val="single" w:sz="4"/>'
-        '</w:tblBorders></w:tblPr><w:tblGrid>');
+        '<w:tblLayout w:type="fixed"/><w:tblBorders>${border('top')}${border('left')}'
+        '${border('bottom')}${border('right')}${border('insideH')}${border('insideV')}'
+        '</w:tblBorders><w:tblCellMar><w:top w:w="$padding" w:type="dxa"/>'
+        '<w:left w:w="$_sidePadding" w:type="dxa"/><w:bottom w:w="$padding" w:type="dxa"/>'
+        '<w:right w:w="$_sidePadding" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>');
     for (final w in widths) { _body.write('<w:gridCol w:w="$w"/>'); }
     _body.write('</w:tblGrid>');
-    for (final (index, row) in <List<String>>[headings, ...rows].indexed) {
-      _body.write('<w:tr>${index == 0 ? '<w:trPr><w:tblHeader/></w:trPr>' : ''}');
-      for (var i = 0; i < row.length; i++) {
-        _body.write('<w:tc><w:tcPr><w:tcW w:w="${widths[i]}" w:type="dxa"/></w:tcPr>'
-            '${_paragraph(row[i], bold: index == 0)}</w:tc>');
+    for (final row in rows) {
+      _body.write('<w:tr>${row.header ? '<w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>' : ''}');
+      var column = 0;
+      for (final cell in row.cells) {
+        final cellWidth = widths.sublist(column, column + cell.span).fold<int>(0, (a, b) => a + b);
+        column += cell.span;
+        final fill = row.fill;
+        _body.write('<w:tc><w:tcPr><w:tcW w:w="$cellWidth" w:type="dxa"/>'
+            '${cell.span > 1 ? '<w:gridSpan w:val="${cell.span}"/>' : ''}'
+            '${fill != null ? '<w:shd w:val="clear" w:color="auto" w:fill="$fill"/>' : ''}'
+            '<w:vAlign w:val="center"/></w:tcPr>'
+            '${_paragraph(cell.text, heading: cell.heading, bold: cell.bold,
+                centered: cell.centered, color: cell.color, after: 0, size: cell.size)}');
+        final secondary = cell.secondary;
+        if (secondary != null && secondary.isNotEmpty) {
+          _body.write(_paragraph(secondary, centered: cell.centered, color: '5C5866',
+              after: 0, size: bodySize * 0.9));
+        }
+        _body.write('</w:tc>');
       }
       _body.write('</w:tr>');
     }
     _body.write('</w:tbl>');
   }
 
+  /// A centred, tinted one-line band (the totals under a table).
+  void band(String text, {required String fill, String? color}) {
+    _body.write(_paragraph(text, bold: true, centered: true, color: color, fill: fill));
+  }
+
   String _paragraph(String text, {bool heading = false, bool bold = false,
       bool centered = false, bool underlines = false, String? fieldLabel,
-      bool boxed = false, String? color}) {
-    final size = (heading ? headingSize : bodySize) * 2;
+      bool boxed = false, String? color, String? fill, int? after, double? size}) {
+    final points = size ?? (heading ? headingSize : bodySize).toDouble();
+    final halfPoints = (points * 2).round();
     final family = _escape(font.wordFamily);
     final segments = underlines ? parseUnderlinedSegments(text) : null;
     final runs = StringBuffer();
@@ -129,7 +170,7 @@ class PrintDocumentDocx {
         runs.write('<w:r><w:rPr><w:rFonts w:ascii="$family" w:hAnsi="$family" w:cs="$family"/>'
             '${(bold || heading || label) ? '<w:b/><w:bCs/>' : ''}'
             '${label ? '<w:color w:val="A13E2C"/>' : color != null ? '<w:color w:val="$color"/>' : ''}'
-            '<w:sz w:val="$size"/><w:szCs w:val="$size"/>'
+            '<w:sz w:val="$halfPoints"/><w:szCs w:val="$halfPoints"/>'
             '${underline ? '<w:u w:val="single"/>' : ''}'
             '<w:rtl/><w:lang w:bidi="ar-IQ"/></w:rPr>'
             '<w:t xml:space="preserve">${_escape(content[i])}</w:t></w:r>');
@@ -139,17 +180,19 @@ class PrintDocumentDocx {
     if (segments == null) { addRun(text, false); } else {
       for (final segment in segments) { addRun(segment.text, segment.underlined); }
     }
-    final after = compact ? 40 : 100;
+    final rows = rowSpacing;
+    final spacingAfter = after ?? (rows != null ? (rows * 20).round() : compact ? 40 : 100);
     // Word's "atLeast" line height is in twentieths of a point.
-    final line = ((heading ? headingSize : bodySize) * 1.2 * 20 + extraLineSpacing * 20).round();
-    final decoration = boxed ? '<w:shd w:val="clear" w:fill="$_sheetFill"/><w:pBdr>'
+    final line = (points * 1.2 * 20 + extraLineSpacing * 20).round();
+    final background = fill ?? (boxed ? _sheetFill : null);
+    final decoration = background != null ? '<w:shd w:val="clear" w:fill="$background"/><w:pBdr>'
         '<w:top w:val="single" w:sz="4" w:color="$_sheetBorder"/>'
         '<w:left w:val="single" w:sz="4" w:color="$_sheetBorder"/>'
         '<w:bottom w:val="single" w:sz="4" w:color="$_sheetBorder"/>'
         '<w:right w:val="single" w:sz="4" w:color="$_sheetBorder"/>'
         '</w:pBdr>' : '';
     return '<w:p><w:pPr><w:bidi/>$decoration'
-        '<w:spacing w:after="$after" w:line="$line" w:lineRule="atLeast"/>'
+        '<w:spacing w:after="$spacingAfter" w:line="$line" w:lineRule="atLeast"/>'
         '<w:jc w:val="${centered ? 'center' : 'right'}"/></w:pPr>$runs</w:p>';
   }
 
@@ -210,4 +253,50 @@ class PrintDocumentDocx {
   static const _settings = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
       '<w:embedTrueTypeFonts/></w:settings>';
+}
+
+/// One row of [PrintDocumentDocx.table].
+class DocxTableRow {
+  const DocxTableRow(this.cells, {this.fill, this.header = false});
+
+  final List<DocxTableCell> cells;
+
+  /// Background as RRGGBB hex, or null for none.
+  final String? fill;
+
+  /// Repeated at the top of every page.
+  final bool header;
+}
+
+/// One cell of a [DocxTableRow].
+class DocxTableCell {
+  const DocxTableCell(
+    this.text, {
+    this.secondary,
+    this.bold = false,
+    this.heading = false,
+    this.centered = false,
+    this.color,
+    this.span = 1,
+    this.size,
+  }) : assert(span >= 1);
+
+  final String text;
+
+  /// Optional smaller muted second line.
+  final String? secondary;
+  final bool bold;
+
+  /// Uses the heading size (bold).
+  final bool heading;
+  final bool centered;
+
+  /// Text colour as RRGGBB hex.
+  final String? color;
+
+  /// Number of grid columns the cell covers.
+  final int span;
+
+  /// Font size in points; null uses the heading or body size.
+  final double? size;
 }

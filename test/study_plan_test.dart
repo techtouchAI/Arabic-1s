@@ -266,10 +266,10 @@ void main() {
 
       final first = plans.annualRows.first;
       service.updateAnnualRow(
-        first.copyWith(unitLabel: 'مقدمة معدلة', notes: 'مراجعة'),
+        first.copyWith(unitLabel: 'مقدمة معدلة', examFocus: 'مراجعة'),
       );
       expect(service.plans.annualRows.first.unitLabel, 'مقدمة معدلة');
-      expect(service.plans.annualRows.first.notes, 'مراجعة');
+      expect(service.plans.annualRows.first.examFocus, 'مراجعة');
 
       final entry = plans.dailyEntries.first;
       service.updateDailyEntry(entry.copyWith(done: true, homework: 'واجب'));
@@ -300,14 +300,14 @@ void main() {
     test('column visibility and settings are applied', () async {
       final service = makeService();
       await service.load();
-      service.setAnnualColumnVisible('notes', false);
+      service.setAnnualColumnVisible('exam', false);
       expect(
-        service.plans.settings.visibleAnnualColumns.contains('notes'),
+        service.plans.settings.visibleAnnualColumns.contains('exam'),
         isFalse,
       );
-      service.setAnnualColumnVisible('notes', true);
+      service.setAnnualColumnVisible('exam', true);
       expect(
-        service.plans.settings.visibleAnnualColumns.contains('notes'),
+        service.plans.settings.visibleAnnualColumns.contains('exam'),
         isTrue,
       );
 

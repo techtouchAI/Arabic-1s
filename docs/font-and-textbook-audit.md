@@ -76,11 +76,11 @@ establish these requirements.
 The user no longer requires PDF copy, search, extraction, ToUnicode or
 ActualText. Those results are diagnostics only, never rejection criteria.
 Visual Arabic shaping, RTL, mixed text, table geometry, A4 pagination, offline
-resources, print clarity and preview comparison are still required. A separate
-visual PDF acceptance job remains blocked until actual visual review and paper
-printing are verified; a structural screen is not proof of legibility.
+resources, print clarity and preview comparison are still required. Visual review and paper printing are
+performed manually by the user and are not CI jobs.
 
-The CI textbook completeness job fails while classification or review is
-missing. The separate font/Word acceptance job remains blocked until
-legacy-font conflicts are resolved and actual offline Word rendering is verified. A green structural test or build is not release
-acceptance.
+Manual-confirmation CI jobs (textbook completeness review, font/Word
+acceptance, and PDF display, layout, physical print and performance
+acceptance) were removed at the user's request: they could only fail until a
+person confirmed them. `tools/audit_textbook_solutions.py --require-complete`
+remains available as a local report.

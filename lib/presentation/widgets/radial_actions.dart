@@ -30,9 +30,40 @@ class _RadialActionsState extends State<RadialActions> {
     super.dispose();
   }
 
+  /// Spread of the arc above the button, in degrees (centred on "up").
+  static const double _sweep = 150;
+  static const double _buttonSize = 48;
+
+  /// Minimum centre-to-centre distance between neighbouring actions.
+  static const double _spacing = 60;
+  static const double _minRadius = 78;
+
+  /// Bottom offset of the action centres when collapsed (the FAB centre).
+  static const double _baseline = 25;
+
+  double get _radius {
+    final count = widget.actions.length;
+    if (count < 2) return _minRadius;
+    final step = _sweep / (count - 1) * math.pi / 180;
+    // Chord length between neighbours: 2r·sin(step/2) >= _spacing.
+    return math.max(_minRadius, _spacing / (2 * math.sin(step / 2)));
+  }
+
+  /// Angle of action [index] in degrees: evenly spaced along the upper arc,
+  /// starting at the reading-start side.
+  double _angle(int index) {
+    final count = widget.actions.length;
+    const start = 270 - _sweep / 2;
+    return count < 2 ? 270 : start + index * _sweep / (count - 1);
+  }
+
   @override
   Widget build(BuildContext context) {
     final duration = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 300);
+    final radius = _radius;
+    final width = 2 * radius + _buttonSize + 16;
+    final height = radius + _buttonSize + _baseline + 24;
+    final centerLeft = width / 2 - _buttonSize / 2;
     return Shortcuts(
       shortcuts: const <ShortcutActivator, Intent>{SingleActivator(LogicalKeyboardKey.escape): DismissIntent()},
       child: Actions(
@@ -44,13 +75,13 @@ class _RadialActionsState extends State<RadialActions> {
           }),
         },
         child: SizedBox(
-          width: 240, height: 150,
+          width: width, height: height,
           child: Stack(alignment: Alignment.bottomCenter, clipBehavior: Clip.none, children: [
             for (var i = 0; i < widget.actions.length; i++)
               AnimatedPositioned(
                 duration: duration, curve: Curves.easeOutBack,
-                bottom: open ? 25 - math.sin((200 + i * 46.7) * math.pi / 180) * 78 : 25,
-                left: open ? 96 + math.cos((200 + i * 46.7) * math.pi / 180) * 78 : 96,
+                bottom: open ? _baseline - math.sin(_angle(i) * math.pi / 180) * radius : _baseline,
+                left: open ? centerLeft + math.cos(_angle(i) * math.pi / 180) * radius : centerLeft,
                 child: ExcludeFocus(
                   excluding: !open,
                   child: IgnorePointer(
@@ -61,7 +92,7 @@ class _RadialActionsState extends State<RadialActions> {
                         elevation: 4, shape: const CircleBorder(),
                         color: Theme.of(context).colorScheme.surface,
                         child: IconButton(
-                          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+                          constraints: const BoxConstraints.tightFor(width: _buttonSize, height: _buttonSize),
                           tooltip: widget.actions[i].label,
                           icon: Icon(widget.actions[i].icon),
                           onPressed: widget.actions[i].onPressed == null ? null : () {

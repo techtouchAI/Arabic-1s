@@ -94,14 +94,62 @@ void main() {
   test('annual Word has repeated header and obeys visible columns', () async {
     const row = AnnualPlanRow(id: 'unit-1', sectionLabel: 'قسم', unitId: 'x', unitLabel: 'عنوان',
         unitTitle: '', pages: '10', readingTitle: 'قراءة', grammarTitle: 'نحو', teachingDays: 5,
-        startWeek: 1, examFocus: 'تقويم', notes: 'SECRET NOTE');
+        startWeek: 1, examFocus: 'SECRET NOTE');
     const plans = StudyPlans(annualRows: [row], dailyEntries: [],
         settings: StudyPlanSettings(visibleAnnualColumns: {'unit', 'days'}));
     final doc = document(await PrintDocumentExporter.plan(plans, StudyPlanMode.annual, bundle: DiskAssetBundle()));
     expect(doc.findAllElements('w:tblHeader'), hasLength(1));
     expect(text(doc), contains('عنوان'));
     expect(text(doc), isNot(contains('SECRET NOTE')));
-    expect(doc.findAllElements('w:tc'), hasLength(4));
+    // Two header cells, one section row spanning both columns, two cells.
+    expect(doc.findAllElements('w:tc'), hasLength(5));
+    expect(text(doc), contains('قسم'));
+    expect(doc.findAllElements('w:gridSpan').single.getAttribute('w:val'), '2');
+  });
+
+  test('annual Word applies row spacing, heading size and the totals band', () async {
+    const row = AnnualPlanRow(id: 'unit-1', sectionLabel: '', unitId: 'x', unitLabel: 'عنوان',
+        unitTitle: 'فرعي', pages: '10', readingTitle: 'قراءة', grammarTitle: 'نحو', teachingDays: 5,
+        startWeek: 1, examFocus: 'تقويم');
+    const plans = StudyPlans(annualRows: [row], dailyEntries: [],
+        settings: StudyPlanSettings(headingFontSize: 16, rowSpacing: 7.5));
+    final doc = document(await PrintDocumentExporter.plan(plans, StudyPlanMode.annual, bundle: DiskAssetBundle()));
+    final margins = doc.findAllElements('w:tblCellMar').single;
+    expect(margins.findElements('w:top').single.getAttribute('w:w'), '150');
+    expect(margins.findElements('w:bottom').single.getAttribute('w:w'), '150');
+    final header = doc.findAllElements('w:tr').first;
+    expect(header.findAllElements('w:tblHeader'), hasLength(1));
+    String headerSize(String label) => header.findAllElements('w:tc')
+        .firstWhere((cell) => cell.innerText.contains(label))
+        .findAllElements('w:sz').first.getAttribute('w:val')!;
+    expect(headerSize('الوحدة'), '32');
+    // Short columns set their header word at the body size (11 pt).
+    expect(headerSize('الأيام'), '22');
+    expect(text(doc), contains('فرعي'));
+    expect(text(doc), contains('المجموع'));
+  });
+
+  test('annual Word fits column widths to their text', () async {
+    final library = loadTestContentSync().library;
+    final plans = StudyPlans(annualRows: buildDefaultAnnualPlan(library), dailyEntries: const []);
+    final doc = document(await PrintDocumentExporter.plan(plans, StudyPlanMode.annual, bundle: DiskAssetBundle()));
+    final widths = <String, int>{};
+    final ids = StudyPlanColumns.annual.map((c) => c.id).toList();
+    final grid = doc.findAllElements('w:gridCol').toList();
+    expect(grid, hasLength(ids.length));
+    for (var i = 0; i < ids.length; i++) {
+      widths[ids[i]] = int.parse(grid[i].getAttribute('w:w')!);
+    }
+    expect(widths.values.fold<int>(0, (a, b) => a + b), closeTo(10466, ids.length));
+    // Short columns are only as wide as their header word or value
+    // (under 75 pt); the text columns share the remaining width.
+    for (final compact in <String>['index', 'pages', 'days', 'week']) {
+      expect(widths[compact]!, lessThan(1500), reason: compact);
+      for (final text in <String>['reading', 'orthography']) {
+        expect(widths[compact]!, lessThan(widths[text]!), reason: '$compact < $text');
+      }
+    }
+    expect(text(doc), isNot(contains('ملاحظات')));
   });
 
   test('draft review PDF uses the question PDF pipeline', () async {

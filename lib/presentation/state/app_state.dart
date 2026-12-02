@@ -313,10 +313,21 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updatePlanSettings(StudyPlanSettings settings) {
-    // The shared font is an effective view, not a migration of stored plans.
-    studyPlans.updateSettings(settings.copyWith(font: studyPlans.plans.settings.font));
+  /// Applies new sheet typography/spacing. The shared print font is an
+  /// effective view (see [setAppFont]), not a migration of stored plans.
+  /// Pass `persistChange: false` while a value is still being adjusted.
+  void updatePlanSettings(StudyPlanSettings settings, {bool persistChange = true}) {
+    final stored = studyPlans.plans.settings;
+    final next = settings.copyWith(font: stored.font);
+    if (next == stored && !persistChange) return;
+    studyPlans.updateSettings(next, persistChange: persistChange);
     notifyListeners();
+  }
+
+  /// Persists the current plan settings (after transient slider updates).
+  void commitPlanSettings() {
+    final service = studyPlans;
+    unawaited(service.persist(service.plans));
   }
 
   void toggleAnnualColumn(String columnId, bool visible) {

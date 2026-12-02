@@ -1,11 +1,14 @@
 import 'package:flutter/services.dart';
 
 import '../../core/utils/arabic_text.dart';
+import '../../domain/models/annual_plan_table.dart';
 import '../../domain/models/daily_plan_document.dart';
 import '../../domain/models/library.dart';
 import '../../domain/models/question_print_settings.dart';
 import '../../domain/models/study_plan.dart';
 import '../../domain/services/question_print_plan.dart';
+import '../daily_plan_shaped_pdf.dart';
+import '../plan_sheet_composer.dart';
 import 'docx/embedded_docx_fonts.dart';
 import 'docx/print_document_docx.dart';
 import 'exam_document_exporter.dart';
@@ -13,12 +16,13 @@ import 'exam_document_exporter.dart';
 /// One Word document pipeline for the question bank, student summary and plans.
 abstract final class PrintDocumentExporter {
   static Future<PrintDocumentDocx> _document(QuestionPrintFont font, int body,
-      int heading, bool compact, double spacing, AssetBundle? bundle) async {
+      int heading, bool compact, double spacing, AssetBundle? bundle,
+      {double? rowSpacing}) async {
     final assets = bundle ?? rootBundle;
     final regular = await assets.load(font.regularAsset);
     final bold = await assets.load(font.boldAsset);
     return PrintDocumentDocx(font: font, bodySize: body, headingSize: heading,
-        compact: compact, extraLineSpacing: spacing,
+        compact: compact, extraLineSpacing: spacing, rowSpacing: rowSpacing,
         faces: EmbeddedDocxFonts(
           regular: regular.buffer.asUint8List(regular.offsetInBytes, regular.lengthInBytes),
           bold: bold.buffer.asUint8List(bold.offsetInBytes, bold.lengthInBytes),
@@ -74,7 +78,7 @@ abstract final class PrintDocumentExporter {
     if (!s.isValid) throw ArgumentError('Invalid plan settings');
     if (topic != null && mode != StudyPlanMode.daily) throw ArgumentError('Topic requires daily mode');
     final doc = await _document(s.font, s.bodyFontSize, s.headingFontSize,
-        s.compactLines, s.lineSpacing, bundle);
+        s.compactLines, s.lineSpacing, bundle, rowSpacing: s.rowSpacing);
     if (mode == StudyPlanMode.daily) {
       if (topic == null) {
         doc.paragraph('خطة يومية', heading: true, centered: true);
@@ -114,26 +118,51 @@ abstract final class PrintDocumentExporter {
         }
       }
     } else {
-      doc.paragraph('الخطة السنوية', heading: true, centered: true);
-      doc.paragraph('المنهج التكاملي — اللغة العربية للصف الأول المتوسط', centered: true);
-      final visible = StudyPlanColumns.annual.where((c) => s.visibleAnnualColumns.contains(c.id)).toList();
-      String cell(AnnualPlanRow r, String id) => switch (id) {
-        'index' => toArabicDigits(r.id.split('-').last),
-        'unit' => r.unitLabel,
-        'pages' => r.pages,
-        'reading' => r.readingTitle,
-        'grammar' => r.grammarTitle,
-        'orthography' => r.orthographyTitle.isEmpty ? '—' : r.orthographyTitle,
-        'days' => toArabicDigits(r.teachingDays),
-        'week' => toArabicDigits(r.startWeek),
-        'exam' => r.examFocus,
-        _ => r.notes,
-      };
-      doc.table(visible.map((c) => c.label).toList(),
-          [for (final row in plans.annualRows) [for (final c in visible) cell(row, c.id)]],
-          visible.map((c) => c.weight).toList());
-      doc.paragraph('المجموع: ${toArabicDigits(plans.totalTeachingDays)} يوماً دراسياً', bold: true);
-      doc.paragraph('الفصول: ${toArabicDigits(plans.totalWeeks)} أسبوعاً', bold: true);
+      // The same table model as the on-screen pages and the PDF: section
+      // rows, sequential numbering, zebra rows and the totals band.
+      final table = AnnualPlanTable.fromPlans(plans);
+      final teacher = teacherName?.trim() ?? '';
+      doc.paragraph(AnnualPlanTable.title, heading: true, centered: true);
+      doc.paragraph(teacher.isEmpty
+          ? AnnualPlanTable.subtitle
+          : '${AnnualPlanTable.subtitle}  •  الأستاذ: $teacher', centered: true);
+      if (table.columns.isEmpty) {
+        doc.paragraph('لم يُختر أي عمود للعرض.');
+      } else if (table.isEmpty) {
+        doc.paragraph(AnnualPlanTable.emptyMessage, centered: true);
+      } else {
+        const teal = '0F766E';
+        final rows = <DocxTableRow>[
+          DocxTableRow(<DocxTableCell>[
+            for (final column in table.columns)
+              DocxTableCell(column.label, heading: true, centered: true, color: 'FFFFFF',
+                  size: AnnualPlanTable.headerSize(column.id,
+                      heading: s.headingFontSize.toDouble(), body: s.bodyFontSize.toDouble())),
+          ], fill: teal, header: true),
+        ];
+        var striped = false;
+        for (final section in table.sections) {
+          if (section.label.trim().isNotEmpty) {
+            rows.add(DocxTableRow(<DocxTableCell>[
+              DocxTableCell('${section.label}   —   ${section.summary}',
+                  heading: true, color: teal, span: table.columns.length),
+            ], fill: 'E7F1F0'));
+          }
+          for (final row in section.rows) {
+            rows.add(DocxTableRow(<DocxTableCell>[
+              for (final cell in row.cells)
+                DocxTableCell(cell.displayText, secondary: cell.secondary,
+                    bold: cell.columnId == 'unit', centered: cell.compact),
+            ], fill: striped ? 'F6F9FA' : null));
+            striped = !striped;
+          }
+        }
+        // Column widths come from the A4 sheet's real shaped measurements.
+        final typeface = await DailyPlanShapedPdf.ensureFonts(s.font, bundle ?? rootBundle);
+        final widths = PlanSheetComposer.annualColumnWidths(plans: plans, typeface: typeface);
+        doc.table(rows, widths, cellPadding: s.rowSpacing);
+        doc.band(table.summary, fill: 'CCFBF1', color: teal);
+      }
     }
     return doc.save();
   }

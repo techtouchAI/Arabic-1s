@@ -4,18 +4,29 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/theme/dimens.dart';
 import '../../data/study_plan_pdf.dart';
 import '../../data/daily_plan_shaped_pdf.dart';
+import '../../data/plan_sheet_composer.dart';
 import '../../data/local/print_document_exporter.dart';
 import '../../data/local/exam_document_exporter.dart';
 import '../../data/local/pdf_file_exporter.dart';
 import '../../domain/models/study_plan.dart';
 import '../../domain/services/study_plan_service.dart';
 import '../state/app_state.dart';
-import '../widgets/radial_actions.dart';
 import '../widgets/editable_daily_topic_page.dart';
+import '../widgets/plan_page_viewer.dart';
+import '../widgets/plan_sheet_pages.dart';
+import '../widgets/plan_sheet_settings_panel.dart';
+import '../widgets/radial_actions.dart';
 
-/// Editable topic sheet. PDF and image export use the production page writer.
+/// One daily topic shown as real A4 pages.
+///
+/// The pages are the exact composition the PDF prints — same pagination,
+/// font, sizes, line and row spacing — painted live and updated as the
+/// teacher types. Tapping any part of a page opens the sheet editor on that
+/// field; the "+" menu offers fit, settings and editing; pinch, drag, the
+/// zoom bar, Ctrl + wheel and keyboard shortcuts zoom and pan freely.
 class DailyTopicSheetScreen extends StatefulWidget {
   const DailyTopicSheetScreen({
     super.key,
@@ -35,10 +46,17 @@ class DailyTopicSheetScreen extends StatefulWidget {
 
 class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> with WidgetsBindingObserver {
   bool _printing = false;
-  final TransformationController _zoom = TransformationController();
-  Size _viewport = Size.zero;
+  final PlanViewerController _viewer = PlanViewerController();
+  final GlobalKey _pagesKey = GlobalKey(debugLabel: 'topic-pages');
   Timer? _saveTimer;
   StudyPlanService? _pendingService;
+
+  /// Whether the sheet editor panel is open.
+  bool _editing = false;
+  EditableFieldFocusRequest? _focusRequest;
+
+  /// The sheet area being edited, outlined on the pages.
+  String? _highlight;
 
   @override
   void initState() {
@@ -59,20 +77,43 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> with Widg
     if (state != AppLifecycleState.resumed) _flushPending();
   }
 
-  void _fitPage() {
-    if (_viewport.isEmpty) return;
-    final pageHeight = math.max(1.0, _viewport.width - 24) * 297 / 210;
-    final fit = math.min(1.0, (_viewport.height - 24) / pageHeight).clamp(0.25, 1.0);
-    final x = (_viewport.width * (1 - fit)) / 2;
-    _zoom.value = Matrix4.diagonal3Values(fit, fit, 1)..setTranslationRaw(x, 0, 0);
-  }
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _flushPending();
-    _zoom.dispose();
+    _viewer.dispose();
     super.dispose();
+  }
+
+  /// Opens the editor panel, focusing the field of [target] when given.
+  void _openEditor([String? target]) {
+    setState(() {
+      _editing = true;
+      _focusRequest = target == null ? null : EditableFieldFocusRequest(target);
+      _highlight = target;
+    });
+    if (target != null) {
+      // Reveal after the panel has taken its space from the viewport.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _viewer.reveal(target);
+      });
+    }
+  }
+
+  void _closeEditor() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    _flushPending();
+    setState(() {
+      _editing = false;
+      _focusRequest = null;
+      _highlight = null;
+    });
+  }
+
+  void _onFocusTarget(String? target) {
+    if (!mounted || target == _highlight) return;
+    setState(() => _highlight = target);
+    if (target != null) _viewer.reveal(target);
   }
 
   void _updateField(AppState state, String field, String value) {
@@ -218,7 +259,8 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> with Widg
       });
       return const Scaffold(body: SizedBox.shrink());
     }
-
+    final plans = state.effectiveStudyPlans;
+    final settings = plans.settings;
 
     return Scaffold(
       appBar: AppBar(
@@ -243,40 +285,138 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> with Widg
         ],
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: RadialActions(actions: [
+      floatingActionButton: _editing && !_isWide(context) ? null : RadialActions(actions: [
         RadialAction(label: 'تنزيل صورة', icon: Icons.image_outlined,
-          onPressed: _printing ? null : () => _saveImage(entry, state.effectiveStudyPlans)),
-        RadialAction(label: 'تكبير وتصغير', icon: Icons.zoom_in,
-          onPressed: () => _zoom.value = _zoom.value.getMaxScaleOnAxis() > 1.1
-              ? Matrix4.identity() : Matrix4.diagonal3Values(2, 2, 1)),
-        RadialAction(label: 'توسيط الورقة', icon: Icons.fit_screen,
-          onPressed: _fitPage),
+          onPressed: _printing ? null : () => _saveImage(entry, plans)),
+        RadialAction(label: 'توسيط الورقة', icon: Icons.fit_screen_outlined,
+          onPressed: _viewer.fitWidth),
+        RadialAction(label: 'صفحة كاملة', icon: Icons.crop_portrait,
+          onPressed: _viewer.fitPage),
+        RadialAction(label: 'إعدادات الورقة', icon: Icons.tune,
+          onPressed: () => PlanSheetSettingsPanel.show(context, mode: StudyPlanMode.daily)),
         RadialAction(label: 'تعديل', icon: Icons.edit_outlined,
-          onPressed: () {
-            _flushPending();
-            widget.onEdit(entry.id);
-          }),
+          onPressed: _editing ? _closeEditor : _openEditor),
       ]),
       body: SafeArea(
         child: KeyedSubtree(
           key: const ValueKey<String>('a4-topic-sheet'),
-          child: LayoutBuilder(builder: (context, constraints) {
-            _viewport = constraints.biggest;
-            return InteractiveViewer(
-              transformationController: _zoom,
-              minScale: 0.25, maxScale: 4,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 160),
-                child: EditableDailyTopicPage(
-                  entry: entry,
-                  settings: state.effectiveStudyPlans.settings,
-                  onFieldChanged: (field, value) => _updateField(state, field, value),
-                  onLabelChanged: (label, value) => _updateLabel(state, label, value),
-                ),
+          child: LayoutBuilder(builder: (BuildContext context, BoxConstraints constraints) {
+            // A global key keeps the composed pages and the zoom/pan state
+            // when the editor docks beside or below them.
+            final pages = KeyedSubtree(key: _pagesKey, child: _pages(context, entry, settings));
+            if (!_editing) return pages;
+            final editor = _EditorPanel(
+              onClose: _closeEditor,
+              onEditDay: () {
+                _flushPending();
+                widget.onEdit(entry.id);
+              },
+              child: EditableDailyTopicPage(
+                entry: entry,
+                settings: settings,
+                paper: false,
+                focusRequest: _focusRequest,
+                onFocusTarget: _onFocusTarget,
+                onFieldChanged: (field, value) => _updateField(state, field, value),
+                onLabelChanged: (label, value) => _updateLabel(state, label, value),
               ),
             );
+            if (constraints.maxWidth >= AppLayout.railBreakpoint) {
+              return Row(children: <Widget>[
+                Expanded(child: pages),
+                const VerticalDivider(width: 1),
+                SizedBox(width: math.min(480.0, constraints.maxWidth * 0.42), child: editor),
+              ]);
+            }
+            return Column(children: <Widget>[
+              Expanded(child: pages),
+              const Divider(height: 1),
+              Expanded(child: editor),
+            ]);
           }),
         ),
+      ),
+    );
+  }
+
+  bool _isWide(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= AppLayout.railBreakpoint;
+
+  /// The live A4 pages of the topic with the zoom bar.
+  Widget _pages(BuildContext context, DailyPlanEntry entry, StudyPlanSettings settings) {
+    final typeface = PlanTypeface.bundled(settings.font);
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: Stack(children: <Widget>[
+        Positioned.fill(
+          child: PlanSheetPages(
+            inputs: (entry, settings, typeface),
+            compose: () => PlanSheetComposer.dailyTopic(
+              entry: entry, settings: settings, typeface: typeface,
+            ),
+            builder: (BuildContext context, List<PlanSheetPage> pages) => PlanPageViewer(
+              pages: pages,
+              controller: _viewer,
+              highlightTarget: _highlight,
+              onRegionTap: (PlanSheetRegion region) => _openEditor(region.target),
+            ),
+          ),
+        ),
+        PositionedDirectional(
+          top: AppSpacing.sm,
+          end: AppSpacing.sm,
+          child: PlanZoomBar(controller: _viewer),
+        ),
+      ]),
+    );
+  }
+}
+
+/// The sheet editor: every value and label of the topic as text fields,
+/// docked beside (wide) or below (narrow) the live A4 pages.
+class _EditorPanel extends StatelessWidget {
+  const _EditorPanel({required this.child, required this.onClose, required this.onEditDay});
+
+  final Widget child;
+  final VoidCallback onClose;
+  final VoidCallback onEditDay;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      key: const ValueKey<String>('topic-sheet-editor'),
+      color: theme.colorScheme.surface,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(AppSpacing.lg, AppSpacing.xs, AppSpacing.xs, 0),
+            child: Row(children: <Widget>[
+              Icon(Icons.edit_note, color: theme.colorScheme.primary),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(child: Text('تحرير الورقة', style: theme.textTheme.titleMedium)),
+              IconButton(
+                tooltip: 'بيانات اليوم',
+                icon: const Icon(Icons.event_note_outlined),
+                onPressed: onEditDay,
+              ),
+              IconButton(
+                tooltip: 'إغلاق المحرر',
+                icon: const Icon(Icons.close),
+                onPressed: onClose,
+              ),
+            ]),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
+              padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.xxl),
+              child: child,
+            ),
+          ),
+        ],
       ),
     );
   }

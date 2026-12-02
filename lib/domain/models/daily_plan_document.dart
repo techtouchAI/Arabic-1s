@@ -32,45 +32,46 @@ class DailyPlanDocument {
         : entry.generalGoals;
     final aids = entry.aids.isEmpty ? DailyPlanSheetDefaults.aids : entry.aids;
 
-    String label(String key, String fallback) => entry.sheetLabels[key] ?? fallback;
+    String label(String key) =>
+        entry.sheetLabels[key] ?? DailyPlanSheetDefaults.labels[key]!;
 
     return DailyPlanDocument._(
       title: entry.sheetTitle,
       metadataRows: List<DailyPlanMetadataRow>.unmodifiable(
         <DailyPlanMetadataRow>[
           DailyPlanMetadataRow(
-            right: DailyPlanField(label('dayDate', 'اليوم والتاريخ'), date),
-            left: DailyPlanField(label('subject', 'المادة'), subject),
+            right: DailyPlanField(label('dayDate'), date),
+            left: DailyPlanField(label('subject'), subject),
           ),
           DailyPlanMetadataRow(
-            right: DailyPlanField(label('topicTitle', 'الموضوع'), topic),
-            left: DailyPlanField(label('grade', 'الصف والشعبة'), grade),
+            right: DailyPlanField(label('topicTitle'), topic),
+            left: DailyPlanField(label('grade'), grade),
           ),
         ],
       ),
       // Ordered like the editable sheet; the date has its own unlabeled row.
       sheetMetadata: List<DailyPlanSheetField>.unmodifiable(<DailyPlanSheetField>[
-        DailyPlanSheetField('dayLabel', 'dayDate', label('dayDate', 'اليوم والتاريخ'), entry.dayLabel),
+        DailyPlanSheetField('dayLabel', 'dayDate', label('dayDate'), entry.dayLabel),
         DailyPlanSheetField('dateText', null, '', entry.dateText),
-        DailyPlanSheetField('subject', 'subject', label('subject', 'المادة'), subject),
-        DailyPlanSheetField('topicTitle', 'topicTitle', label('topicTitle', 'الموضوع'), topic),
-        DailyPlanSheetField('grade', 'grade', label('grade', 'الصف والشعبة'), grade),
+        DailyPlanSheetField('subject', 'subject', label('subject'), subject),
+        DailyPlanSheetField('topicTitle', 'topicTitle', label('topicTitle'), topic),
+        DailyPlanSheetField('grade', 'grade', label('grade'), grade),
       ]),
       focus: visibleColumns.contains('focus')
-          ? DailyPlanField(label('focus', 'محور الدرس'), entry.focus)
+          ? DailyPlanField(label('focus'), entry.focus)
           : null,
       separator: DailyPlanSheetDefaults.separator,
       blocks: List<DailyPlanBlock>.unmodifiable(<DailyPlanBlock>[
         DailyPlanBlock.goals(goals),
-        DailyPlanBlock.field(label('specificGoal', 'الهدف الخاص'), entry.specificGoal),
-        DailyPlanBlock.field(label('warmup', 'التمهيد'), entry.warmup),
-        DailyPlanBlock.displayHeading(label('displayHeading', 'العرض :-')),
+        DailyPlanBlock.field(label('specificGoal'), entry.specificGoal, id: 'specificGoal'),
+        DailyPlanBlock.field(label('warmup'), entry.warmup, id: 'warmup'),
+        DailyPlanBlock.displayHeading(label('displayHeading')),
         DailyPlanBlock.content(entry.content),
-        DailyPlanBlock.field(label('aids', 'الوسائل التعليمية'), aids),
+        DailyPlanBlock.field(label('aids'), aids, id: 'aids'),
         if (visibleColumns.contains('homework'))
-          DailyPlanBlock.field(label('homework', 'الواجب'), entry.homework),
+          DailyPlanBlock.field(label('homework'), entry.homework, id: 'homework'),
         if (visibleColumns.contains('notes') && entry.notes.isNotEmpty)
-          DailyPlanBlock.field(label('notes', 'ملاحظات'), entry.notes),
+          DailyPlanBlock.field(label('notes'), entry.notes, id: 'notes'),
       ]),
       completed: visibleColumns.contains('done') && entry.done,
     );
@@ -111,23 +112,31 @@ class DailyPlanMetadataRow {
 enum DailyPlanBlockKind { goals, field, displayHeading, content }
 
 /// A semantic block, in reading order. Text remains exactly as entered.
+///
+/// [id] is the stable entry field the block edits (for example `warmup`);
+/// the label of a field block is stored under the same key in
+/// [DailyPlanEntry.sheetLabels]. The display heading edits only its label.
 class DailyPlanBlock {
   const DailyPlanBlock.goals(this.text)
       : kind = DailyPlanBlockKind.goals,
+        id = 'generalGoals',
         label = null;
 
-  const DailyPlanBlock.field(this.label, this.text)
+  const DailyPlanBlock.field(this.label, this.text, {this.id = ''})
       : kind = DailyPlanBlockKind.field;
 
   const DailyPlanBlock.displayHeading(this.text)
       : kind = DailyPlanBlockKind.displayHeading,
+        id = 'displayHeading',
         label = null;
 
   const DailyPlanBlock.content(this.text)
       : kind = DailyPlanBlockKind.content,
+        id = 'content',
         label = null;
 
   final DailyPlanBlockKind kind;
+  final String id;
   final String? label;
   final String text;
 }

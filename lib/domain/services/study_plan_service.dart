@@ -191,10 +191,12 @@ class StudyPlanService {
     unawaited(persist(_plans!));
   }
 
-  void updateSettings(StudyPlanSettings settings) {
+  /// Replaces the sheet settings. Pass `persistChange: false` for transient
+  /// values (a slider being dragged) and persist once the change settles.
+  void updateSettings(StudyPlanSettings settings, {bool persistChange = true}) {
     final plans = _plans ?? buildDefaultAnnual();
     _plans = plans.copyWith(settings: settings);
-    unawaited(persist(_plans!));
+    if (persistChange) unawaited(persist(_plans!));
   }
 
   void setAnnualColumnVisible(String columnId, bool visible) {
