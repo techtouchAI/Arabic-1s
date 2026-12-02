@@ -136,9 +136,13 @@ void main() {
       widths[ids[i]] = int.parse(grid[i].getAttribute('w:w')!);
     }
     expect(widths.values.fold<int>(0, (a, b) => a + b), closeTo(10466, ids.length));
+    // Short columns are only as wide as their header word or value
+    // (under 75 pt); the text columns share the remaining width.
     for (final compact in <String>['index', 'pages', 'days', 'week']) {
-      expect(widths[compact]!, lessThan(widths['reading']!), reason: compact);
-      expect(widths[compact]!, lessThan(widths['unit']!), reason: compact);
+      expect(widths[compact]!, lessThan(1500), reason: compact);
+      for (final text in <String>['reading', 'grammar', 'orthography']) {
+        expect(widths[compact]!, lessThan(widths[text]!), reason: '$compact < $text');
+      }
     }
     expect(text(doc), isNot(contains('ملاحظات')));
   });

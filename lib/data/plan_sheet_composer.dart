@@ -674,6 +674,7 @@ class _Composer {
   // ---- Annual table -----------------------------------------------------------
 
   static const double _cellPadX = 5;
+  static final RegExp _spaces = RegExp(r'\s+');
 
   void annual(StudyPlans plans, String? teacherName) {
     final table = AnnualPlanTable.fromPlans(plans);
@@ -869,10 +870,20 @@ class _Composer {
       var preferred = compact ? minimum : header.maxIntrinsicWidth;
       for (final row in rows) {
         final cell = row.cells[i];
-        final value = _paragraph([_Span(cell.displayText, bold: cell.columnId == 'unit')],
+        final bold = cell.columnId == 'unit';
+        final value = _paragraph([_Span(cell.displayText, bold: bold)],
             width: unbounded, fontSize: body).paragraph;
-        // A compact value is never wrapped, so its whole width is its minimum.
-        minimum = math.max(minimum, compact ? value.maxIntrinsicWidth : value.minIntrinsicWidth);
+        if (compact) {
+          // Whole words only: a page range such as «١٧–٢٨» never breaks at
+          // its dash, while a phrase like «مرجع متكامل» may wrap.
+          for (final word in cell.displayText.split(_spaces)) {
+            if (word.isEmpty) continue;
+            minimum = math.max(minimum, _paragraph([_Span(word, bold: bold)],
+                width: unbounded, fontSize: body).paragraph.maxIntrinsicWidth);
+          }
+        } else {
+          minimum = math.max(minimum, value.minIntrinsicWidth);
+        }
         preferred = math.max(preferred, value.maxIntrinsicWidth);
         final secondary = cell.secondary;
         if (secondary != null) {

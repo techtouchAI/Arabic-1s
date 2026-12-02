@@ -66,8 +66,10 @@ class AnnualPlanTable {
       'المنهج التكاملي — اللغة العربية للصف الأول المتوسط';
   static const String emptyMessage = 'لا توجد وحدات — أضف سطراً من التطبيق.';
 
-  /// Columns whose short values are centred, never wrapped mid-value and
-  /// sized to their text (the row number, pages, days and week).
+  static final RegExp _pagePrefix = RegExp(r'^\s*ص\.?\s+');
+
+  /// Short columns (row number, pages, days, week): centred, sized to their
+  /// text and never broken inside a word such as a page range.
   static const Set<String> compactColumns = <String>{
     'index',
     'pages',
@@ -103,7 +105,8 @@ class AnnualPlanTable {
           secondary: row.unitTitle.trim().isEmpty ? null : row.unitTitle.trim(),
         );
       case 'pages':
-        return AnnualPlanCell(id, row.pages);
+        // The header already says «الصفحات»; «ص ١٧–٢٨» prints as «١٧–٢٨».
+        return AnnualPlanCell(id, row.pages.replaceFirst(_pagePrefix, ''));
       case 'reading':
         return AnnualPlanCell(id, row.readingTitle);
       case 'grammar':

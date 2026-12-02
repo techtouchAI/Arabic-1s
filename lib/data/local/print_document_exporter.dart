@@ -194,8 +194,9 @@ abstract final class PrintDocumentExporter {
         final cell = row.cells[i];
         final bold = cell.columnId == 'unit';
         final text = cell.displayText;
-        minimum = math.max(minimum,
-            compact ? advance(text, body, bold: bold) : longestWord(text, body, bold: bold));
+        // Short values are measured generously so Word never has to break a
+        // page range at its dash.
+        minimum = math.max(minimum, longestWord(text, body, bold: bold || compact));
         preferred = math.max(preferred, advance(text, body, bold: bold));
         final secondary = cell.secondary;
         if (secondary != null) {
