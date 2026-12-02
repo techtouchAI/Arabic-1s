@@ -210,8 +210,9 @@ CONTENT_STEP = {
 }
 
 # Steps taught in each session when a plan spans ``n`` lessons (السقف الزمني).
-# Step «التمهيد» always opens a session in its own sheet field; it is listed
-# here only when textbook content (the unit opener) belongs to it.
+# Step «التمهيد» always opens a session in its own sheet field (``warmup``), so
+# «العرض» of every sheet starts at step ٢. It is listed for reading only so the
+# unit opener of the textbook joins the warm-up of the lesson's first session.
 SESSION_STEPS = {
     'reading': {
         1: [['tamhid', 'model', 'silent', 'vocab', 'loud', 'analysis', 'homework']],
@@ -329,10 +330,13 @@ def _session(plan_id: str, step_ids: list[str], roles: dict[str, list[dict]], wa
     mapping = CONTENT_STEP[plan_id]
     position = {step['id']: index + 1 for index, step in enumerate(plan['steps'])}
     steps = []
+    warmup_content: list[dict] = []
     for step_id in step_ids:
         step = next(s for s in plan['steps'] if s['id'] == step_id)
         content = [ref for role, target in mapping.items() if target == step_id for ref in roles.get(role, [])]
-        if step_id == 'tamhid' and not content:
+        if step_id == 'tamhid':
+            # The warm-up has its own sheet field; its textbook text goes there.
+            warmup_content.extend(content)
             continue
         steps.append({
             'plan': plan_id,
@@ -352,6 +356,7 @@ def _session(plan_id: str, step_ids: list[str], roles: dict[str, list[dict]], wa
         # follow-up session opens with the plan's first step.
         'warmup': ' '.join(unit_warmup) if first and unit_warmup else tamhid['text'] or tamhid['label'],
         'warmupSource': 'unit' if first and unit_warmup else 'plan',
+        'warmupContent': warmup_content,
         'aids': ' '.join(walk.get('aids') or []) or plan['aids'],
         'aidsSource': 'unit' if walk.get('aids') else 'plan',
         'steps': steps,
@@ -403,6 +408,7 @@ def _merge(first: dict, second: dict) -> dict:
         'secondaryPlan': second['plan'],
         'warmup': first['warmup'],
         'warmupSource': first['warmupSource'],
+        'warmupContent': first['warmupContent'] + second['warmupContent'],
         'aids': first['aids'],
         'aidsSource': first['aidsSource'],
         'steps': first['steps'] + second['steps'],

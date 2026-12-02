@@ -106,6 +106,22 @@ class TeacherGuidePlanTest(unittest.TestCase):
                 for method, method_sessions in lesson.get('methods', {}).items():
                     self.assertEqual(len(method_sessions), lesson['lessons'], f'{unit_id} {method}')
 
+    def test_presentation_starts_at_step_two_on_every_sheet(self):
+        # «التمهيد» has its own sheet field, so no sheet repeats it in «العرض»;
+        # the unit opener of the textbook joins the first reading warm-up.
+        for unit_id, unit in self.units.items():
+            for lesson in unit['lessons']:
+                for sessions in [lesson['sessions'], *lesson.get('methods', {}).values()]:
+                    for index, session in enumerate(sessions):
+                        self.assertTrue(session['steps'], f'{unit_id} {lesson["kind"]}')
+                        self.assertGreaterEqual(min(s['number'] for s in session['steps']), 2,
+                                                f'{unit_id} {lesson["kind"]} {index}')
+                        if session['warmupContent']:
+                            self.assertEqual((lesson['kind'], index), ('reading', 0), unit_id)
+            reading = next(l for l in unit['lessons'] if l['kind'] == 'reading')
+            opener = [t['id'] for t in self.curriculum[unit_id]['topics'] if t['category'] == 'opener']
+            self.assertEqual([r['topicId'] for r in reading['sessions'][0]['warmupContent']], opener, unit_id)
+
     def test_every_textbook_fragment_is_placed_exactly_once(self):
         kinds = {'opener': 'reading', 'reading': 'reading', 'grammar': 'grammar', 'orthography': 'orthography',
                  'expression': 'expression', 'evaluative': 'evaluative'}
@@ -115,15 +131,16 @@ class TeacherGuidePlanTest(unittest.TestCase):
                 for lesson in unit['lessons']:
                     sessions = lesson['methods'][method] if lesson['kind'] == 'grammar' else lesson['sessions']
                     for session in sessions:
-                        for step in session['steps']:
-                            for ref in step['content']:
-                                for i in range(ref['bulletStart'], ref['bulletEnd']):
-                                    key = (ref['topicId'], 'b', i)
-                                    seen[key] = seen.get(key, 0) + 1
-                                if ref['listItems']:
-                                    seen[(ref['topicId'], 'list')] = seen.get((ref['topicId'], 'list'), 0) + 1
-                                if ref['taqwim']:
-                                    seen[(ref['topicId'], 'taqwim')] = seen.get((ref['topicId'], 'taqwim'), 0) + 1
+                        refs = list(session['warmupContent'])
+                        refs += [ref for step in session['steps'] for ref in step['content']]
+                        for ref in refs:
+                            for i in range(ref['bulletStart'], ref['bulletEnd']):
+                                key = (ref['topicId'], 'b', i)
+                                seen[key] = seen.get(key, 0) + 1
+                            if ref['listItems']:
+                                seen[(ref['topicId'], 'list')] = seen.get((ref['topicId'], 'list'), 0) + 1
+                            if ref['taqwim']:
+                                seen[(ref['topicId'], 'taqwim')] = seen.get((ref['topicId'], 'taqwim'), 0) + 1
                 expected = set()
                 for topic in self.curriculum[unit_id]['topics']:
                     if topic['category'] not in kinds:
@@ -177,7 +194,8 @@ class TeacherGuidePlanTest(unittest.TestCase):
     def test_session_structure_matches_the_guide_plans(self):
         p1u1 = {l['kind']: l for l in self.units['p1-u1']['lessons']}
         reading = p1u1['reading']['sessions']
-        self.assertEqual([s['number'] for s in reading[0]['steps']], [1, 2, 3, 4])
+        self.assertEqual([s['number'] for s in reading[0]['steps']], [2, 3, 4])
+        self.assertEqual(reading[0]['warmupContent'][0]['topicId'], 't1')
         self.assertEqual([s['number'] for s in reading[1]['steps']], [5, 6, 7])
         self.assertIn('مهّد للفكرة الرئيسة', reading[0]['unitWarmup'][0])
         self.assertEqual(reading[1]['homework'], 'يطلب المدرس إلى طلبته حل التمرينات الخاصة بالموضوع')

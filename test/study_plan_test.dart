@@ -97,6 +97,12 @@ void main() {
       for (final part in CurriculumPart.values) {
         final entries = buildDefaultDailyPlan(content.library, part);
         expect(entries, hasLength(expectedDailySheets(part)), reason: part.name);
+        // «التمهيد» has its own field, so «العرض» starts at step ٢ on every sheet.
+        final guideEntries = entries.where((e) =>
+            !e.id.startsWith('daily-intro-') && !e.id.startsWith('daily-orthography-expression-'));
+        for (final entry in guideEntries) {
+          expect(entry.content, isNot(contains('\n\n١- ')), reason: entry.id);
+        }
         expect(entries.map((entry) => entry.id).toSet().length, entries.length);
         for (final unit in content.library.unitsForPart(part)) {
           final plan = content.library.guidePlan.unitPlan(unit.id)!;
@@ -122,7 +128,7 @@ void main() {
           for (final unit in content.library.unitsForPart(part)) {
             final text = entries
                 .where((e) => e.id.startsWith('daily-${unit.id}-'))
-                .map((e) => e.content)
+                .map((e) => '${e.warmup}\n${e.content}')
                 .join('\n');
             for (final topic in unit.topics.where((t) => guideCategories.contains(t.category))) {
               for (final bullet in topic.bullets.where((s) => s.trim().isNotEmpty)) {
@@ -164,6 +170,8 @@ void main() {
       expect(reading1.generalGoals, plans['reading']!.generalGoals);
       expect(reading1.content, startsWith('خطة لتدريس المطالعة بالأسلوب التكاملي (دليل المدرس ص ٢٣)'));
       expect(reading1.content, contains('٢- قراءة المدرس الأنموذجية'));
+      expect(reading1.content, isNot(contains('١- التمهيد')));
+      expect(reading1.warmup, contains('من الكتاب المدرسي (افتتاح الوحدة):'));
       expect(reading1.content, contains('٤- شرح المفردات اللغوية'));
       expect(reading1.content, isNot(contains('٥- القراءة الجهرية للطلبة')));
       expect(reading2.content, contains('٥- القراءة الجهرية للطلبة'));

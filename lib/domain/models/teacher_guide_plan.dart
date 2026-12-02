@@ -166,6 +166,7 @@ class GuideSession {
     this.secondaryPlan,
     this.warmup = '',
     this.unitWarmup = const <String>[],
+    this.warmupContent = const <GuideContentRef>[],
     this.aids = '',
     this.steps = const <GuideSessionStep>[],
     this.homework = '',
@@ -178,6 +179,10 @@ class GuideSession {
         warmup: (json['warmup'] as String?) ?? '',
         unitWarmup: List<String>.unmodifiable(
             ((json['unitWarmup'] as List<dynamic>?) ?? const <dynamic>[]).cast<String>()),
+        warmupContent: List<GuideContentRef>.unmodifiable(
+          ((json['warmupContent'] as List<dynamic>?) ?? const <dynamic>[])
+              .map((e) => GuideContentRef.fromJson(e as Map<String, dynamic>)),
+        ),
         aids: (json['aids'] as String?) ?? '',
         steps: List<GuideSessionStep>.unmodifiable(
           ((json['steps'] as List<dynamic>?) ?? const <dynamic>[])
@@ -199,6 +204,10 @@ class GuideSession {
 
   /// The unit's «التمهيد» guidance, on the unit's first reading session.
   final List<String> unitWarmup;
+
+  /// Textbook text that belongs to the warm-up (the unit opener, on the
+  /// lesson's first reading session).
+  final List<GuideContentRef> warmupContent;
   final String aids;
   final List<GuideSessionStep> steps;
   final String homework;

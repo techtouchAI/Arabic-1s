@@ -1219,7 +1219,7 @@ DailyPlanEntry guideSessionEntry({
       if (secondary != null && secondary.generalGoals != plan?.generalGoals) secondary.generalGoals,
     ], '\n'),
     specificGoal: guideSpecificGoal(plan, lesson),
-    warmup: guideSessionWarmup(session),
+    warmup: guideSessionWarmup(unit, session),
     aids: session.aids,
     content: composeGuideSessionContent(
       guide: guide,
@@ -1274,14 +1274,23 @@ String guideSpecificGoal(GuideTeachingPlan? plan, TeacherGuideLesson lesson) {
 }
 
 /// التمهيد of a session: the lesson's own warm-up from the guide, followed on
-/// the unit's first reading session by the unit's «التمهيد» guidance.
-String guideSessionWarmup(GuideSession session) {
-  if (session.unitWarmup.isEmpty) {
-    return session.warmup;
+/// the unit's first reading session by the unit's «التمهيد» guidance and the
+/// textbook's unit opener, so that «العرض» starts at step ٢ on every sheet.
+String guideSessionWarmup(Unit unit, GuideSession session) {
+  final buffer = StringBuffer(session.warmup);
+  if (session.unitWarmup.isNotEmpty) {
+    buffer.write('\nتمهيد الوحدة (دليل المدرس):');
+    for (final line in session.unitWarmup) {
+      buffer.write('\n- $line');
+    }
   }
-  final buffer = StringBuffer(session.warmup)..write('\nتمهيد الوحدة (دليل المدرس):');
-  for (final line in session.unitWarmup) {
-    buffer.write('\n- $line');
+  final textbook = <String>[
+    for (final ref in session.warmupContent) composeTopicFragment(unit, ref),
+  ].where((part) => part.isNotEmpty).toList(growable: false);
+  if (textbook.isNotEmpty) {
+    buffer
+      ..write('\nمن الكتاب المدرسي (افتتاح الوحدة):\n')
+      ..write(textbook.join('\n\n'));
   }
   return buffer.toString();
 }
