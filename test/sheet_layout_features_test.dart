@@ -401,10 +401,10 @@ void main() {
   group('Word exports (2a/2b/2c)', () {
     test('plan Word carries frame, tight margin and the furniture line',
         () async {
-      final framed = StudyPlans(
-        annualRows: const [],
-        dailyEntries: const <DailyPlanEntry>[_entry],
-        settings: const StudyPlanSettings(
+      const framed = StudyPlans(
+        annualRows: <AnnualPlanRow>[],
+        dailyEntries: <DailyPlanEntry>[_entry],
+        settings: StudyPlanSettings(
           pageFrame: true,
           marginPreset: SheetMarginPreset.tight,
         ),
@@ -427,10 +427,10 @@ void main() {
 
       // Defaults: no frame, classic 720twips margin, no furniture.
       final plain = wordDocument(await PrintDocumentExporter.plan(
-        StudyPlans(
-          annualRows: const [],
-          dailyEntries: const <DailyPlanEntry>[_entry],
-          settings: const StudyPlanSettings(),
+        const StudyPlans(
+          annualRows: <AnnualPlanRow>[],
+          dailyEntries: <DailyPlanEntry>[_entry],
+          settings: StudyPlanSettings(),
         ),
         StudyPlanMode.daily,
         bundle: DiskAssetBundle(),

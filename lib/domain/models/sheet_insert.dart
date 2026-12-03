@@ -45,7 +45,7 @@ class SheetInsert {
   const SheetInsert({
     required this.id,
     required this.kind,
-    this.shape,
+    this.shape = SheetShape.rectangle,
     this.imagePath = '',
     this.widthPt = 160,
     this.heightPt = 60,

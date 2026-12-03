@@ -322,7 +322,7 @@ class _Composer {
   final List<PlanSheetRegion> _regions = <PlanSheetRegion>[];
   ui.PictureRecorder? _recorder;
   ui.Canvas? _canvas;
-  double _cursor = margin;
+  double _cursor = defaultMargin;
   int _pageNumber;
 
   /// Region target of the content currently being drawn.
@@ -332,7 +332,7 @@ class _Composer {
   void Function()? _pageDecorator;
 
   /// First content offset below the repeated page furniture.
-  double _contentTop = margin;
+  double _contentTop = defaultMargin;
 
   /// Whether automatic page breaks draw the daily footer. Annual pages get
   /// their «page N of M» footers after the whole table is laid out.
@@ -973,7 +973,7 @@ class _Composer {
             ..color = rule..style = ui.PaintingStyle.stroke..strokeWidth = 0.5);
           canvas.drawRect(ui.Rect.fromLTWH(margin + _width - 3, _cursor, 3, bannerHeight),
               ui.Paint()..color = teal);
-          const left = margin + _cellPadX;
+          final left = margin + _cellPadX;
           canvas.drawParagraph(banner.paragraph, ui.Offset(left, _cursor + headPad));
           _recordAllLines(banner, left, _cursor + headPad);
           _cursor += bannerHeight;
@@ -1040,6 +1040,7 @@ class _Composer {
       final height = image.height * scale;
       canvas.drawImageRect(
         image,
+        ui.Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
         ui.Rect.fromLTWH(
           rect.center.dx - width / 2,
           rect.center.dy - height / 2,

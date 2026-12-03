@@ -211,7 +211,7 @@ abstract final class QuestionPrinter {
     final marginPt = plan.settings.marginPreset.resolve(current: 32);
     final drawFrame = plan.settings.pageFrame;
     // Inserts are pictures: rasterize them before building the sync tree.
-    final insertImages = <(SheetInsert, Uint8List)>[];
+    final insertImages = <(SheetInsert, List<int>)>[];
     for (final insert in plan.settings.inserts) {
       if (!insert.isValid) continue;
       insertImages.add((insert, await renderSheetInsertPng(insert)));

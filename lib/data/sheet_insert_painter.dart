@@ -179,6 +179,7 @@ Future<List<int>> renderSheetInsertPng(SheetInsert insert) async {
     final drawHeight = photo.height * fit;
     canvas.drawImageRect(
       photo,
+      ui.Rect.fromLTWH(0, 0, photo.width.toDouble(), photo.height.toDouble()),
       ui.Rect.fromLTWH(
         (widthPt - drawWidth) / 2,
         (heightPt - drawHeight) / 2,
