@@ -306,7 +306,7 @@ abstract final class QuestionPrinter {
             widgets.add(pw.SizedBox(height: 8));
             widgets.add(pw.Center(
               child: pw.Image(
-                pw.MemoryImage(png),
+                pw.MemoryImage(Uint8List.fromList(png)),
                 width: insert.widthPt,
                 height: insert.heightPt,
                 fit: pw.BoxFit.contain,

@@ -264,7 +264,7 @@ void main() {
         home: Scaffold(body: UnderlineRichText('نَصّ _متسطر_ هنا')),
       ));
       final text = tester.widget<Text>(find.byType(Text));
-      final root = text.text as TextSpan;
+      final root = text.textSpan! as TextSpan;
       final underlined = root.children!.whereType<TextSpan>().firstWhere(
           (span) => span.style?.decoration == TextDecoration.underline);
       expect(underlined.style!.decorationThickness, 1.0);
@@ -300,7 +300,7 @@ void main() {
       final second = find.widgetWithText(ChoiceChip, 'الدور الثاني');
       for (var i = 0; i < 40 && !tester.any(second); i++) {
         final scrollables = find.byType(Scrollable);
-        final count = tester.widgetCount(scrollables);
+        final count = scrollables.evaluate().length;
         for (var index = 0; index < count && !tester.any(second); index++) {
           await tester.drag(scrollables.at(index), const Offset(0, -450));
           await tester.pump(const Duration(milliseconds: 20));
@@ -387,7 +387,7 @@ void main() {
       final card = find.byKey(const ValueKey<String>('developer-info-panel'));
       for (var i = 0; i < 40 && !tester.any(card); i++) {
         final scrollables = find.byType(Scrollable);
-        final count = tester.widgetCount(scrollables);
+        final count = scrollables.evaluate().length;
         for (var index = 0; index < count && !tester.any(card); index++) {
           await tester.drag(scrollables.at(index), const Offset(0, -500));
           await tester.pump(const Duration(milliseconds: 20));
