@@ -103,9 +103,13 @@ jobs:
         env:
           DAILY_PDF_FIXTURES: ${{ runner.temp }}/daily-pdf-review
         run: flutter test test/daily_pdf_fixture_test.dart
+      - name: Install poppler-utils
+        timeout-minutes: 10
+        uses: ./.github/actions/apt-install
+        with:
+          packages: poppler-utils
       - name: Record legacy text-extraction diagnostics (not an acceptance gate)
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
           python3 -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2 pypdf==5.9.0
           set +e
           python3 tools/analyze_daily_pdf_structure.py "$RUNNER_TEMP/daily-pdf-review/single.pdf" "$RUNNER_TEMP/daily-pdf-review/structure.json"
@@ -137,13 +141,16 @@ jobs:
         run: |
           curl -fL --retry 3 -o /tmp/flutter.tar.xz "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
           tar xf /tmp/flutter.tar.xz -C "$HOME"
-      - name: Configure Flutter and LibreOffice
+      - name: Install LibreOffice Writer
         timeout-minutes: 12
+        uses: ./.github/actions/apt-install
+        with:
+          packages: libreoffice-writer
+      - name: Configure Flutter and fonts
+        timeout-minutes: 5
         run: |
           echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
           git config --global --add safe.directory "$HOME/flutter"
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq libreoffice-writer
           python3 -m pip install --quiet pymupdf==1.25.5
           mkdir -p "$HOME/.local/share/fonts/bayan"
           cp assets/fonts/*.ttf "$HOME/.local/share/fonts/bayan/"
@@ -179,10 +186,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Install poppler-utils
+        timeout-minutes: 10
+        uses: ./.github/actions/apt-install
+        with:
+          packages: poppler-utils
       - name: Install PDF lab dependencies
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq poppler-utils
           python -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2 pypdf==5.9.0 fonttools==4.60.1 uharfbuzz==0.57.0 skia-pathops==0.8.0.post2 python-bidi==0.6.7 Pillow==11.3.0
       - name: Test PDF lab invariants
         run: python -m unittest discover -s tools -p 'test_pdf*lab.py' -v
@@ -205,7 +215,12 @@ jobs:
       - name: Isolate mark geometry from Unicode mapping
         run: python tools/pdf_mark_composite_lab.py --out "$RUNNER_TEMP/pdf-representation-lab/mark-composite"
       - name: Install desktop viewer automation
-        run: sudo apt-get install -y -qq xvfb openbox xdotool xclip scrot dbus-x11 evince mupdf libgl1-mesa-dri
+        timeout-minutes: 10
+        uses: ./.github/actions/apt-install
+        with:
+          # The package lists were refreshed by the poppler-utils step.
+          update: 'false'
+          packages: xvfb openbox xdotool xclip scrot dbus-x11 evince mupdf libgl1-mesa-dri
       - name: Exercise mouse selection and clipboard in actual viewers
         run: |
           xvfb-run -a -s '-screen 0 1600x1200x24' dbus-run-session -- python tools/pdf_interactive_lab.py \
@@ -263,9 +278,13 @@ jobs:
             python3 tools/ci_report.py log "$RUNNER_TEMP/native-fixture.log"
           fi
           exit $status
+      - name: Install poppler-utils
+        timeout-minutes: 10
+        uses: ./.github/actions/apt-install
+        with:
+          packages: poppler-utils
       - name: Record legacy text-extraction diagnostics (not an acceptance gate)
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
           python3 -m pip install --quiet pymupdf==1.25.5 pypdfium2==5.15.2
           set +e
           python3 tools/analyze_native_pdf_structure.py "$RUNNER_TEMP/native-daily-pdf/single.pdf" "$RUNNER_TEMP/native-daily-pdf/structure.json"
