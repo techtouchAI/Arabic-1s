@@ -51,25 +51,25 @@ void drawSheetInsert(ui.Canvas canvas, ui.Rect rect, SheetInsert insert) {
       _arrowHead(canvas, paint,
         tip: ui.Offset(right, cy),
         from: ui.Offset(left, cy),
-        axis: ui.Offset(1, 0),
+        axis: const ui.Offset(1, 0),
         size: math.min(rect.height * 0.45, rect.width * 0.3));
     case SheetShape.arrowLeft:
       _arrowHead(canvas, paint,
         tip: ui.Offset(left, cy),
         from: ui.Offset(right, cy),
-        axis: ui.Offset(-1, 0),
+        axis: const ui.Offset(-1, 0),
         size: math.min(rect.height * 0.45, rect.width * 0.3));
     case SheetShape.arrowUp:
       _arrowHead(canvas, paint,
         tip: ui.Offset(cx, top),
         from: ui.Offset(cx, bottom),
-        axis: ui.Offset(0, -1),
+        axis: const ui.Offset(0, -1),
         size: math.min(rect.width * 0.45, rect.height * 0.3));
     case SheetShape.arrowDown:
       _arrowHead(canvas, paint,
         tip: ui.Offset(cx, bottom),
         from: ui.Offset(cx, top),
-        axis: ui.Offset(0, 1),
+        axis: const ui.Offset(0, 1),
         size: math.min(rect.width * 0.45, rect.height * 0.3));
     case SheetShape.flowDecision:
       final path = ui.Path()
