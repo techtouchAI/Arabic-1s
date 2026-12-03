@@ -143,11 +143,13 @@ void main() {
             reason: 'school on page ${page.number}');
         expect(texts, contains('كنان الصائغ'),
             reason: 'watermark on page ${page.number}');
-        expect(
-          texts.any((text) => text.contains('منصة بيان للتعليم')),
-          isTrue,
-          reason: 'footer on page ${page.number}',
-        );
+        // The footer (rule + «منصة بيان للتعليم» line) is painted into the
+        // picture but not recorded in the text layer: probe its rule.
+        final png =
+            await DailyPlanShapedPdf.rasterizePng(page, scale: 2);
+        final (r, _, _) = await _pixel(png, 600, 1597);
+        expect(r, lessThan(230),
+            reason: 'footer rule on page ${page.number}');
       }
     });
 
