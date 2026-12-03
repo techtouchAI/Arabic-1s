@@ -81,6 +81,7 @@ AppState createTestAppState({
   double textScale = 1.0,
   SavedExamLibrary? savedExams,
   ExamGenerationHistory? examGenerationHistory,
+  bool developerInfoSeen = true,
 }) {
   final content = loadTestContentSync();
   final initial = StudyProgress(
@@ -91,6 +92,9 @@ AppState createTestAppState({
       schoolName: schoolName,
     ),
     textScale: textScale,
+    // Flow tests interact with the shell directly; the one-time developer
+    // dialog is covered by its own test with the flag off.
+    developerInfoSeen: developerInfoSeen,
   );
   return AppState(
     library: content.library,

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/local/progress_store.dart';
 import '../../data/local/saved_exam_store.dart';
+import '../../data/sheet_insert_image_cache.dart';
 import '../../domain/models/exam_paper.dart';
 import '../../domain/models/library.dart';
 import '../../domain/models/progress.dart';
@@ -230,9 +231,17 @@ class AppState extends ChangeNotifier {
       themeMode: _progress.themeMode,
       textScale: _progress.textScale,
       appFont: _progress.appFont,
+      // The one-time developer dialog stays dismissed after a reset.
+      developerInfoSeen: _progress.developerInfoSeen,
     );
     notifyListeners();
     await _store.write(_progress);
+  }
+
+  /// Marks the one-time developer-info dialog as dismissed and persists it.
+  void markDeveloperInfoSeen() {
+    if (_progress.developerInfoSeen) return;
+    _update(_progress.copyWith(developerInfoSeen: true));
   }
 
   void _update(StudyProgress next) {
@@ -266,6 +275,9 @@ class AppState extends ChangeNotifier {
   Future<StudyPlanService> initStudyPlans() async {
     final service = studyPlans;
     await service.load();
+    // Decode any saved insert pictures once so the first composed sheet
+    // already shows them instead of placeholders.
+    await SheetInsertImageCache.warm(service.plans.settings.inserts);
     notifyListeners();
     return service;
   }

@@ -24,8 +24,11 @@ import '../domain/models/annual_plan_table.dart';
 import '../domain/models/daily_plan_document.dart';
 import '../domain/models/question_print_settings.dart';
 import '../domain/models/study_plan.dart';
+import '../domain/models/sheet_insert.dart';
 import '../domain/services/pdf_page_balance.dart';
 import '../domain/services/table_column_fit.dart';
+import 'sheet_insert_image_cache.dart';
+import 'sheet_insert_painter.dart';
 
 /// Font families used to compose a sheet.
 ///
@@ -153,13 +156,26 @@ void disposePlanPages(Iterable<PlanSheetPage> pages) {
 abstract final class PlanSheetComposer {
   /// Every page of one daily topic sheet. Long fields continue on following
   /// pages at line boundaries exactly as in the PDF.
+  ///
+  /// [teacherName] is also printed on every content page as the top
+  /// furniture line together with [schoolName] (teacher at the right edge,
+  /// school at the left). Blank values print no corresponding line.
   static List<PlanSheetPage> dailyTopic({
     required DailyPlanEntry entry,
     required StudyPlanSettings settings,
     required PlanTypeface typeface,
+    String? teacherName,
+    String? schoolName,
     int firstPageNumber = 1,
   }) =>
-      _compose(settings, typeface, firstPageNumber, (c) => c.topic(entry));
+      _compose(
+        settings,
+        typeface,
+        firstPageNumber,
+        (c) => c.topic(entry),
+        teacherName: teacherName,
+        schoolName: schoolName,
+      );
 
   /// The daily-plan cover page (it has no footer but consumes a number).
   static List<PlanSheetPage> dailyCover({
@@ -174,18 +190,37 @@ abstract final class PlanSheetComposer {
   static List<PlanSheetPage> dailyEmpty({
     required StudyPlanSettings settings,
     required PlanTypeface typeface,
+    String? teacherName,
+    String? schoolName,
     int firstPageNumber = 1,
   }) =>
-      _compose(settings, typeface, firstPageNumber, (c) => c.emptyDaily());
+      _compose(
+        settings,
+        typeface,
+        firstPageNumber,
+        (c) => c.emptyDaily(),
+        teacherName: teacherName,
+        schoolName: schoolName,
+      );
 
   /// The complete annual plan: title band and column header repeated on
   /// every page, section rows, zebra-striped unit rows and a totals band.
+  /// [teacherName] prints on the title band and on the top furniture line
+  /// together with [schoolName].
   static List<PlanSheetPage> annual({
     required StudyPlans plans,
     required PlanTypeface typeface,
     String? teacherName,
+    String? schoolName,
   }) =>
-      _compose(plans.settings, typeface, 1, (c) => c.annual(plans, teacherName));
+      _compose(
+        plans.settings,
+        typeface,
+        1,
+        (c) => c.annual(plans, teacherName),
+        teacherName: teacherName,
+        schoolName: schoolName,
+      );
 
   /// Widths, in PDF points, of the visible annual columns on the A4 sheet,
   /// fitted to the text measured with the real shaped fonts. The Word export
@@ -207,12 +242,20 @@ abstract final class PlanSheetComposer {
     StudyPlanSettings settings,
     PlanTypeface typeface,
     int firstPageNumber,
-    void Function(_Composer composer) body,
-  ) {
+    void Function(_Composer composer) body, {
+    String? teacherName,
+    String? schoolName,
+  }) {
     if (!settings.isValid) {
       throw ArgumentError.value(settings, 'settings', 'Invalid plan settings');
     }
-    final composer = _Composer(settings, typeface, firstPageNumber);
+    final composer = _Composer(
+      settings,
+      typeface,
+      firstPageNumber,
+      teacherName: teacherName,
+      schoolName: schoolName,
+    );
     try {
       body(composer);
       return List<PlanSheetPage>.unmodifiable(composer._pages);
@@ -241,15 +284,26 @@ class _Shaped {
 }
 
 class _Composer {
-  _Composer(this.settings, this.typeface, int firstPageNumber)
-      : _pageNumber = firstPageNumber - 1;
+  _Composer(
+    this.settings,
+    this.typeface,
+    int firstPageNumber, {
+    this.teacherName,
+    this.schoolName,
+  }) : _pageNumber = firstPageNumber - 1;
 
   final StudyPlanSettings settings;
   final PlanTypeface typeface;
 
+  /// Teacher and school of the sheet's furniture line and watermark.
+  final String? teacherName;
+  final String? schoolName;
+
   static final double pageWidth = PlanSheetPage.width;
   static final double pageHeight = PlanSheetPage.height;
-  static const double margin = 28;
+
+  /// Classic A4 content margin kept by [SheetMarginPreset.auto].
+  static const double defaultMargin = 28;
   static const double footerSpace = 24;
   static const ui.Color ink = ui.Color(0xff232229);
   static const ui.Color red = ui.Color(0xff9e3b26);
@@ -283,6 +337,9 @@ class _Composer {
   /// Whether automatic page breaks draw the daily footer. Annual pages get
   /// their «page N of M» footers after the whole table is laid out.
   bool _breakFooter = true;
+
+  /// Page margin in PDF points; the auto preset keeps [defaultMargin].
+  double get margin => settings.marginPreset.resolve(current: defaultMargin);
 
   double get _width => pageWidth - 2 * margin;
   double get _bottom => pageHeight - margin - footerSpace;
@@ -328,17 +385,107 @@ class _Composer {
 
   // ---- Pages ----------------------------------------------------------------
 
-  void _startPage() {
+  void _startPage({bool furniture = true}) {
     _pageNumber++;
     _cursor = margin;
     _lines.clear();
     _regions.clear();
     final recorder = ui.PictureRecorder();
     _recorder = recorder;
-    _canvas = ui.Canvas(recorder, _pageRect)
+    final canvas = ui.Canvas(recorder, _pageRect)
       ..drawRect(_pageRect, ui.Paint()..color = paper);
+    _canvas = canvas;
+    if (furniture) {
+      _drawPageFrame(canvas);
+      _drawWatermark();
+      _drawFurnitureLine();
+    }
     _pageDecorator?.call();
     _contentTop = _cursor;
+  }
+
+  /// Hairline frame along the page margins, drawn outside the content box
+  /// so content never sits on the border (opt-in via `pageFrame`).
+  void _drawPageFrame(ui.Canvas canvas) {
+    if (!settings.pageFrame) return;
+    const inset = 4.0;
+    final rect = ui.Rect.fromLTWH(
+      margin - inset,
+      margin - inset,
+      pageWidth - 2 * (margin - inset),
+      pageHeight - 2 * (margin - inset),
+    );
+    canvas.drawRect(
+      rect,
+      ui.Paint()
+        ..style = ui.PaintingStyle.stroke
+        ..strokeWidth = 0.75
+        ..color = rule,
+    );
+  }
+
+  /// Very light teacher-name watermark centered on the page, drawn before
+  /// any content so it stays behind it and covers about half the width.
+  void _drawWatermark() {
+    final name = teacherName?.trim();
+    final canvas = _canvas;
+    if (name == null || name.isEmpty || canvas == null) return;
+    const color = ui.Color(0x14000000);
+    // Measure the natural width at a reference size, then scale the name
+    // to half the page width and center it in a page-wide box.
+    final probe = _paragraph(
+      <_Span>[_Span(name, color: color)],
+      width: pageWidth,
+      fontSize: 100,
+    );
+    final natural = probe.paragraph.maxIntrinsicWidth;
+    if (!(natural > 0)) return;
+    final size = 100 * (pageWidth * 0.5) / natural;
+    final shaped = _paragraph(
+      <_Span>[_Span(name, color: color)],
+      width: pageWidth,
+      fontSize: size,
+      align: ui.TextAlign.center,
+    );
+    final paragraph = shaped.paragraph;
+    final y = (pageHeight - paragraph.height) / 2;
+    canvas.drawParagraph(paragraph, ui.Offset(0, y));
+    _recordAllLines(shaped, 0, y);
+  }
+
+  /// Top furniture line: teacher at the right edge and school at the left
+  /// edge, sharing one baseline when both are present. Blank names print
+  /// nothing and consume no space, so sheets without a saved profile keep
+  /// their exact layout.
+  void _drawFurnitureLine() {
+    final teacher = teacherName?.trim() ?? '';
+    final school = schoolName?.trim() ?? '';
+    final canvas = _canvas;
+    if (canvas == null || (teacher.isEmpty && school.isEmpty)) return;
+    final size = _bodySize * 0.8;
+    if (teacher.isNotEmpty) {
+      final shaped = _paragraph(
+        <_Span>[_Span('الأستاذ: $teacher', color: muted)],
+        width: _width,
+        fontSize: size,
+        align: ui.TextAlign.right,
+      );
+      canvas.drawParagraph(shaped.paragraph, ui.Offset(margin, _cursor));
+      _recordAllLines(shaped, margin, _cursor);
+      _cursor += shaped.paragraph.height;
+    }
+    if (school.isNotEmpty) {
+      final shaped = _paragraph(
+        <_Span>[_Span(school, color: muted)],
+        width: _width,
+        fontSize: size,
+        align: ui.TextAlign.left,
+      );
+      canvas.drawParagraph(shaped.paragraph, ui.Offset(margin, _cursor));
+      _recordAllLines(shaped, margin, _cursor);
+      _cursor += shaped.paragraph.height;
+    }
+    _cursor += 4;
   }
 
   void _finishPage({bool footer = true}) {
@@ -532,10 +679,29 @@ class _Composer {
     _paragraph([_Span(value.isEmpty ? '—' : value)], width: _valueWidth, fontSize: _bodySize),
   );
 
-  double _fieldHeight(String label, String value) {
-    final (heading, body) = _fieldParagraphs(label, value);
-    return math.max(heading.paragraph.height, body.paragraph.height);
-  }
+  /// Height of a block field as [topic] actually draws it: one full-width
+  /// `label :- value` paragraph (metadata and focus still use [_field]).
+  double _fieldHeight(String label, String value) => _flowingFieldParagraph(label, value)
+      .paragraph.height;
+
+  _Shaped _flowingFieldParagraph(String label, String value) => _paragraph(
+        <_Span>[
+          _Span('$label :- ', bold: true, color: DailyPlanSheetStyle.label),
+          _Span(value.isEmpty ? '—' : value),
+        ],
+        width: _width,
+        fontSize: _bodySize,
+      );
+
+  /// Draws a block field as a flowing boxed paragraph: the colored title
+  /// and the value share one wrapping line flow at the sheet's full width,
+  /// exactly as the on-screen page shows them.
+  void _flowingField(String label, String value, {String? target}) =>
+      _within(target, () => _flowParagraph(
+            _flowingFieldParagraph(label, value),
+            gap: settings.rowSpacing,
+            boxed: true,
+          ));
 
   void _field(String label, String value, {String? target}) => _within(target, () {
     final (heading, body) = _fieldParagraphs(label, value);
@@ -600,7 +766,9 @@ class _Composer {
   });
 
   void cover(String? teacherName) {
-    _startPage();
+    // The cover carries its own double frame and teacher line, so it opts
+    // out of the shared page furniture.
+    _startPage(furniture: false);
     final canvas = _canvas!;
     final frame = ui.Paint()..color = red..style = ui.PaintingStyle.stroke..strokeWidth = 2;
     canvas.drawRect(ui.Rect.fromLTWH(32, 32, pageWidth - 64, pageHeight - 64), frame);
@@ -654,7 +822,11 @@ class _Composer {
           _text(block.text, isBold: true, color: DailyPlanSheetStyle.label,
               gap: 5, boxed: true, target: block.id);
         case DailyPlanBlockKind.field:
-          _field(block.label!, block.text, target: block.id);
+          // Block fields (الهدف الخاص، التمهيد، الوسائل، …) flow as one
+          // full-width paragraph under their title — the on-screen sheet's
+          // layout — instead of the metadata two-column field, so the
+          // content never sits far from its label.
+          _flowingField(block.label!, block.text, target: block.id);
         case DailyPlanBlockKind.displayHeading:
           // Keep the heading with the first two lines of the text it opens.
           final heading = _paragraph([_Span(block.text, bold: true)],
@@ -684,6 +856,7 @@ class _Composer {
               boxed: true, target: block.id);
       }
     }
+    _drawInserts();
     _finishPage();
   }
 
@@ -734,19 +907,23 @@ class _Composer {
 
     _pageDecorator = () {
       final canvas = _canvas!;
+      // The band starts below whatever furniture the page already drew
+      // (the teacher/school line), at the current cursor — the classic
+      // margin when no names are present.
+      final bandTop = _cursor;
       final bandHeight = 10 + title.paragraph.height + 4 + subtitle.paragraph.height + 10;
       canvas.drawRRect(
         ui.RRect.fromRectAndRadius(
-            ui.Rect.fromLTWH(margin, margin, _width, bandHeight), const ui.Radius.circular(6)),
+            ui.Rect.fromLTWH(margin, bandTop, _width, bandHeight), const ui.Radius.circular(6)),
         ui.Paint()..color = teal,
       );
-      const titleTop = margin + 10;
-      canvas.drawParagraph(title.paragraph, const ui.Offset(margin + 12, titleTop));
+      final titleTop = bandTop + 10;
+      canvas.drawParagraph(title.paragraph, ui.Offset(margin + 12, titleTop));
       _recordAllLines(title, margin + 12, titleTop);
       final subtitleTop = titleTop + title.paragraph.height + 4;
       canvas.drawParagraph(subtitle.paragraph, ui.Offset(margin + 12, subtitleTop));
       _recordAllLines(subtitle, margin + 12, subtitleTop);
-      _cursor = margin + bandHeight + 8;
+      _cursor = bandTop + bandHeight + 8;
       if (headers.isEmpty) return;
       final height = headerContent + 2 * headPad;
       canvas.drawRect(ui.Rect.fromLTWH(margin, _cursor, _width, height), ui.Paint()..color = teal);
@@ -822,10 +999,78 @@ class _Composer {
       _recordAllLines(summary, margin + 10, _cursor + pad);
       _cursor += height;
     }
+    _drawInserts();
     _finishPage(footer: false);
     _pageDecorator = null;
     _breakFooter = true;
     _annualFooters();
+  }
+
+  /// Draws the teacher's inserted pictures and shapes in flow after the
+  /// sheet content, breaking to a new page when one does not fit.
+  void _drawInserts() {
+    for (final insert in settings.inserts) {
+      if (!insert.isValid) continue;
+      final width = math.min(insert.widthPt, _width);
+      final height = insert.heightPt;
+      if (_cursor + height > _bottom + 0.001 && _cursor > _contentTop + 0.01) {
+        _newPage();
+      }
+      final x = margin + (_width - width) / 2;
+      final rect = ui.Rect.fromLTWH(x, _cursor, width, height);
+      if (insert.kind == SheetInsertKind.image) {
+        _drawInsertImage(insert, rect);
+      } else {
+        drawSheetInsert(_canvas!, rect, insert);
+      }
+      _cursor += height + settings.rowSpacing;
+    }
+  }
+
+  /// A picked picture: contain-fit inside its box, or a labelled placeholder
+  /// while the file has not been decoded yet (the preview recomposes as soon
+  /// as [SheetInsertImageCache] finishes loading it).
+  void _drawInsertImage(SheetInsert insert, ui.Rect rect) {
+    final canvas = _canvas;
+    if (canvas == null) return;
+    final image = SheetInsertImageCache.lookup(insert.id);
+    if (image != null) {
+      final scale = math.min(rect.width / image.width, rect.height / image.height);
+      final width = image.width * scale;
+      final height = image.height * scale;
+      canvas.drawImageRect(
+        image,
+        ui.Rect.fromLTWH(
+          rect.center.dx - width / 2,
+          rect.center.dy - height / 2,
+          width,
+          height,
+        ),
+        ui.Paint()..filterQuality = ui.FilterQuality.medium,
+      );
+      return;
+    }
+    canvas.drawRect(
+      rect,
+      ui.Paint()
+        ..style = ui.PaintingStyle.stroke
+        ..strokeWidth = 0.75
+        ..color = rule,
+    );
+    final missing = SheetInsertImageCache.isFailed(insert.id);
+    final label = _paragraph(
+      <_Span>[_Span(missing ? 'صورة غير متاحة' : 'صورة', color: muted)],
+      width: rect.width,
+      fontSize: _bodySize * 0.9,
+      align: ui.TextAlign.center,
+    );
+    canvas.drawParagraph(
+      label.paragraph,
+      ui.Offset(
+        rect.left,
+        rect.top + (rect.height - label.paragraph.height) / 2,
+      ),
+    );
   }
 
   /// Annual footers state the total page count, known only after layout.

@@ -10,9 +10,11 @@ import '../../data/local/question_pdf.dart';
 import '../../data/local/print_document_exporter.dart';
 import '../../data/local/exam_document_exporter.dart';
 import '../../domain/models/question_print_settings.dart';
+import '../../domain/models/sheet_insert.dart';
 import '../../domain/services/exam_bank_picker.dart';
 import '../../domain/services/question_print_plan.dart';
 import '../state/app_state.dart';
+import '../widgets/sheet_insert_controls.dart';
 import '../widgets/text_scale_controls.dart';
 
 typedef PrintQuestionsCallback = Future<void> Function(
@@ -50,6 +52,11 @@ class _QuestionPrintScreenState extends State<QuestionPrintScreen> {
   QuestionPrintMode _mode = QuestionPrintMode.questionsAnswers;
   bool _includeAnswers = true;
   bool _compactLines = false;
+  // Summary-only page furniture: hairline frame, margin preset and the
+  // inserted pictures/shapes (questions mode keeps its classic layout).
+  bool _pageFrame = false;
+  SheetMarginPreset _marginPreset = SheetMarginPreset.auto;
+  List<SheetInsert> _inserts = const <SheetInsert>[];
   final TextEditingController _bodySize = TextEditingController(
     text: '${QuestionPrintSettings.defaultBodyFontSize}',
   );
@@ -90,6 +97,9 @@ class _QuestionPrintScreenState extends State<QuestionPrintScreen> {
       headingFontSize: heading!,
       includeAnswers: _includeAnswers,
       compactLines: _compactLines,
+      pageFrame: _pageFrame,
+      marginPreset: _marginPreset,
+      inserts: _inserts,
     );
   }
 
@@ -471,6 +481,47 @@ class _QuestionPrintScreenState extends State<QuestionPrintScreen> {
                             ),
                           ],
                         ),
+                        if (!isQuestionsMode) ...<Widget>[
+                          const SizedBox(height: AppSpacing.md),
+                          Text(
+                            'إطار الصفحة والهوامش',
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Wrap(
+                            key: const ValueKey<String>('summary-margin-preset'),
+                            spacing: AppSpacing.sm,
+                            runSpacing: AppSpacing.sm,
+                            children: <Widget>[
+                              for (final preset in SheetMarginPreset.values)
+                                ChoiceChip(
+                                  label: Text(preset.label),
+                                  selected: _marginPreset == preset,
+                                  onSelected: (bool selected) {
+                                    if (selected) {
+                                      setState(() => _marginPreset = preset);
+                                    }
+                                  },
+                                ),
+                            ],
+                          ),
+                          SwitchListTile(
+                            key: const ValueKey<String>('summary-page-frame'),
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('رسم إطار على حواف الصفحة'),
+                            subtitle: const Text(
+                              'خط رفيع على حدود الهامش والمحتوى داخله.',
+                            ),
+                            value: _pageFrame,
+                            onChanged: (bool value) =>
+                                setState(() => _pageFrame = value),
+                          ),
+                          SheetInsertControls(
+                            inserts: _inserts,
+                            onChanged: (List<SheetInsert> next) =>
+                                setState(() => _inserts = next),
+                          ),
+                        ],
                       ],
                     ),
                   ),

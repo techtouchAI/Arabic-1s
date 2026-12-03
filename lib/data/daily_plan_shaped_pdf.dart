@@ -18,6 +18,7 @@ import 'package:pdf/widgets.dart' as pw;
 import '../domain/models/question_print_settings.dart';
 import '../domain/models/study_plan.dart';
 import 'plan_sheet_composer.dart';
+import 'sheet_insert_image_cache.dart';
 
 /// Builds daily- and annual-plan PDFs and page images with properly shaped
 /// Arabic and continuous text.
@@ -80,18 +81,28 @@ abstract final class DailyPlanShapedPdf {
     required bool cover,
     DailyPlanEntry? entry,
     String? teacherName,
+    String? schoolName,
     required bool Function(Uint8List png) onPage,
   }) async {
     if (!plans.settings.isValid) throw ArgumentError.value(plans.settings, 'settings');
     if (cover && entry != null) throw ArgumentError('A cover cannot contain a topic');
+    await SheetInsertImageCache.warm(plans.settings.inserts);
     final typeface = await ensureFonts(plans.settings.font, bundle);
     final pages = cover
         ? PlanSheetComposer.dailyCover(
             settings: plans.settings, typeface: typeface, teacherName: teacherName)
         : entry != null
             ? PlanSheetComposer.dailyTopic(
-                entry: entry, settings: plans.settings, typeface: typeface)
-            : PlanSheetComposer.dailyEmpty(settings: plans.settings, typeface: typeface);
+                entry: entry,
+                settings: plans.settings,
+                typeface: typeface,
+                teacherName: teacherName,
+                schoolName: schoolName)
+            : PlanSheetComposer.dailyEmpty(
+                settings: plans.settings,
+                typeface: typeface,
+                teacherName: teacherName,
+                schoolName: schoolName);
     await _emitPng(pages, onPage);
   }
 
@@ -113,8 +124,10 @@ abstract final class DailyPlanShapedPdf {
     required List<DailyPlanEntry> entries,
     required bool includeCover,
     String? teacherName,
+    String? schoolName,
   }) async {
     final settings = plans.settings;
+    await SheetInsertImageCache.warm(settings.inserts);
     final typeface = await ensureFonts(settings.font, bundle);
     final document = pw.Document(
       title: includeCover ? 'الخطة اليومية' : 'خطة يومية',
@@ -139,11 +152,22 @@ abstract final class DailyPlanShapedPdf {
     }
     if (entries.isEmpty) {
       await add(PlanSheetComposer.dailyEmpty(
-          settings: settings, typeface: typeface, firstPageNumber: next));
+        settings: settings,
+        typeface: typeface,
+        teacherName: teacherName,
+        schoolName: schoolName,
+        firstPageNumber: next,
+      ));
     } else {
       for (final entry in entries) {
         await add(PlanSheetComposer.dailyTopic(
-            entry: entry, settings: settings, typeface: typeface, firstPageNumber: next));
+          entry: entry,
+          settings: settings,
+          typeface: typeface,
+          teacherName: teacherName,
+          schoolName: schoolName,
+          firstPageNumber: next,
+        ));
       }
     }
     return document.save();
@@ -154,12 +178,19 @@ abstract final class DailyPlanShapedPdf {
     required StudyPlans plans,
     required AssetBundle bundle,
     String? teacherName,
+    String? schoolName,
   }) async {
     final settings = plans.settings;
+    await SheetInsertImageCache.warm(settings.inserts);
     final typeface = await ensureFonts(settings.font, bundle);
     final document = pw.Document(title: 'الخطة السنوية', author: 'منصة بيان للتعليم');
     final semanticFont = pw.Font.ttf(await bundle.load(settings.font.regularAsset));
-    final pages = PlanSheetComposer.annual(plans: plans, typeface: typeface, teacherName: teacherName);
+    final pages = PlanSheetComposer.annual(
+      plans: plans,
+      typeface: typeface,
+      teacherName: teacherName,
+      schoolName: schoolName,
+    );
     try {
       for (final page in pages) {
         await _addPage(document, page, semanticFont);

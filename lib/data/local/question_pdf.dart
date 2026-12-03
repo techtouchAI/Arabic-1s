@@ -6,8 +6,10 @@ import 'package:printing/printing.dart';
 import '../../core/utils/arabic_text.dart';
 import '../../domain/models/library.dart';
 import '../../domain/models/question_print_settings.dart';
+import '../../domain/models/sheet_insert.dart';
 import '../../domain/services/question_print_plan.dart';
 import '../../domain/services/textbook_review_plan.dart';
+import '../sheet_insert_painter.dart';
 import 'pdf_print_style.dart';
 
 abstract final class QuestionPrinter {
@@ -204,12 +206,43 @@ abstract final class QuestionPrinter {
       author: 'بَيَان — الأول المتوسط',
     );
 
+    // Margin preset (`auto` keeps the classic 32 pt) and the optional
+    // hairline frame drawn behind the content along the margins.
+    final marginPt = plan.settings.marginPreset.resolve(current: 32);
+    final drawFrame = plan.settings.pageFrame;
+    // Inserts are pictures: rasterize them before building the sync tree.
+    final insertImages = <(SheetInsert, Uint8List)>[];
+    for (final insert in plan.settings.inserts) {
+      if (!insert.isValid) continue;
+      insertImages.add((insert, await renderSheetInsertPng(insert)));
+    }
+
     doc.addPage(
       pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(32),
-        textDirection: pw.TextDirection.rtl,
-        theme: pw.ThemeData.withFont(base: regularFont, bold: boldFont),
+        pageTheme: pw.PageTheme(
+          pageFormat: PdfPageFormat.a4,
+          margin: pw.EdgeInsets.all(marginPt),
+          textDirection: pw.TextDirection.rtl,
+          theme: pw.ThemeData.withFont(base: regularFont, bold: boldFont),
+          buildBackground: drawFrame
+              ? (pw.Context ctx) => pw.CustomPaint(
+                    size: PdfPoint(
+                      PdfPageFormat.a4.width - 2 * marginPt,
+                      PdfPageFormat.a4.height - 2 * marginPt,
+                    ),
+                    painter: (PdfGraphics canvas, PdfPoint size) {
+                      const inset = 4.0;
+                      canvas
+                        ..setStrokeColor(
+                            const PdfColor(0.580, 0.639, 0.722))
+                        ..setLineWidth(0.75)
+                        ..drawRect(-inset, -inset, size.x + 2 * inset,
+                            size.y + 2 * inset)
+                        ..strokePath();
+                    },
+                  )
+              : null,
+        ),
         header: (pw.Context ctx) => pw.Container(
           margin: const pw.EdgeInsets.only(bottom: 12),
           padding: const pw.EdgeInsets.only(bottom: 8),
@@ -267,6 +300,18 @@ abstract final class QuestionPrinter {
                 widgets.add(pw.SizedBox(height: itemGap));
               }
             }
+          }
+
+          for (final (insert, png) in insertImages) {
+            widgets.add(pw.SizedBox(height: 8));
+            widgets.add(pw.Center(
+              child: pw.Image(
+                pw.MemoryImage(png),
+                width: insert.widthPt,
+                height: insert.heightPt,
+                fit: pw.BoxFit.contain,
+              ),
+            ));
           }
 
           return widgets;

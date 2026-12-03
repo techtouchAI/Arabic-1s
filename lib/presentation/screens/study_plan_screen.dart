@@ -21,6 +21,7 @@ import '../../core/utils/arabic_text.dart';
 import '../../core/widgets/app_page.dart';
 import '../../core/widgets/section_header.dart';
 import '../../data/plan_sheet_composer.dart';
+import '../../data/sheet_insert_image_cache.dart';
 import '../../data/study_plan_pdf.dart';
 import '../../data/local/print_document_exporter.dart';
 import '../../data/local/exam_document_exporter.dart';
@@ -86,6 +87,7 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
       final bytes = await StudyPlanPdf.buildPlanPdfBytes(
         mode: mode, plans: plans, bundle: rootBundle,
         teacherName: state.teacherProfile.teacherName,
+        schoolName: state.teacherProfile.schoolName,
       );
       final result = await PdfFileExporter.save(bytes, '${mode.id}_plan.pdf');
       if (mounted && result.kind != ExportOutcomeKind.cancelled) {
@@ -110,10 +112,15 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
     if (_printing || !AppScope.of(context).studyPlans.isLoaded) return;
     final plans = _plans;
     final mode = _mode;
-    final teacherName = AppScope.of(context).teacherProfile.teacherName;
+    final profile = AppScope.of(context).teacherProfile;
     setState(() => _printing = true);
     try {
-      final bytes = await PrintDocumentExporter.plan(plans, mode, teacherName: teacherName);
+      final bytes = await PrintDocumentExporter.plan(
+        plans,
+        mode,
+        teacherName: profile.teacherName,
+        schoolName: profile.schoolName,
+      );
       final result = await PrintDocumentExporter.share(bytes, '${mode.id}_plan.docx', mode.label);
       if (mounted && result.kind != ExportOutcomeKind.cancelled) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تجهيز ملف Word')));
@@ -561,6 +568,7 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
                           child: _AnnualPages(
                             plans: _plans,
                             teacherName: state.teacherProfile.teacherName,
+                            schoolName: state.teacherProfile.schoolName,
                             controller: _annualViewer,
                             onEditRow: (String rowId) {
                               for (final row in _plans.annualRows) {
@@ -593,12 +601,14 @@ class _AnnualPages extends StatelessWidget {
   const _AnnualPages({
     required this.plans,
     required this.teacherName,
+    required this.schoolName,
     required this.controller,
     required this.onEditRow,
   });
 
   final StudyPlans plans;
   final String teacherName;
+  final String schoolName;
   final PlanViewerController controller;
   final ValueChanged<String> onEditRow;
 
@@ -613,10 +623,14 @@ class _AnnualPages extends StatelessWidget {
         child: Stack(children: <Widget>[
           Positioned.fill(
             child: PlanSheetPages(
-              // The row list is replaced on every edit, so identity suffices.
-              inputs: (plans.annualRows, settings, typeface, teacherName),
+              // The row list is replaced on every edit, so identity suffices;
+              // the image-cache version recomposes once a picked picture
+              // finishes decoding.
+              inputs: (plans.annualRows, settings, typeface, teacherName,
+                  schoolName, SheetInsertImageCache.version),
               compose: () => PlanSheetComposer.annual(
-                plans: plans, typeface: typeface, teacherName: teacherName,
+                plans: plans, typeface: typeface,
+                teacherName: teacherName, schoolName: schoolName,
               ),
               builder: (BuildContext context, List<PlanSheetPage> pages) => PlanPageViewer(
                 pages: pages,

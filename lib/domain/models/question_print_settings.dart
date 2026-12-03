@@ -1,6 +1,8 @@
 /// Typography settings for printing unit questions & model answers as A4 PDF.
 library;
 
+import 'sheet_insert.dart';
+
 enum QuestionPrintFont {
   plex(
     'IBMPlexSansArabic',
@@ -60,6 +62,32 @@ enum QuestionPrintFont {
       };
 }
 
+/// Page-margin size offered for the plan sheets and the student summary.
+///
+/// [auto] keeps each renderer's current width (A4 composer 28pt, Word
+/// 720 twips, summary PDF 32pt); the other presets are fixed point sizes
+/// applied identically everywhere.
+enum SheetMarginPreset {
+  auto('تلقائي'),
+  normal('عادي'),
+  tight('ضيق'),
+  moderate('معتدل');
+
+  const SheetMarginPreset(this.label);
+
+  /// Short Arabic name shown on the margin chips.
+  final String label;
+
+  /// The margin in PDF points for this preset, keeping [current] when the
+  /// preset is [auto].
+  double resolve({required double current}) => switch (this) {
+        SheetMarginPreset.auto => current,
+        SheetMarginPreset.normal => 44,
+        SheetMarginPreset.tight => 16,
+        SheetMarginPreset.moderate => 36,
+      };
+}
+
 /// What the student-summary printer produces.
 enum QuestionPrintMode {
   /// Official-style questions with model answers underneath each question.
@@ -82,6 +110,9 @@ class QuestionPrintSettings {
     this.headingFontSize = defaultHeadingFontSize,
     this.includeAnswers = true,
     this.compactLines = false,
+    this.pageFrame = false,
+    this.marginPreset = SheetMarginPreset.auto,
+    this.inserts = const <SheetInsert>[],
   });
 
   static const int minFontSize = 9;
@@ -96,6 +127,16 @@ class QuestionPrintSettings {
 
   /// Tight line spacing for dense handouts; shared by both print modes.
   final bool compactLines;
+
+  /// Draw a hairline frame along the page margins (summary mode only).
+  final bool pageFrame;
+
+  /// Margin size of the summary pages (summary mode only).
+  final SheetMarginPreset marginPreset;
+
+  /// Pictures and shapes appended after the summary content
+  /// (summary mode only).
+  final List<SheetInsert> inserts;
 
   static bool isValidFontSize(int? value) =>
       value != null && value >= minFontSize && value <= maxFontSize;

@@ -42,12 +42,15 @@ class StudyPlanPdf {
   /// Renders [plans] for [mode] to A4 PDF bytes. Typography, spacing and
   /// column visibility come from the plan settings; an invalid setting is
   /// rejected before rendering so the printed sheet is never malformed.
-  /// [teacherName] is printed on the daily cover and the annual title band.
+  /// [teacherName] is printed on the daily cover, on the annual title band
+  /// and on the top furniture line of every content page together with
+  /// [schoolName] (teacher at the right edge, school at the left).
   static Future<Uint8List> buildPlanPdfBytes({
     required StudyPlanMode mode,
     required StudyPlans plans,
     required AssetBundle bundle,
     String? teacherName,
+    String? schoolName,
   }) async {
     _validate(plans.settings);
     if (mode == StudyPlanMode.daily) {
@@ -57,12 +60,14 @@ class StudyPlanPdf {
         entries: plans.dailyEntries,
         includeCover: true,
         teacherName: teacherName,
+        schoolName: schoolName,
       );
     }
     return DailyPlanShapedPdf.buildAnnual(
       plans: plans,
       bundle: bundle,
       teacherName: teacherName,
+      schoolName: schoolName,
     );
   }
 
@@ -72,6 +77,8 @@ class StudyPlanPdf {
     required DailyPlanEntry entry,
     required StudyPlans plans,
     required AssetBundle bundle,
+    String? teacherName,
+    String? schoolName,
   }) async {
     _validate(plans.settings);
     return DailyPlanShapedPdf.build(
@@ -79,6 +86,8 @@ class StudyPlanPdf {
       bundle: bundle,
       entries: <DailyPlanEntry>[entry],
       includeCover: false,
+      teacherName: teacherName,
+      schoolName: schoolName,
     );
   }
 }

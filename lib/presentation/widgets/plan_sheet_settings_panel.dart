@@ -4,7 +4,9 @@ import '../../core/theme/dimens.dart';
 import '../../core/utils/arabic_text.dart';
 import '../../domain/models/question_print_settings.dart';
 import '../../domain/models/study_plan.dart';
+import '../../domain/models/sheet_insert.dart';
 import '../state/app_state.dart';
+import 'sheet_insert_controls.dart';
 
 /// Complete sheet settings for the daily and annual plans: print font, body
 /// and heading sizes, line and row spacing, and the visible columns.
@@ -145,6 +147,41 @@ class PlanSheetSettingsPanel extends StatelessWidget {
           format: _points,
           onChanged: (double v) => live(settings.copyWith(rowSpacing: v)),
           onChangeEnd: (_) => state.commitPlanSettings(),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Text('إطار الصفحة والهوامش', style: theme.textTheme.titleSmall),
+        const SizedBox(height: AppSpacing.xs),
+        Wrap(
+          key: const ValueKey<String>('plan-margin-preset'),
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: <Widget>[
+            for (final preset in SheetMarginPreset.values)
+              ChoiceChip(
+                label: Text(preset.label),
+                selected: settings.marginPreset == preset,
+                onSelected: (bool selected) {
+                  if (!selected) return;
+                  state.updatePlanSettings(
+                      settings.copyWith(marginPreset: preset));
+                },
+              ),
+          ],
+        ),
+        SwitchListTile(
+          key: const ValueKey<String>('plan-page-frame'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text('رسم إطار على حواف الصفحة'),
+          subtitle: const Text('خط رفيع على حدود الهامش والمحتوى داخله.'),
+          value: settings.pageFrame,
+          onChanged: (bool value) =>
+              state.updatePlanSettings(settings.copyWith(pageFrame: value)),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        SheetInsertControls(
+          inserts: settings.inserts,
+          onChanged: (List<SheetInsert> next) =>
+              state.updatePlanSettings(settings.copyWith(inserts: next)),
         ),
         const SizedBox(height: AppSpacing.md),
         Row(

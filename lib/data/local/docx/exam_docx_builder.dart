@@ -98,7 +98,7 @@ class ExamDocxBuilder {
         // begins in the left half, exactly like the two-column preview.
         '<w:tabs><w:tab w:val="left" w:pos="${printableWidthDxa ~/ 2}"/></w:tabs>'
         '<w:bidi/>'
-        '<w:spacing w:before="0" w:after="100" w:line="240" w:lineRule="auto"/>'
+        '<w:spacing w:before="0" w:after="100" w:line="${headerHalfPt * 10}" w:lineRule="exact"/>'
         '</w:pPr>'
         '${_run(paper.header.studentNameLabel, font, headerHalfPt, bold: false)}'
         '<w:r>${_rPr(font, headerHalfPt, bold: false)}<w:tab/></w:r>'
@@ -110,7 +110,7 @@ class ExamDocxBuilder {
         '<w:p><w:pPr>'
         '<w:pBdr><w:bottom w:val="single" w:sz="12" w:space="4" w:color="000000"/></w:pBdr>'
         '<w:bidi/>'
-        '<w:spacing w:before="20" w:after="90" w:line="240" w:lineRule="auto"/>'
+        '<w:spacing w:before="20" w:after="90" w:line="${headerHalfPt * 10}" w:lineRule="exact"/>'
         '</w:pPr></w:p>',
       );
     }
@@ -128,7 +128,7 @@ class ExamDocxBuilder {
       buf.write(
         '<w:p><w:pPr>'
         '<w:bidi/>'
-        '<w:spacing w:before="140" w:after="80" w:line="260" w:lineRule="auto"/>'
+        '<w:spacing w:before="140" w:after="80" w:line="${(paper.typography.spacing.lineHeight * bodyHalfPt * 10).round()}" w:lineRule="exact"/>'
         '<w:jc w:val="center"/>'
         '</w:pPr>'
         '${_run(paper.header.closingWish.trim(), font, bodyHalfPt, bold: true)}'
@@ -167,7 +167,7 @@ class ExamDocxBuilder {
         pXml.write(
           '<w:p><w:pPr>'
           '<w:bidi/>'
-          '<w:spacing w:before="0" w:after="24" w:line="240" w:lineRule="auto"/>'
+          '<w:spacing w:before="0" w:after="24" w:line="${ExamHeaderLayout.fontSizePt * 20}" w:lineRule="exact"/>'
           '<w:jc w:val="center"/>'
           '</w:pPr>'
           '${_run(line, font, halfPt, bold: false)}'
@@ -217,7 +217,10 @@ class ExamDocxBuilder {
     int halfPt,
   ) {
     final before = (paragraph.spaceBeforePt * 20).round();
-    final line = (paper.typography.spacing.lineHeight * 240).round();
+    // Exact rule in twentieths of a point keeps Word's baseline distance at
+    // the preview's height multiplier (lineHeight × font size), so spacing
+    // edits paginate identically instead of Word inflating every line.
+    final line = (paper.typography.spacing.lineHeight * halfPt * 10).round();
     final startIndent = (paragraph.indentPt * 20).round();
     final degree = paragraph.degree;
     final badge = degree == null
@@ -236,7 +239,7 @@ class ExamDocxBuilder {
         '<w:keepLines/>'
         '${badge != null ? '<w:tabs><w:tab w:val="right" w:pos="$printableWidthDxa"/></w:tabs>' : ''}'
         '<w:bidi/>'
-        '<w:spacing w:before="$before" w:after="0" w:line="$line" w:lineRule="auto"/>'
+        '<w:spacing w:before="$before" w:after="0" w:line="$line" w:lineRule="exact"/>'
         '${_indentXml(startDxa: startIndent, endDxa: endIndent)}'
         '</w:pPr>'
         '${_richRuns(paragraph.text, font: font, sizeHalfPt: halfPt)}'
@@ -292,13 +295,19 @@ class ExamDocxBuilder {
     final sigParagraphs = StringBuffer();
     if (title.isNotEmpty) {
       sigParagraphs.write(
-        '<w:p><w:pPr><w:bidi/><w:spacing w:before="40" w:after="20"/><w:jc w:val="center"/></w:pPr>'
+        '<w:p><w:pPr><w:bidi/>'
+        '<w:spacing w:before="40" w:after="20" '
+        'w:line="${(paper.typography.spacing.lineHeight * halfPt * 10).round()}" w:lineRule="exact"/>'
+        '<w:jc w:val="center"/></w:pPr>'
         '${_run(title, font, halfPt, bold: true)}</w:p>',
       );
     }
     if (name.isNotEmpty) {
       sigParagraphs.write(
-        '<w:p><w:pPr><w:bidi/><w:spacing w:before="10" w:after="20"/><w:jc w:val="center"/></w:pPr>'
+        '<w:p><w:pPr><w:bidi/>'
+        '<w:spacing w:before="10" w:after="20" '
+        'w:line="${(paper.typography.spacing.lineHeight * halfPt * 10).round()}" w:lineRule="exact"/>'
+        '<w:jc w:val="center"/></w:pPr>'
         '${_run(name, font, halfPt, bold: true)}</w:p>',
       );
     }

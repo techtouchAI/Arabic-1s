@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../../../core/theme/app_colors.dart';
@@ -19,6 +20,8 @@ class PrintDocumentDocx {
     this.compact = false,
     this.extraLineSpacing = 0,
     this.rowSpacing,
+    this.marginDxa = defaultMarginDxa,
+    this.pageFrame = false,
   });
 
   final QuestionPrintFont font;
@@ -31,10 +34,33 @@ class PrintDocumentDocx {
   /// Space after each paragraph in points (the plan sheets' row spacing);
   /// null keeps the compact/regular defaults.
   final double? rowSpacing;
+
+  /// Page margin of the section in twentieths of a point (720 = the classic
+  /// 36 pt Word margin; the plan sheet presets resolve to this or tighter).
+  final int marginDxa;
+
+  /// Draws a hairline frame along the page margins (`w:pgBorders`).
+  final bool pageFrame;
+
   final StringBuffer _body = StringBuffer();
 
-  /// Width of a full-width table on the A4 page, in twentieths of a point.
+  /// Embedded pictures appended through [image].
+  final List<List<int>> _media = <List<int>>[];
+  final StringBuffer _imageRelationships = StringBuffer();
+  int _imageCount = 0;
+
+  /// Classic A4 content margin of 36 pt, in twentieths of a point.
+  static const int defaultMarginDxa = 720;
+
+  /// A4 page width in twentieths of a point.
+  static const int pageWidthDxa = 11906;
+
+  /// Width of a full-width table on the A4 page with the default margin,
+  /// in twentieths of a point.
   static const int tableWidthDxa = 10466;
+
+  /// Content width for the active margin: the page minus both margins.
+  int get contentWidthDxa => pageWidthDxa - 2 * marginDxa;
 
   /// Left and right margin inside every table cell (5 pt, as on the sheet).
   static const int _sidePadding = 100;
@@ -64,9 +90,9 @@ class PrintDocumentDocx {
   /// Editable two-column daily sheet row, ordered right-to-left like the editor.
   /// Word may split a large row across pages to retain all the text.
   void sheetField(String label, String value) {
-    const width = 10466;
-    const labelWidth = width * DailyPlanSheetStyle.labelFlex ~/ DailyPlanSheetStyle.totalFlex;
-    const valueWidth = width - labelWidth;
+    final width = contentWidthDxa;
+    final labelWidth = width * DailyPlanSheetStyle.labelFlex ~/ DailyPlanSheetStyle.totalFlex;
+    final valueWidth = width - labelWidth;
     String cell(int cellWidth, String paragraph) => '<w:tc><w:tcPr>'
         '<w:tcW w:w="$cellWidth" w:type="dxa"/>'
         '<w:shd w:val="clear" w:fill="$_sheetFill"/><w:tcBorders>'
@@ -82,14 +108,117 @@ class PrintDocumentDocx {
         '${cell(valueWidth, _paragraph(value.isEmpty ? '—' : value))}</w:tr></w:tbl>');
   }
 
+  /// Top furniture line of a sheet: teacher at the right edge and school at
+  /// the left edge on one shared baseline. Blank names print nothing.
+  void furnitureLine(String teacher, String school) {
+    final teacherText = teacher.trim();
+    final schoolText = school.trim();
+    if (teacherText.isEmpty && schoolText.isEmpty) return;
+    final width = contentWidthDxa;
+    final cellWidth = width ~/ 2;
+    final sizeHalfPt = (bodySize * 0.8 * 2).round();
+    String cell(String text, String align) {
+      if (text.isEmpty) {
+        return '<w:tc><w:tcPr><w:tcW w:w="$cellWidth" w:type="dxa"/></w:tcPr>'
+            '<w:p><w:pPr><w:bidi/></w:pPr></w:p></w:tc>';
+      }
+      return '<w:tc><w:tcPr><w:tcW w:w="$cellWidth" w:type="dxa"/></w:tcPr>'
+          '<w:p><w:pPr><w:bidi/>'
+          '<w:spacing w:before="0" w:after="0" w:line="${bodySize * 24}" w:lineRule="exact"/>'
+          '<w:jc w:val="$align"/></w:pPr>'
+          '<w:r><w:rPr><w:rFonts w:ascii="${_escape(font.wordFamily)}" '
+          'w:hAnsi="${_escape(font.wordFamily)}" w:cs="${_escape(font.wordFamily)}"/>'
+          '<w:color w:val="5C5866"/><w:sz w:val="$sizeHalfPt"/>'
+          '<w:szCs w:val="$sizeHalfPt"/><w:rtl/><w:lang w:bidi="ar-IQ"/></w:rPr>'
+          '<w:t xml:space="preserve">${_escape(text)}</w:t></w:r></w:p></w:tc>';
+    }
+    _body.write('<w:tbl><w:tblPr><w:tblW w:w="$width" w:type="dxa"/>'
+        '<w:bidiVisual/><w:tblLayout w:type="fixed"/>'
+        '<w:tblBorders>'
+        '<w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+        '<w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+        '<w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+        '<w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+        '<w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+        '<w:insideV w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+        '</w:tblBorders></w:tblPr>'
+        '<w:tblGrid><w:gridCol w:w="$cellWidth"/><w:gridCol w:w="$cellWidth"/></w:tblGrid>'
+        '<w:tr>${cell(teacherText, 'right')}${cell(schoolText, 'left')}</w:tr>'
+        '</w:tbl>');
+  }
+
+  /// Embeds an inline PNG/JPEG picture fitted inside its point box.
+  void image(List<int> bytes, {required double widthPt, required double heightPt}) {
+    _imageCount += 1;
+    final id = _imageCount;
+    final relationshipId = 'rId${1000 + id}';
+    _media.add(bytes);
+    _imageRelationships.write(
+      '<Relationship Id="$relationshipId" '
+      'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
+      'Target="media/image$id.png"/>',
+    );
+    var boxWidth = widthPt;
+    var boxHeight = heightPt;
+    final pixelSize = _imagePixelSize(bytes);
+    if (pixelSize != null && pixelSize.$1 > 0 && pixelSize.$2 > 0) {
+      final fit = math.min(widthPt / pixelSize.$1, heightPt / pixelSize.$2);
+      boxWidth = pixelSize.$1 * fit;
+      boxHeight = pixelSize.$2 * fit;
+    }
+    // One point = 12 700 EMUs.
+    final extentX = (boxWidth * 12700).round();
+    final extentY = (boxHeight * 12700).round();
+    _body.write(
+      '<w:p><w:pPr><w:bidi/><w:spacing w:before="60" w:after="60"/></w:pPr>'
+      '<w:r><w:drawing>'
+      '<wp:inline distT="0" distB="0" distL="0" distR="0" '
+      'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">'
+      '<wp:extent cx="$extentX" cy="$extentY"/>'
+      '<wp:effectExtent l="0" t="0" r="0" b="0"/>'
+      '<wp:docPr id="$id" name="Picture $id"/>'
+      '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+      '<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+      '<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+      '<pic:nvPicPr><pic:cNvPr id="$id" name="Picture $id"/><pic:cNvPicPr/></pic:nvPicPr>'
+      '<pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/'
+      'officeDocument/2006/relationships" r:embed="$relationshipId"/>'
+      '<a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+      '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$extentX" cy="$extentY"/></a:xfrm>'
+      '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
+      '</pic:pic></a:graphicData></a:graphic></wp:inline>'
+      '</w:drawing></w:r></w:p>',
+    );
+  }
+
+  /// Reads the IHDR width/height of PNG bytes; null when not a PNG.
+  static (int, int)? _imagePixelSize(List<int> bytes) {
+    if (bytes.length < 24) return null;
+    // 8-byte signature, then length+type of the first chunk (IHDR).
+    const signature = <int>[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+    for (var i = 0; i < signature.length; i++) {
+      if (bytes[i] != signature[i]) return null;
+    }
+    if (bytes[12] != 0x49 || bytes[13] != 0x48 ||
+        bytes[14] != 0x44 || bytes[15] != 0x52) {
+      return null;
+    }
+    int word(int offset) =>
+        (bytes[offset] << 24) |
+        (bytes[offset + 1] << 16) |
+        (bytes[offset + 2] << 8) |
+        bytes[offset + 3];
+    return (word(16), word(20));
+  }
+
   /// The daily PDF places these metadata fields in two columns. Use a fixed,
   /// borderless RTL table so Word can reflow long values without clipping.
   void metadataRow(String rightLabel, String rightValue, String leftLabel, String leftValue) {
-    const cellWidth = 5233;
+    final cellWidth = contentWidthDxa ~/ 2;
     String cell(String label, String value) => '<w:tc><w:tcPr>'
         '<w:tcW w:w="$cellWidth" w:type="dxa"/></w:tcPr>'
         '${_paragraph(value.isEmpty ? '—' : value, fieldLabel: label)}</w:tc>';
-    _body.write('<w:tbl><w:tblPr><w:tblW w:w="10466" w:type="dxa"/>'
+    _body.write('<w:tbl><w:tblPr><w:tblW w:w="$contentWidthDxa" w:type="dxa"/>'
         '<w:bidiVisual/><w:tblLayout w:type="fixed"/></w:tblPr>'
         '<w:tblGrid><w:gridCol w:w="$cellWidth"/><w:gridCol w:w="$cellWidth"/></w:tblGrid>'
         '<w:tr>${cell(rightLabel, rightValue)}${cell(leftLabel, leftValue)}</w:tr></w:tbl>');
@@ -106,7 +235,7 @@ class PrintDocumentDocx {
     if (rows.any((r) => r.cells.fold<int>(0, (sum, c) => sum + c.span) != weights.length)) {
       throw ArgumentError('Table columns must have matching widths and cells');
     }
-    const width = tableWidthDxa;
+    final width = contentWidthDxa;
     final total = weights.fold<double>(0, (sum, value) => sum + value);
     if (total <= 0 || weights.any((w) => !w.isFinite || w <= 0)) {
       throw ArgumentError('Table widths must be positive and finite');
@@ -204,23 +333,47 @@ class PrintDocumentDocx {
 
   Uint8List save() {
     final family = _escape(font.wordFamily);
+    // The frame sits 4 pt outside the content box, clamped inside the page.
+    final frameSpace = math.max(4, (marginDxa / 20 - 4).round());
+    final frame = pageFrame
+        ? '<w:pgBorders w:offsetFrom="page">'
+            '<w:top w:val="single" w:sz="4" w:space="$frameSpace" w:color="94A3B8"/>'
+            '<w:left w:val="single" w:sz="4" w:space="$frameSpace" w:color="94A3B8"/>'
+            '<w:bottom w:val="single" w:sz="4" w:space="$frameSpace" w:color="94A3B8"/>'
+            '<w:right w:val="single" w:sz="4" w:space="$frameSpace" w:color="94A3B8"/>'
+            '</w:pgBorders>'
+        : '';
     final document = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
-        '$_body<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
-        '<w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/>'
+        '$_body<w:sectPr><w:pgSz w:w="$pageWidthDxa" w:h="16838"/>'
+        '<w:pgMar w:top="$marginDxa" w:right="$marginDxa" w:bottom="$marginDxa" '
+        'w:left="$marginDxa" w:header="360" w:footer="360" w:gutter="0"/>'
+        '$frame'
         '<w:bidi/></w:sectPr></w:body></w:document>';
     final fontTable = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<w:fonts xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
         'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
         '<w:font w:name="$family"><w:charset w:val="00"/><w:family w:val="auto"/>'
         '${EmbeddedDocxFonts.fontTableElements}</w:font></w:fonts>';
+    final imageTypes = _media.isEmpty
+        ? ''
+        : '<Default Extension="png" ContentType="image/png"/>'
+            '<Default Extension="jpeg" ContentType="image/jpeg"/>'
+            '<Default Extension="jpg" ContentType="image/jpeg"/>';
+    final relationships = _media.isEmpty
+        ? _documentRelationships
+        : _documentRelationships.replaceFirst(
+            '</Relationships>', '$_imageRelationships</Relationships>');
     return buildStoredZip(<String, List<int>>{
-      '[Content_Types].xml': utf8.encode(_contentTypes),
+      '[Content_Types].xml': utf8.encode(
+          _contentTypes.replaceFirst('</Types>', '$imageTypes</Types>')),
       '_rels/.rels': utf8.encode(_rootRelationships),
       'word/document.xml': utf8.encode(document),
-      'word/_rels/document.xml.rels': utf8.encode(_documentRelationships),
+      'word/_rels/document.xml.rels': utf8.encode(relationships),
       'word/fontTable.xml': utf8.encode(fontTable),
       'word/settings.xml': utf8.encode(_settings),
+      for (var i = 0; i < _media.length; i++)
+        'word/media/image${i + 1}.png': _media[i],
       ...faces.parts,
     });
   }

@@ -684,6 +684,28 @@ class _HeaderAndTypographyEditor extends StatelessWidget {
               );
             },
           ),
+          // Quick choices for the free-text round/term line: picking one
+          // rewrites the field (and vice versa the field stays editable).
+          const SizedBox(height: AppSpacing.xs),
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: <Widget>[
+              for (final option in const <String>[
+                'الدور الأول',
+                'الدور الثاني',
+                'الفصل الأول',
+                'الفصل الثاني',
+                'نصف السنة',
+              ])
+                ChoiceChip(
+                  label: Text(option),
+                  selected: h.roundLine.trim() == option,
+                  onSelected: (_) =>
+                      controller.updateHeader(h.copyWith(roundLine: option)),
+                ),
+            ],
+          ),
           const SizedBox(height: AppSpacing.sm),
           LayoutBuilder(
             builder: (BuildContext context, BoxConstraints c) {

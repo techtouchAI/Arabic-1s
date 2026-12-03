@@ -122,6 +122,7 @@ class StudyProgress {
     this.readUnitIds = const <String>{},
     this.bookmarks = const <BookmarkItem>[],
     this.quizHistory = const <QuizScore>[],
+    this.developerInfoSeen = false,
   });
 
   final CurriculumPart? selectedPart;
@@ -135,6 +136,9 @@ class StudyProgress {
   final List<BookmarkItem> bookmarks;
   final List<QuizScore> quizHistory;
 
+  /// Whether the one-time developer-info dialog has been dismissed.
+  final bool developerInfoSeen;
+
   StudyProgress copyWith({
     CurriculumPart? selectedPart,
     bool? onboardingCompleted,
@@ -146,6 +150,7 @@ class StudyProgress {
     Set<String>? readUnitIds,
     List<BookmarkItem>? bookmarks,
     List<QuizScore>? quizHistory,
+    bool? developerInfoSeen,
   }) =>
       StudyProgress(
         selectedPart: selectedPart ?? this.selectedPart,
@@ -158,6 +163,7 @@ class StudyProgress {
         readUnitIds: readUnitIds ?? this.readUnitIds,
         bookmarks: bookmarks ?? this.bookmarks,
         quizHistory: quizHistory ?? this.quizHistory,
+        developerInfoSeen: developerInfoSeen ?? this.developerInfoSeen,
       );
 
   String encode() => jsonEncode(<String, dynamic>{
@@ -172,6 +178,7 @@ class StudyProgress {
         'bookmarks': bookmarks.map((b) => b.toJson()).toList(growable: false),
         'quizHistory':
             quizHistory.map((q) => q.toJson()).toList(growable: false),
+        'developerInfoSeen': developerInfoSeen,
       });
 
   static StudyProgress decode(String? raw) {
@@ -212,6 +219,7 @@ class StudyProgress {
             ((map['quizHistory'] as List<dynamic>?) ?? const <dynamic>[])
                 .map((e) => QuizScore.fromJson(e as Map<String, dynamic>))
                 .toList(growable: false),
+        developerInfoSeen: (map['developerInfoSeen'] as bool?) ?? false,
       );
     } catch (_) {
       return const StudyProgress();

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/daily_plan_shaped_pdf.dart';
+import '../../data/sheet_insert_image_cache.dart';
 import '../../domain/models/study_plan.dart';
 
 /// A preview job produces one cover, one topic (which may span many pages),
@@ -14,6 +15,7 @@ typedef DailyPreviewRenderer = Future<void> Function({
   required bool cover,
   DailyPlanEntry? entry,
   String? teacherName,
+  String? schoolName,
   required bool Function(Uint8List) onPage,
 });
 
@@ -38,12 +40,14 @@ class DailyPlanPagedPreview extends StatelessWidget {
     required this.plans,
     required this.bundle,
     required this.teacherName,
+    this.schoolName,
     this.renderer = DailyPlanShapedPdf.previewPages,
   });
 
   final StudyPlans plans;
   final AssetBundle bundle;
   final String? teacherName;
+  final String? schoolName;
   final DailyPreviewRenderer renderer;
 
   @override
@@ -69,6 +73,7 @@ class DailyPlanPagedPreview extends StatelessWidget {
           plans: plans,
           bundle: bundle,
           teacherName: teacherName,
+          schoolName: schoolName,
           cover: cover,
           entry: entry,
           renderer: renderer,
@@ -80,11 +85,13 @@ class DailyPlanPagedPreview extends StatelessWidget {
 
 class _DailyPreviewItem extends StatefulWidget {
   const _DailyPreviewItem({super.key, required this.plans, required this.bundle,
-      required this.teacherName, required this.cover, required this.entry, required this.renderer});
+      required this.teacherName, this.schoolName, required this.cover,
+      required this.entry, required this.renderer});
 
   final StudyPlans plans;
   final AssetBundle bundle;
   final String? teacherName;
+  final String? schoolName;
   final bool cover;
   final DailyPlanEntry? entry;
   final DailyPreviewRenderer renderer;
@@ -105,11 +112,17 @@ class _DailyPreviewItemState extends State<_DailyPreviewItem> {
     _start();
   }
 
+  /// Cache token of the insert pictures at render time, so a freshly
+  /// decoded picture triggers a recomposition.
+  int _insertImageVersion = SheetInsertImageCache.version;
+
   @override
   void didUpdateWidget(covariant _DailyPreviewItem oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.plans, widget.plans) || oldWidget.entry != widget.entry ||
-        oldWidget.teacherName != widget.teacherName || oldWidget.renderer != widget.renderer) {
+        oldWidget.teacherName != widget.teacherName ||
+        oldWidget.schoolName != widget.schoolName || oldWidget.renderer != widget.renderer ||
+        SheetInsertImageCache.version != _insertImageVersion) {
       _clear();
       _loading = true;
       _error = null;
@@ -130,13 +143,15 @@ class _DailyPreviewItemState extends State<_DailyPreviewItem> {
       if (!mounted || version != _version) return;
       try {
         await snapshot.renderer(plans: snapshot.plans, bundle: snapshot.bundle,
-          cover: snapshot.cover, entry: snapshot.entry, teacherName: snapshot.teacherName,
+          cover: snapshot.cover, entry: snapshot.entry,
+          teacherName: snapshot.teacherName, schoolName: snapshot.schoolName,
           onPage: (bytes) {
             if (!mounted || version != _version) return false;
             setState(() => _pages.add(MemoryImage(bytes)));
             return true;
           },
         );
+        _insertImageVersion = SheetInsertImageCache.version;
         if (mounted && version == _version) setState(() => _loading = false);
       } catch (error) {
         if (mounted && version == _version) {

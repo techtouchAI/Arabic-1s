@@ -76,8 +76,14 @@ void main() {
           final xmlSpacing = actual.findAllElements('w:spacing').single;
           expect(xmlSpacing.getAttribute('w:before'), '${(source.spaceBeforePt * 20).round()}');
           expect(xmlSpacing.getAttribute('w:after'), '0');
-          expect(xmlSpacing.getAttribute('w:line'), '${(spacing.lineHeight * 240).round()}');
-          expect(xmlSpacing.getAttribute('w:lineRule'), 'auto');
+          // Exact rule: the baseline distance equals the preview's
+          // height multiplier (lineHeight × font size) in twentieths.
+          final sizePt = source.kind == ExamParagraphKind.heading
+              ? paper.typography.headingSizePt
+              : paper.typography.bodySizePt;
+          expect(xmlSpacing.getAttribute('w:line'),
+              '${(spacing.lineHeight * sizePt * 20).round()}');
+          expect(xmlSpacing.getAttribute('w:lineRule'), 'exact');
           expect(actual.findAllElements('w:keepNext').isNotEmpty, source.keepWithNext);
           // Start alignment is the bidi default; `w:jc="right"` would mean
           // *end* (flush left) in Word.
