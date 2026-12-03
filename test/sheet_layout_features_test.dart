@@ -113,6 +113,42 @@ void main() {
       // Content still fits on a single page and stays below the furniture.
       expect(pages, hasLength(1));
       expect(region(pages, 'sheetTitle').rect.top, greaterThan(28));
+      // The warm-up block flows as one «label :- value» paragraph directly
+      // under its title instead of a split two-column row.
+      expect(
+        pages.single.textLines
+            .any((line) => line.text.startsWith('التمهيد :-')),
+        isTrue,
+        reason: 'التمهيد content sits with its label',
+      );
+    });
+
+    test('a long topic repeats furniture, watermark and footer on every page',
+        () {
+      final long = _entry.copyWith(
+        content: List<String>.generate(
+          120,
+          (i) => 'سطر ${i + 1} من نص الدرس الطويل لدفع الورقة إلى صفحة ثانية '
+              'مع كلمات كافية لعرض الصفحة الأولى والثانية كاملاً.',
+        ).join('\n'),
+      );
+      final pages = topic(const StudyPlanSettings(),
+          teacherName: 'كنان الصائغ', schoolName: 'متوسطة الفراهيدي', entry: long);
+      expect(pages.length, greaterThan(1), reason: 'the topic spills pages');
+      for (final page in pages) {
+        final texts = page.textLines.map((line) => line.text).toList();
+        expect(texts, contains('الأستاذ: كنان الصائغ'),
+            reason: 'header on page ${page.number}');
+        expect(texts, contains('متوسطة الفراهيدي'),
+            reason: 'school on page ${page.number}');
+        expect(texts, contains('كنان الصائغ'),
+            reason: 'watermark on page ${page.number}');
+        expect(
+          texts.any((text) => text.contains('منصة بيان للتعليم')),
+          isTrue,
+          reason: 'footer on page ${page.number}',
+        );
+      }
     });
 
     test('blank names keep the classic layout byte-for-byte', () {
@@ -354,11 +390,16 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.textContaining('المطوّر: كنان الصائغ'), findsOneWidget);
+      expect(find.text('البيانات الشخصية للمطور'), findsOneWidget);
+      expect(find.text('من يقف خلف التطبيق، وكيف تصل إليه.'), findsOneWidget);
+      expect(find.text('كنان الصائغ'), findsOneWidget);
+      expect(find.text('Kinan Al-Sayegh'), findsOneWidget);
       expect(find.text('التطبيق مدفوع . نسخة مستقرة'), findsOneWidget);
+      expect(find.text('للتواصل لتقديم اي ملاحظة'), findsOneWidget);
+      expect(find.text('مراسلة المطور'), findsOneWidget);
+      expect(find.text('قناة التيليكرام'), findsOneWidget);
       expect(find.text('https://t.me/kinanmjeed'), findsOneWidget);
       expect(find.text('https://t.me/techtouch7'), findsOneWidget);
-      expect(find.text('Kinan Al-Sayegh'), findsOneWidget);
 
       await tester.tap(find.byKey(
           const ValueKey<String>('developer-info-close')));
@@ -394,7 +435,10 @@ void main() {
         }
       }
       expect(tester.any(card), isTrue, reason: 'settings card is reachable');
-      expect(find.textContaining('المطوّر: كنان الصائغ'), findsOneWidget);
+      expect(find.text('البيانات الشخصية للمطور'), findsOneWidget);
+      expect(find.text('كنان الصائغ'), findsOneWidget);
+      expect(find.text('مراسلة المطور'), findsOneWidget);
+      expect(find.text('قناة التيليكرام'), findsOneWidget);
     });
   });
 

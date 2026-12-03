@@ -18,11 +18,20 @@ const String developerInfoNameLatin = 'Kinan Al-Sayegh';
 /// Status line shown under the developer's name, verbatim as requested.
 const String developerInfoStatus = 'التطبيق مدفوع . نسخة مستقرة';
 
-/// The two official Telegram channels.
+/// Heading of the personal-data block in the dialog and the settings card.
+const String developerInfoSectionTitle = 'البيانات الشخصية للمطور';
+
+/// One-line introduction under the heading.
+const String developerInfoSectionSubtitle = 'من يقف خلف التطبيق، وكيف تصل إليه.';
+
+/// Intro line above the two contact links.
+const String developerInfoContactIntro = 'للتواصل لتقديم اي ملاحظة';
+
+/// The two official Telegram links with their labels as specified.
 const List<({String handle, String label})> developerInfoTelegramLinks =
     <({String handle, String label})>[
-  (handle: 'kinanmjeed', label: 'قناة كنان الصائغ'),
-  (handle: 'techtouch7', label: 'قناة TechTouch'),
+  (handle: 'kinanmjeed', label: 'مراسلة المطور'),
+  (handle: 'techtouch7', label: 'قناة التيليكرام'),
 ];
 
 /// Opens `https://t.me/[handle]` in the external browser/Telegram app.
@@ -77,7 +86,12 @@ class DeveloperInfoPanel extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      'المطوّر: $developerInfoNameArabic',
+                      developerInfoSectionTitle,
+                      style: theme.textTheme.labelLarge
+                          ?.copyWith(color: scheme.primary),
+                    ),
+                    Text(
+                      developerInfoNameArabic,
                       style: theme.textTheme.titleMedium,
                     ),
                     Text(
@@ -91,6 +105,12 @@ class DeveloperInfoPanel extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            developerInfoSectionSubtitle,
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: AppSpacing.sm),
           Container(
@@ -111,6 +131,12 @@ class DeveloperInfoPanel extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           Divider(height: 1, color: scheme.outlineVariant),
           const SizedBox(height: AppSpacing.xs),
+          Text(
+            developerInfoContactIntro,
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: AppSpacing.xs),
           for (final link in developerInfoTelegramLinks) ...<Widget>[
             ListTile(
               key: ValueKey<String>('developer-info-telegram-${link.handle}'),
@@ -123,13 +149,14 @@ class DeveloperInfoPanel extends StatelessWidget {
                 colorFilter: ColorFilter.mode(scheme.primary, BlendMode.srcIn),
                 semanticsLabel: 'تيليجرام',
               ),
-              title: Text(
+              title: Text(link.label, style: theme.textTheme.titleSmall),
+              subtitle: Text(
                 'https://t.me/${link.handle}',
                 textDirection: TextDirection.ltr,
                 textAlign: TextAlign.left,
-                style: theme.textTheme.bodyMedium,
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: scheme.primary),
               ),
-              subtitle: Text(link.label, style: theme.textTheme.bodySmall),
               trailing: Icon(Icons.open_in_new, size: 18, color: scheme.primary),
               onTap: () async {
                 final ok = await openTelegramLink(link.handle);
