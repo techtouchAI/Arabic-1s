@@ -1,0 +1,45 @@
+name: Install Ubuntu packages
+description: >-
+  Installs Ubuntu packages on a GitHub-hosted runner without the stalls that
+  intermittently pushed a plain `apt-get install` past its step timeout:
+  the man-db index rebuild triggered by every installed manual page, mirror
+  connections that hang instead of failing, and the dpkg lock still held by
+  the runner's boot-time package jobs.
+
+inputs:
+  packages:
+    description: Space-separated Ubuntu package names.
+    required: true
+  update:
+    description: Refresh the package lists first ('true' or 'false').
+    required: false
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    - name: Install ${{ inputs.packages }}
+      shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+        UPDATE: ${{ inputs.update }}
+      run: |
+        set -euo pipefail
+        # CI never reads manual pages; skip the man-db trigger, which can take
+        # many minutes on the hosted Ubuntu images.
+        echo 'man-db man-db/auto-update boolean false' | sudo debconf-set-selections
+        sudo rm -f /var/lib/man-db/auto-update
+        # Retry and time out stalled mirror connections instead of hanging,
+        # and wait for a dpkg lock held by the runner's own package jobs.
+        apt_options=(
+          -qq
+          -o Acquire::Retries=5
+          -o Acquire::http::Timeout=30
+          -o Acquire::https::Timeout=30
+          -o DPkg::Lock::Timeout=300
+        )
+        if [ "$UPDATE" = 'true' ]; then
+          sudo apt-get "${apt_options[@]}" update
+        fi
+        read -r -a packages <<< "$PACKAGES"
+        sudo DEBIAN_FRONTEND=noninteractive apt-get "${apt_options[@]}" install -y "${packages[@]}"
