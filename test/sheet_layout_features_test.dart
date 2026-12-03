@@ -124,7 +124,7 @@ void main() {
     });
 
     test('a long topic repeats furniture, watermark and footer on every page',
-        () {
+        () async {
       final long = _entry.copyWith(
         content: List<String>.generate(
           120,
