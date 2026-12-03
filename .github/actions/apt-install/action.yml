@@ -1,10 +1,12 @@
 name: Install Ubuntu packages
 description: >-
   Installs Ubuntu packages on a GitHub-hosted runner without the stalls that
-  intermittently pushed a plain `apt-get install` past its step timeout:
-  the man-db index rebuild triggered by every installed manual page, mirror
-  connections that hang instead of failing, and the dpkg lock still held by
-  the runner's boot-time package jobs.
+  intermittently pushed a plain `apt-get install` past its step timeout.
+  The downloaded packages are cached per runner image, the download runs
+  under a watchdog and is retried (apt resumes partial files), and the
+  installation then works from local files only. The man-db index rebuild
+  is skipped and the dpkg lock held by the runner's boot-time package jobs
+  is waited for. Each phase's duration is reported as a notice.
 
 inputs:
   packages:
@@ -14,32 +16,91 @@ inputs:
     description: Refresh the package lists first ('true' or 'false').
     required: false
     default: 'true'
+  attempt-timeout:
+    description: Seconds one download attempt may take before it is retried.
+    required: false
+    default: '150'
+  attempts:
+    description: Number of download attempts.
+    required: false
+    default: '3'
 
 runs:
   using: composite
   steps:
+    - name: Prepare the package cache
+      id: prepare
+      shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+      run: |
+        set -euo pipefail
+        digest=$(printf '%s' "$PACKAGES" | sha256sum | cut -c1-16)
+        archives="$RUNNER_TEMP/apt-archives-$digest"
+        echo "archives=$archives" >> "$GITHUB_OUTPUT"
+        echo "key=apt-archives-${ImageOS:-ubuntu}-${ImageVersion:-unknown}-$digest" >> "$GITHUB_OUTPUT"
+
+    - name: Restore the package cache
+      uses: actions/cache@v4
+      with:
+        path: ${{ steps.prepare.outputs.archives }}
+        key: ${{ steps.prepare.outputs.key }}
+
     - name: Install ${{ inputs.packages }}
       shell: bash
       env:
         PACKAGES: ${{ inputs.packages }}
         UPDATE: ${{ inputs.update }}
+        ARCHIVES: ${{ steps.prepare.outputs.archives }}
+        ATTEMPT_TIMEOUT: ${{ inputs.attempt-timeout }}
+        ATTEMPTS: ${{ inputs.attempts }}
       run: |
         set -euo pipefail
+        read -r -a packages <<< "$PACKAGES"
+        # apt needs the partial folder, which is not kept in the cache.
+        mkdir -p "$ARCHIVES/partial"
         # CI never reads manual pages; skip the man-db trigger, which can take
         # many minutes on the hosted Ubuntu images.
         echo 'man-db man-db/auto-update boolean false' | sudo debconf-set-selections
         sudo rm -f /var/lib/man-db/auto-update
-        # Retry and time out stalled mirror connections instead of hanging,
-        # and wait for a dpkg lock held by the runner's own package jobs.
+        # Time out stalled mirror connections, wait for a dpkg lock held by the
+        # runner's own package jobs, and keep the archives in the cached folder.
         apt_options=(
           -qq
-          -o Acquire::Retries=5
+          -o Acquire::Retries=3
           -o Acquire::http::Timeout=30
           -o Acquire::https::Timeout=30
           -o DPkg::Lock::Timeout=300
+          -o Dir::Cache::archives="$ARCHIVES"
         )
+
+        # A slow mirror can trickle data without ever tripping apt's no-data
+        # timeout, so every network phase runs under a watchdog and is retried.
+        network() {
+          local phase=$1
+          shift
+          local attempt start
+          for ((attempt = 1; attempt <= ATTEMPTS; attempt++)); do
+            start=$SECONDS
+            if sudo timeout --kill-after=10 "$ATTEMPT_TIMEOUT" apt-get "${apt_options[@]}" "$@"; then
+              echo "::notice title=apt ${phase}::${PACKAGES}: attempt ${attempt} took $((SECONDS - start)) s"
+              return 0
+            fi
+            echo "::warning title=apt ${phase}::${PACKAGES}: attempt ${attempt} failed or exceeded ${ATTEMPT_TIMEOUT} s"
+          done
+          echo "::error title=apt ${phase}::${PACKAGES}: no attempt succeeded"
+          return 1
+        }
+
         if [ "$UPDATE" = 'true' ]; then
-          sudo apt-get "${apt_options[@]}" update
+          network update update
         fi
-        read -r -a packages <<< "$PACKAGES"
-        sudo DEBIAN_FRONTEND=noninteractive apt-get "${apt_options[@]}" install -y "${packages[@]}"
+        network download install -y --download-only "${packages[@]}"
+        start=$SECONDS
+        sudo DEBIAN_FRONTEND=noninteractive apt-get "${apt_options[@]}" install -y --no-download "${packages[@]}"
+        echo "::notice title=apt install::${PACKAGES}: $((SECONDS - start)) s"
+
+        # The cache is saved by the runner user: hand the archives over and drop
+        # apt's lock file and partial downloads.
+        sudo rm -rf "$ARCHIVES/lock" "$ARCHIVES/partial"
+        sudo chown -R "$(id -u):$(id -g)" "$ARCHIVES"

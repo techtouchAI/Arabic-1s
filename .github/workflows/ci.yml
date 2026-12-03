@@ -142,7 +142,7 @@ jobs:
           curl -fL --retry 3 -o /tmp/flutter.tar.xz "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
           tar xf /tmp/flutter.tar.xz -C "$HOME"
       - name: Install LibreOffice Writer
-        timeout-minutes: 10
+        timeout-minutes: 12
         uses: ./.github/actions/apt-install
         with:
           packages: libreoffice-writer
