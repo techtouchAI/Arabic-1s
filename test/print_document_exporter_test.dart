@@ -54,8 +54,10 @@ void main() {
     expect(doc.findAllElements('w:bidi'), isNotEmpty);
     expect(doc.findAllElements('w:jc').any((e) => e.getAttribute('w:val') == 'right'), isTrue);
     expect(doc.findAllElements('w:lang').any((e) => e.getAttribute('w:bidi') == 'ar-IQ'), isTrue);
-    expect(doc.findAllElements('w:tbl').length, 18); // nine sheet fields per topic
-    expect(doc.findAllElements('w:bidiVisual').length, 18);
+    // Nine sheet fields per topic plus the teacher/school furniture line
+    // that opens each topic page.
+    expect(doc.findAllElements('w:tbl').length, 20);
+    expect(doc.findAllElements('w:bidiVisual').length, 20);
     expect(doc.findAllElements('w:color').any((e) => e.getAttribute('w:val') == 'A13E2C'), isTrue);
     final one = document(await PrintDocumentExporter.plan(plans, StudyPlanMode.daily,
         topic: entry, bundle: DiskAssetBundle()));

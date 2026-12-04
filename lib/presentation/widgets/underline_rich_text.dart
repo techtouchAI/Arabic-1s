@@ -32,7 +32,9 @@ class UnderlineRichText extends StatelessWidget {
               style: seg.underlined
                   ? baseStyle.copyWith(
                       decoration: TextDecoration.underline,
-                      decorationThickness: 2.0,
+                      // Hairline underline: 2.0 read as a heavy bar on
+                      // screen while the printed files stay thin.
+                      decorationThickness: 1.0,
                       decorationColor: underlineColor ?? baseStyle.color,
                       fontWeight: FontWeight.w700,
                     )

@@ -11,6 +11,7 @@ library;
 import '../../core/utils/arabic_text.dart';
 import 'library.dart';
 import 'question_print_settings.dart';
+import 'sheet_insert.dart';
 
 enum StudyPlanMode {
   daily('daily', 'الخطة اليومية'),
@@ -164,6 +165,9 @@ class StudyPlanSettings {
     this.visibleAnnualColumns = StudyPlanColumns.defaultAnnualIds,
     this.visibleDailyColumns = StudyPlanColumns.allDailyIds,
     this.grammarMethod = GrammarTeachingMethod.inductive,
+    this.frameStyle = SheetFrameStyle.none,
+    this.marginPreset = SheetMarginPreset.auto,
+    this.inserts = const <SheetInsert>[],
   });
 
   static const int minFontSize = 9;
@@ -192,6 +196,17 @@ class StudyPlanSettings {
   /// The guide method the grammar sheets of the daily plan follow.
   final GrammarTeachingMethod grammarMethod;
 
+  /// Frame style drawn along the page margins so content stays inside
+  /// ([SheetFrameStyle.none] keeps the classic sheet).
+  final SheetFrameStyle frameStyle;
+
+  /// Margin size of the sheets; [SheetMarginPreset.auto] keeps each
+  /// renderer's current width.
+  final SheetMarginPreset marginPreset;
+
+  /// Pictures and shapes appended after the sheet content.
+  final List<SheetInsert> inserts;
+
   static bool isValidFontSize(int? value) =>
       value != null && value >= minFontSize && value <= maxFontSize;
 
@@ -214,6 +229,9 @@ class StudyPlanSettings {
     Set<String>? visibleAnnualColumns,
     Set<String>? visibleDailyColumns,
     GrammarTeachingMethod? grammarMethod,
+    SheetFrameStyle? frameStyle,
+    SheetMarginPreset? marginPreset,
+    List<SheetInsert>? inserts,
   }) =>
       StudyPlanSettings(
         font: font ?? this.font,
@@ -226,15 +244,22 @@ class StudyPlanSettings {
             visibleAnnualColumns ?? this.visibleAnnualColumns,
         visibleDailyColumns: visibleDailyColumns ?? this.visibleDailyColumns,
         grammarMethod: grammarMethod ?? this.grammarMethod,
+        frameStyle: frameStyle ?? this.frameStyle,
+        marginPreset: marginPreset ?? this.marginPreset,
+        inserts: inserts ?? this.inserts,
       );
 
   /// Restores the typography and spacing defaults while keeping the font,
-  /// the teacher's column choices and the grammar teaching method.
+  /// the teacher's column choices, the grammar teaching method, the frame,
+  /// the margin preset and the inserted elements.
   StudyPlanSettings resetTypography() => StudyPlanSettings(
         font: font,
         visibleAnnualColumns: visibleAnnualColumns,
         visibleDailyColumns: visibleDailyColumns,
         grammarMethod: grammarMethod,
+        frameStyle: frameStyle,
+        marginPreset: marginPreset,
+        inserts: inserts,
       );
 
   factory StudyPlanSettings.fromJson(Map<String, dynamic> json) {
@@ -271,6 +296,22 @@ class StudyPlanSettings {
           .map((e) => e as String)
           .toSet(),
       grammarMethod: GrammarTeachingMethod.fromId(json['grammarMethod'] as String?),
+      frameStyle: SheetFrameStyle.values.firstWhere(
+        (f) => f.name == json['frameStyle'],
+        // Migrate the pre-existing boolean flag written by older builds.
+        orElse: () => (json['pageFrame'] as bool? ?? false)
+            ? SheetFrameStyle.solid
+            : SheetFrameStyle.none,
+      ),
+      marginPreset: SheetMarginPreset.values.firstWhere(
+        (p) => p.name == json['marginPreset'],
+        orElse: () => d.marginPreset,
+      ),
+      inserts: ((json['inserts'] as List<dynamic>?) ?? const <dynamic>[])
+          .whereType<Map<String, dynamic>>()
+          .map(SheetInsert.fromJson)
+          .where((insert) => insert.isValid)
+          .toList(growable: false),
     );
   }
 
@@ -284,6 +325,9 @@ class StudyPlanSettings {
         'visibleAnnualColumns': visibleAnnualColumns.toList(growable: false),
         'visibleDailyColumns': visibleDailyColumns.toList(growable: false),
         'grammarMethod': grammarMethod.id,
+        'frameStyle': frameStyle.name,
+        'marginPreset': marginPreset.name,
+        'inserts': [for (final insert in inserts) insert.toJson()],
       };
 
   static bool _sameSet(Set<String> a, Set<String> b) =>
@@ -300,7 +344,15 @@ class StudyPlanSettings {
       other.rowSpacing == rowSpacing &&
       _sameSet(other.visibleAnnualColumns, visibleAnnualColumns) &&
       _sameSet(other.visibleDailyColumns, visibleDailyColumns) &&
-      other.grammarMethod == grammarMethod;
+      other.grammarMethod == grammarMethod &&
+      other.frameStyle == frameStyle &&
+      other.marginPreset == marginPreset &&
+      _sameInserts(other.inserts, inserts);
+
+  static bool _sameInserts(List<SheetInsert> a, List<SheetInsert> b) =>
+      identical(a, b) ||
+      (a.length == b.length &&
+          List<int>.generate(a.length, (i) => i).every((i) => a[i] == b[i]));
 
   @override
   int get hashCode => Object.hash(
@@ -313,6 +365,9 @@ class StudyPlanSettings {
         Object.hashAllUnordered(visibleAnnualColumns),
         Object.hashAllUnordered(visibleDailyColumns),
         grammarMethod,
+        frameStyle,
+        marginPreset,
+        Object.hashAll(inserts),
       );
 }
 

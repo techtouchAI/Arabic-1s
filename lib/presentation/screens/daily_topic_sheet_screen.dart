@@ -8,6 +8,7 @@ import '../../core/theme/dimens.dart';
 import '../../data/study_plan_pdf.dart';
 import '../../data/daily_plan_shaped_pdf.dart';
 import '../../data/plan_sheet_composer.dart';
+import '../../data/sheet_insert_image_cache.dart';
 import '../../data/local/print_document_exporter.dart';
 import '../../data/local/exam_document_exporter.dart';
 import '../../data/local/pdf_file_exporter.dart';
@@ -19,6 +20,7 @@ import '../widgets/plan_page_viewer.dart';
 import '../widgets/plan_sheet_pages.dart';
 import '../widgets/plan_sheet_settings_panel.dart';
 import '../widgets/radial_actions.dart';
+import '../widgets/sheet_quick_actions.dart';
 
 /// One daily topic shown as real A4 pages.
 ///
@@ -160,8 +162,11 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> with Widg
     setState(() => _printing = true);
     try {
       final pages = <Uint8List>[];
+      final profile = AppScope.of(context).teacherProfile;
       await DailyPlanShapedPdf.previewPages(plans: plans, bundle: rootBundle,
-        cover: false, entry: entry, onPage: (page) {
+        cover: false, entry: entry,
+        teacherName: profile.teacherName, schoolName: profile.schoolName,
+        onPage: (page) {
           if (!mounted) return false;
           pages.add(page);
           return true;
@@ -200,6 +205,8 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> with Widg
       final state = AppScope.of(context);
       final bytes = await StudyPlanPdf.buildTopicPdfBytes(
         entry: entry, plans: state.effectiveStudyPlans, bundle: rootBundle,
+        teacherName: state.teacherProfile.teacherName,
+        schoolName: state.teacherProfile.schoolName,
       );
       final result = await PdfFileExporter.save(bytes, 'daily_topic.pdf');
       if (mounted && result.kind != ExportOutcomeKind.cancelled) {
@@ -223,10 +230,17 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> with Widg
   Future<void> _exportWord(DailyPlanEntry entry) async {
     _flushPending();
     if (_printing) return;
-    final plans = AppScope.of(context).effectiveStudyPlans;
+    final state = AppScope.of(context);
+    final plans = state.effectiveStudyPlans;
     setState(() => _printing = true);
     try {
-      final bytes = await PrintDocumentExporter.plan(plans, StudyPlanMode.daily, topic: entry);
+      final bytes = await PrintDocumentExporter.plan(
+        plans,
+        StudyPlanMode.daily,
+        teacherName: state.teacherProfile.teacherName,
+        schoolName: state.teacherProfile.schoolName,
+        topic: entry,
+      );
       // Do not use the user-provided id as a filesystem path.
       final result = await PrintDocumentExporter.share(bytes, 'خطة_الموضوع.docx', 'خطة يومية');
       if (mounted && result.kind != ExportOutcomeKind.cancelled) {
@@ -292,6 +306,16 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> with Widg
           onPressed: _viewer.fitWidth),
         RadialAction(label: 'صفحة كاملة', icon: Icons.crop_portrait,
           onPressed: _viewer.fitPage),
+        RadialAction(label: 'إطارات وإدراج', icon: Icons.add_to_photos_outlined,
+          onPressed: () => showSheetQuickActions(
+            context,
+            frameStyle: settings.frameStyle,
+            onFrameStyle: (style) => state.updatePlanSettings(
+                settings.copyWith(frameStyle: style)),
+            inserts: settings.inserts,
+            onInserts: (next) => state.updatePlanSettings(
+                settings.copyWith(inserts: next)),
+          )),
         RadialAction(label: 'إعدادات الورقة', icon: Icons.tune,
           onPressed: () => PlanSheetSettingsPanel.show(context, mode: StudyPlanMode.daily)),
         RadialAction(label: 'تعديل', icon: Icons.edit_outlined,
@@ -345,14 +369,17 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> with Widg
   /// The live A4 pages of the topic with the zoom bar.
   Widget _pages(BuildContext context, DailyPlanEntry entry, StudyPlanSettings settings) {
     final typeface = PlanTypeface.bundled(settings.font);
+    final profile = AppScope.of(context).teacherProfile;
     return ColoredBox(
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
       child: Stack(children: <Widget>[
         Positioned.fill(
           child: PlanSheetPages(
-            inputs: (entry, settings, typeface),
+            inputs: (entry, settings, typeface, profile.teacherName,
+                profile.schoolName, SheetInsertImageCache.version),
             compose: () => PlanSheetComposer.dailyTopic(
               entry: entry, settings: settings, typeface: typeface,
+              teacherName: profile.teacherName, schoolName: profile.schoolName,
             ),
             builder: (BuildContext context, List<PlanSheetPage> pages) => PlanPageViewer(
               pages: pages,

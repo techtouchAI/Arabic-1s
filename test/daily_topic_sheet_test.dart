@@ -205,6 +205,9 @@ void main() {
       );
       await _settle(tester);
 
+      // The study-plan screen carries the bottom «+» quick-actions FAB.
+      expect(find.byTooltip('خيارات الورقة'), findsOneWidget);
+
       // Daily opens directly to the lazy title index.
       expect(find.byKey(const ValueKey<String>('daily-title-list')), findsOneWidget);
       expect(find.byKey(const ValueKey<String>('plan-a4-pages')), findsNothing);
@@ -241,16 +244,20 @@ void main() {
       expect(find.descendant(of: sheet, matching: find.byTooltip('تنزيل الموضوع PDF')), findsOneWidget);
 
       // The "+" menu offers fit, settings and editing.
-      await tester.tap(find.byTooltip('خيارات الورقة'));
+      await tester.tap(find.descendant(
+          of: sheet, matching: find.byTooltip('خيارات الورقة')));
       await _settle(tester);
       expect(find.byTooltip('توسيط الورقة'), findsOneWidget);
       expect(find.byTooltip('صفحة كاملة'), findsOneWidget);
-      expect(find.byTooltip('إعدادات الورقة'), findsOneWidget);
+      expect(
+        find.descendant(of: sheet, matching: find.byTooltip('إعدادات الورقة')),
+        findsOneWidget);
       expect(find.byTooltip('تعديل'), findsOneWidget);
       expect(find.byTooltip('إغلاق خيارات الورقة'), findsOneWidget);
 
       // Sheet settings open from the menu and apply to the plan live.
-      await tester.tap(find.byTooltip('إعدادات الورقة'));
+      await tester.tap(find.descendant(
+          of: sheet, matching: find.byTooltip('إعدادات الورقة')));
       await _settle(tester);
       expect(find.byKey(const ValueKey<String>('plan-sheet-settings')), findsOneWidget);
       expect(find.byType(DropdownButtonFormField<QuestionPrintFont>), findsOneWidget);
@@ -263,7 +270,8 @@ void main() {
       expect(find.byKey(const ValueKey<String>('plan-sheet-settings')), findsNothing);
 
       // Editing opens the sheet editor beside the live pages.
-      await tester.tap(find.byTooltip('خيارات الورقة'));
+      await tester.tap(find.descendant(
+          of: sheet, matching: find.byTooltip('خيارات الورقة')));
       await _settle(tester);
       await tester.tap(find.byTooltip('تعديل'));
       await _settle(tester);
@@ -290,7 +298,9 @@ void main() {
       await tester.tap(find.byTooltip('إغلاق المحرر'));
       await _settle(tester);
       expect(find.byKey(const ValueKey<String>('topic-sheet-editor')), findsNothing);
-      expect(find.byTooltip('خيارات الورقة'), findsOneWidget);
+      expect(
+        find.descendant(of: sheet, matching: find.byTooltip('خيارات الورقة')),
+        findsOneWidget);
 
       // Back returns to the plan sheet.
       await tester.tap(

@@ -1333,11 +1333,10 @@ class ExamComposerController extends ChangeNotifier {
           ? 'أسئلة امتحان الفصل الثاني'
           : 'أسئلة امتحان نهاية السنة';
 
-  static String _roundForScope(String scope) => scope == 'part1'
-      ? 'نصف السنة'
-      : scope == 'part2'
-          ? 'الفصل الثاني'
-          : 'الدور الأول';
+  /// Default round/term line of a generated paper: الدور الأول for every
+  /// scope (the quick chips offer الدور/الفصل options; نصف السنة was
+  /// removed from them and the field stays free text).
+  static const String defaultRoundLine = 'الدور الأول';
 
   ArabicExamPaper _initialPaper(
     TeacherProfile profile,
@@ -1354,7 +1353,7 @@ class ExamComposerController extends ChangeNotifier {
             ? 'متوسطة ........ للبنين'
             : profile.schoolName,
         examTitleLine: _examTitleForScope(scope),
-        roundLine: _roundForScope(scope),
+        roundLine: defaultRoundLine,
         teacherName: profile.teacherName,
       ),
       typography: const ExamTypography(),
@@ -1403,7 +1402,7 @@ class ExamComposerController extends ChangeNotifier {
       scope: scope,
       baseHeader: _paper.header.copyWith(
         examTitleLine: _examTitleForScope(scope),
-        roundLine: _roundForScope(scope),
+        roundLine: defaultRoundLine,
       ),
       typography: _paper.typography,
     );

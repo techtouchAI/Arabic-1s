@@ -526,6 +526,8 @@ void main() {
       expect(find.text('ملخص للطالب (PDF A4)'), findsOneWidget);
       expect(find.text('أسئلة وأجوبة'), findsOneWidget);
       expect(find.text('ملخص فقط'), findsOneWidget);
+      // The quick-actions «+» FAB belongs to summary mode only.
+      expect(find.byTooltip('خيارات الورقة'), findsNothing);
 
       // Enable «تقليل التباعد بين الأسطر» in «أسئلة وأجوبة» mode and print.
       final compactSwitch =
@@ -561,6 +563,7 @@ void main() {
         find.byKey(const ValueKey<String>('print-summary-button')),
         findsOneWidget,
       );
+      expect(find.byTooltip('خيارات الورقة'), findsOneWidget);
 
       await tester.tap(
         find.byKey(const ValueKey<String>('print-summary-button')),

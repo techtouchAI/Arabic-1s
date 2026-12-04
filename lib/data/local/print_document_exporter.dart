@@ -6,9 +6,11 @@ import '../../domain/models/daily_plan_document.dart';
 import '../../domain/models/library.dart';
 import '../../domain/models/question_print_settings.dart';
 import '../../domain/models/study_plan.dart';
+import '../../domain/models/sheet_insert.dart';
 import '../../domain/services/question_print_plan.dart';
 import '../daily_plan_shaped_pdf.dart';
 import '../plan_sheet_composer.dart';
+import '../sheet_insert_painter.dart';
 import 'docx/embedded_docx_fonts.dart';
 import 'docx/print_document_docx.dart';
 import 'exam_document_exporter.dart';
@@ -17,16 +19,33 @@ import 'exam_document_exporter.dart';
 abstract final class PrintDocumentExporter {
   static Future<PrintDocumentDocx> _document(QuestionPrintFont font, int body,
       int heading, bool compact, double spacing, AssetBundle? bundle,
-      {double? rowSpacing}) async {
+      {double? rowSpacing, int marginDxa = PrintDocumentDocx.defaultMarginDxa,
+      SheetFrameStyle frameStyle = SheetFrameStyle.none}) async {
     final assets = bundle ?? rootBundle;
     final regular = await assets.load(font.regularAsset);
     final bold = await assets.load(font.boldAsset);
     return PrintDocumentDocx(font: font, bodySize: body, headingSize: heading,
         compact: compact, extraLineSpacing: spacing, rowSpacing: rowSpacing,
+        marginDxa: marginDxa, frameStyle: frameStyle,
         faces: EmbeddedDocxFonts(
           regular: regular.buffer.asUint8List(regular.offsetInBytes, regular.lengthInBytes),
           bold: bold.buffer.asUint8List(bold.offsetInBytes, bold.lengthInBytes),
         ));
+  }
+
+  /// Word section margin (twips) for a sheet margin preset: `auto` keeps the
+  /// classic 36 pt Word margin.
+  static int _marginDxa(SheetMarginPreset preset) =>
+      (preset.resolve(current: 36) * 20).round();
+
+  /// Renders every valid insert to a PNG and appends it to the document.
+  static Future<void> _appendInserts(PrintDocumentDocx doc,
+      List<SheetInsert> inserts) async {
+    for (final insert in inserts) {
+      if (!insert.isValid) continue;
+      final png = await renderSheetInsertPng(insert);
+      doc.image(png, widthPt: insert.widthPt, heightPt: insert.heightPt);
+    }
   }
 
   static Future<Uint8List> questions(QuestionPrintPlan plan, String partTitle,
@@ -56,7 +75,9 @@ abstract final class PrintDocumentExporter {
       {AssetBundle? bundle}) async {
     if (!plan.settings.isValid) throw ArgumentError('Invalid print settings');
     final s = plan.settings;
-    final doc = await _document(s.font, s.bodyFontSize, s.headingFontSize, s.compactLines, 0, bundle);
+    final doc = await _document(s.font, s.bodyFontSize, s.headingFontSize,
+        s.compactLines, 0, bundle,
+        marginDxa: _marginDxa(s.marginPreset), frameStyle: s.frameStyle);
     doc.paragraph('اللغة العربية للصف الأول المتوسط — $partTitle', heading: true);
     doc.paragraph('ملخص للطالب — قواعد فقط بدون أسئلة');
     for (final item in plan.units) {
@@ -69,16 +90,19 @@ abstract final class PrintDocumentExporter {
         }
       }
     }
+    await _appendInserts(doc, s.inserts);
     return doc.save();
   }
 
   static Future<Uint8List> plan(StudyPlans plans, StudyPlanMode mode,
-      {DailyPlanEntry? topic, String? teacherName, AssetBundle? bundle}) async {
+      {DailyPlanEntry? topic, String? teacherName, String? schoolName,
+      AssetBundle? bundle}) async {
     final s = plans.settings;
     if (!s.isValid) throw ArgumentError('Invalid plan settings');
     if (topic != null && mode != StudyPlanMode.daily) throw ArgumentError('Topic requires daily mode');
     final doc = await _document(s.font, s.bodyFontSize, s.headingFontSize,
-        s.compactLines, s.lineSpacing, bundle, rowSpacing: s.rowSpacing);
+        s.compactLines, s.lineSpacing, bundle, rowSpacing: s.rowSpacing,
+        marginDxa: _marginDxa(s.marginPreset), frameStyle: s.frameStyle);
     if (mode == StudyPlanMode.daily) {
       if (topic == null) {
         doc.paragraph('خطة يومية', heading: true, centered: true);
@@ -90,9 +114,14 @@ abstract final class PrintDocumentExporter {
         doc.pageBreak();
       }
       final entries = topic == null ? plans.dailyEntries : [topic];
-      if (entries.isEmpty) doc.paragraph('لا توجد أيام مجدولة بعد — أضف يوماً من التطبيق.');
+      if (entries.isEmpty) {
+        doc.furnitureLine(teacherName ?? '', schoolName ?? '');
+        doc.paragraph('لا توجد أيام مجدولة بعد — أضف يوماً من التطبيق.');
+      }
       for (final (index, entry) in entries.indexed) {
         if (index > 0) doc.pageBreak();
+        // Every topic page opens with the sheet's top furniture line.
+        doc.furnitureLine(teacherName ?? '', schoolName ?? '');
         final sheet = DailyPlanDocument.fromEntry(entry: entry, visibleColumns: s.visibleDailyColumns);
         doc.sheetParagraph(sheet.title, heading: true, centered: true);
         void field(DailyPlanField f) => doc.sheetField(f.label, f.value);
@@ -122,6 +151,7 @@ abstract final class PrintDocumentExporter {
       // rows, sequential unit numbering, zebra units and the totals band.
       final table = AnnualPlanTable.fromPlans(plans);
       final teacher = teacherName?.trim() ?? '';
+      doc.furnitureLine(teacherName ?? '', schoolName ?? '');
       doc.paragraph(AnnualPlanTable.title, heading: true, centered: true);
       doc.paragraph(teacher.isEmpty
           ? AnnualPlanTable.subtitle
@@ -177,6 +207,7 @@ abstract final class PrintDocumentExporter {
         doc.band(table.summary, fill: 'CCFBF1', color: teal);
       }
     }
+    await _appendInserts(doc, s.inserts);
     return doc.save();
   }
 

@@ -26,7 +26,7 @@ void main() {
     final calls = <String>[];
     Future<void> render({required StudyPlans plans, required AssetBundle bundle,
         required bool cover, DailyPlanEntry? entry, String? teacherName,
-        required bool Function(Uint8List) onPage}) async {
+        String? schoolName, required bool Function(Uint8List) onPage}) async {
       calls.add(cover ? 'cover' : entry?.id ?? 'empty');
       onPage(pixel);
     }
@@ -53,7 +53,7 @@ void main() {
     var blockedCalls = 0;
     Future<void> blockedRender({required StudyPlans plans, required AssetBundle bundle,
         required bool cover, DailyPlanEntry? entry, String? teacherName,
-        required bool Function(Uint8List) onPage}) async {
+        String? schoolName, required bool Function(Uint8List) onPage}) async {
       active++;
       if (active > maxActive) maxActive = active;
       blockedCalls++;

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -6,9 +8,48 @@ import 'package:printing/printing.dart';
 import '../../core/utils/arabic_text.dart';
 import '../../domain/models/library.dart';
 import '../../domain/models/question_print_settings.dart';
+import '../../domain/models/sheet_insert.dart';
 import '../../domain/services/question_print_plan.dart';
 import '../../domain/services/textbook_review_plan.dart';
+import '../sheet_insert_painter.dart';
 import 'pdf_print_style.dart';
+
+/// Strokes a dashed rectangle inset from the content box edges of the
+/// summary page background.
+void _strokeDashedRect(PdfGraphics canvas, PdfPoint size, double inset) {
+  const on = SheetFrameStyle.dashOn;
+  const off = SheetFrameStyle.dashOff;
+  final left = -inset;
+  final top = -inset;
+  final right = size.x + inset;
+  final bottom = size.y + inset;
+  final corners = <(double, double, double, double)>[
+    (left, top, right, top),
+    (right, top, right, bottom),
+    (right, bottom, left, bottom),
+    (left, bottom, left, top),
+  ];
+  // PdfGraphics starts a path implicitly with the first moveTo.
+  for (final (x1, y1, x2, y2) in corners) {
+    final dx = x2 - x1;
+    final dy = y2 - y1;
+    final length = math.sqrt(dx * dx + dy * dy);
+    if (length <= 0) continue;
+    var position = 0.0;
+    var drawing = true;
+    while (position < length) {
+      final end = math.min(position + (drawing ? on : off), length);
+      if (drawing) {
+        canvas
+          ..moveTo(x1 + dx * position / length, y1 + dy * position / length)
+          ..lineTo(x1 + dx * end / length, y1 + dy * end / length);
+      }
+      position = end;
+      drawing = !drawing;
+    }
+  }
+  canvas.strokePath();
+}
 
 abstract final class QuestionPrinter {
   static Future<(pw.Font, pw.Font)> _loadFonts(
@@ -204,12 +245,64 @@ abstract final class QuestionPrinter {
       author: 'بَيَان — الأول المتوسط',
     );
 
+    // Margin preset (`auto` keeps the classic 32 pt) and the optional
+    // frame style drawn behind the content along the margins, four steps
+    // (SheetFrameStyle.contentInset) clear of the content box. The inset
+    // is clamped to marginPt − 4 so a tight preset keeps the frame fully
+    // on the page instead of landing on its edge.
+    final marginPt = plan.settings.marginPreset.resolve(current: 32);
+    final frameInset =
+        math.min(SheetFrameStyle.contentInset, marginPt - 4);
+    final frameStyle = plan.settings.frameStyle;
+    // Inserts are pictures: rasterize them before building the sync tree.
+    final insertImages = <(SheetInsert, List<int>)>[];
+    for (final insert in plan.settings.inserts) {
+      if (!insert.isValid) continue;
+      insertImages.add((insert, await renderSheetInsertPng(insert)));
+    }
+
     doc.addPage(
       pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(32),
-        textDirection: pw.TextDirection.rtl,
-        theme: pw.ThemeData.withFont(base: regularFont, bold: boldFont),
+        pageTheme: pw.PageTheme(
+          pageFormat: PdfPageFormat.a4,
+          margin: pw.EdgeInsets.all(marginPt),
+          textDirection: pw.TextDirection.rtl,
+          theme: pw.ThemeData.withFont(base: regularFont, bold: boldFont),
+          buildBackground: frameStyle != SheetFrameStyle.none
+              ? (pw.Context ctx) => pw.CustomPaint(
+                    size: PdfPoint(
+                      PdfPageFormat.a4.width - 2 * marginPt,
+                      PdfPageFormat.a4.height - 2 * marginPt,
+                    ),
+                    painter: (PdfGraphics canvas, PdfPoint size) {
+                      // Clamped frame inset — see `frameInset` above.
+                      final inset = frameInset;
+                      canvas
+                        ..setStrokeColor(
+                            const PdfColor(0.580, 0.639, 0.722))
+                        ..setLineWidth(0.75);
+                      switch (frameStyle) {
+                        case SheetFrameStyle.none:
+                          break;
+                        case SheetFrameStyle.solid:
+                          canvas
+                            ..drawRect(-inset, -inset, size.x + 2 * inset,
+                                size.y + 2 * inset)
+                            ..strokePath();
+                        case SheetFrameStyle.doubleLine:
+                          canvas
+                            ..drawRect(-inset, -inset, size.x + 2 * inset,
+                                size.y + 2 * inset)
+                            ..drawRect(-inset + 2.5, -inset + 2.5,
+                                size.x + 2 * inset - 5, size.y + 2 * inset - 5)
+                            ..strokePath();
+                        case SheetFrameStyle.dashed:
+                          _strokeDashedRect(canvas, size, inset);
+                      }
+                    },
+                  )
+              : null,
+        ),
         header: (pw.Context ctx) => pw.Container(
           margin: const pw.EdgeInsets.only(bottom: 12),
           padding: const pw.EdgeInsets.only(bottom: 8),
@@ -267,6 +360,18 @@ abstract final class QuestionPrinter {
                 widgets.add(pw.SizedBox(height: itemGap));
               }
             }
+          }
+
+          for (final (insert, png) in insertImages) {
+            widgets.add(pw.SizedBox(height: 8));
+            widgets.add(pw.Center(
+              child: pw.Image(
+                pw.MemoryImage(Uint8List.fromList(png)),
+                width: insert.widthPt,
+                height: insert.heightPt,
+                fit: pw.BoxFit.contain,
+              ),
+            ));
           }
 
           return widgets;

@@ -1,6 +1,8 @@
 /// Typography settings for printing unit questions & model answers as A4 PDF.
 library;
 
+import 'sheet_insert.dart';
+
 enum QuestionPrintFont {
   plex(
     'IBMPlexSansArabic',
@@ -60,6 +62,72 @@ enum QuestionPrintFont {
       };
 }
 
+/// Visual style of the hairline page frame drawn along the margins of the
+/// plan sheets and the student summary.
+///
+/// The frame always keeps [contentInset] points of clearance from the
+/// content box so it never touches the text.
+enum SheetFrameStyle {
+  /// No frame (the classic sheet).
+  none('بدون'),
+
+  /// One continuous hairline.
+  solid('مستمر'),
+
+  /// Dashed hairline.
+  dashed('متقطع'),
+
+  /// Two parallel hairlines.
+  doubleLine('مزدوج');
+
+  const SheetFrameStyle(this.label);
+
+  /// Short Arabic name shown on the frame chips.
+  final String label;
+
+  /// Clearance between the content box and the frame, in points — four
+  /// steps of the 4 pt notch (2 existing + 2 more, per the spec).
+  static const double contentInset = 16;
+
+  /// Dash/gap lengths of the [dashed] style, in points.
+  static const double dashOn = 6;
+  static const double dashOff = 4;
+
+  /// `w:pgBorders` value for the Word export; null when no frame.
+  String? get docxBorderValue => switch (this) {
+        SheetFrameStyle.none => null,
+        SheetFrameStyle.solid => 'single',
+        SheetFrameStyle.dashed => 'dashed',
+        SheetFrameStyle.doubleLine => 'double',
+      };
+}
+
+/// Page-margin size offered for the plan sheets and the student summary.
+///
+/// [auto] keeps each renderer's current width (A4 composer 28pt, Word
+/// 720 twips, summary PDF 32pt); the other presets are fixed point sizes
+/// applied identically everywhere.
+enum SheetMarginPreset {
+  auto('تلقائي'),
+  normal('عادي'),
+  tight('ضيق'),
+  moderate('معتدل');
+
+  const SheetMarginPreset(this.label);
+
+  /// Short Arabic name shown on the margin chips.
+  final String label;
+
+  /// The margin in PDF points for this preset, keeping [current] when the
+  /// preset is [auto].
+  double resolve({required double current}) => switch (this) {
+        SheetMarginPreset.auto => current,
+        SheetMarginPreset.normal => 44,
+        SheetMarginPreset.tight => 16,
+        SheetMarginPreset.moderate => 36,
+      };
+}
+
 /// What the student-summary printer produces.
 enum QuestionPrintMode {
   /// Official-style questions with model answers underneath each question.
@@ -82,6 +150,9 @@ class QuestionPrintSettings {
     this.headingFontSize = defaultHeadingFontSize,
     this.includeAnswers = true,
     this.compactLines = false,
+    this.frameStyle = SheetFrameStyle.none,
+    this.marginPreset = SheetMarginPreset.auto,
+    this.inserts = const <SheetInsert>[],
   });
 
   static const int minFontSize = 9;
@@ -96,6 +167,16 @@ class QuestionPrintSettings {
 
   /// Tight line spacing for dense handouts; shared by both print modes.
   final bool compactLines;
+
+  /// Frame style drawn along the page margins (summary mode only).
+  final SheetFrameStyle frameStyle;
+
+  /// Margin size of the summary pages (summary mode only).
+  final SheetMarginPreset marginPreset;
+
+  /// Pictures and shapes appended after the summary content
+  /// (summary mode only).
+  final List<SheetInsert> inserts;
 
   static bool isValidFontSize(int? value) =>
       value != null && value >= minFontSize && value <= maxFontSize;

@@ -8,6 +8,7 @@ import '../../domain/models/library.dart';
 import '../../domain/models/progress.dart';
 import '../../domain/models/question_print_settings.dart';
 import '../state/app_state.dart';
+import '../widgets/developer_info.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -275,6 +276,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                 ),
+
+                const SizedBox(height: AppSpacing.xl),
+                SectionHeader(
+                  title: 'معلومات المطوّر',
+                  accent: scheme.primary,
+                ),
+                const DeveloperInfoPanel(),
               ],
             ),
           ),

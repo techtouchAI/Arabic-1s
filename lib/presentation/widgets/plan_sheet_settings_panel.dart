@@ -147,6 +147,28 @@ class PlanSheetSettingsPanel extends StatelessWidget {
           onChangeEnd: (_) => state.commitPlanSettings(),
         ),
         const SizedBox(height: AppSpacing.md),
+        Text('هوامش الصفحة', style: theme.textTheme.titleSmall),
+        const SizedBox(height: AppSpacing.xs),
+        Wrap(
+          key: const ValueKey<String>('plan-margin-preset'),
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: <Widget>[
+            for (final preset in SheetMarginPreset.values)
+              ChoiceChip(
+                label: Text(preset.label),
+                selected: settings.marginPreset == preset,
+                onSelected: (bool selected) {
+                  if (!selected) return;
+                  state.updatePlanSettings(
+                      settings.copyWith(marginPreset: preset));
+                },
+              ),
+          ],
+        ),
+        // Frame styles and inserts live in the sheet's bottom «+» quick
+        // actions, outside the settings panel.
+        const SizedBox(height: AppSpacing.md),
         Row(
           children: <Widget>[
             Expanded(
