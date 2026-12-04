@@ -863,7 +863,7 @@ class _Composer {
     final widths = [_labelWidth, _valueWidth];
     // Every cell keeps the same inner padding as the boxed paragraphs, so
     // the writing never touches the cell border.
-    final pad = PlanSheetComposer.boxPadding;
+    const pad = PlanSheetComposer.boxPadding;
     var first = true;
     while (line[0] < metrics[0].length || line[1] < metrics[1].length) {
       final available = _bottom - _cursor - 2 * pad;
