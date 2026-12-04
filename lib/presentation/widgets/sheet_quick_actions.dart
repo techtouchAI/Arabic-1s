@@ -97,7 +97,7 @@ class _SheetQuickActionsSheetState extends State<SheetQuickActionsSheet> {
           maxHeight: MediaQuery.sizeOf(context).height * 0.72,
         ),
         child: SingleChildScrollView(
-          padding: EdgeInsets.only(
+          padding: const EdgeInsets.only(
             left: AppSpacing.lg,
             right: AppSpacing.lg,
             bottom: AppSpacing.lg,
