@@ -117,14 +117,15 @@ class DeveloperInfoPanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.xs,
             children: <Widget>[
               Icon(Icons.verified, size: 18, color: scheme.tertiary),
-              const SizedBox(width: AppSpacing.xs),
               Text(
                 developerInfoStatus,
+                textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium,
               ),
             ],
@@ -137,15 +138,13 @@ class DeveloperInfoPanel extends StatelessWidget {
                 ?.copyWith(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: AppSpacing.xs),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: AppSpacing.lg,
+            runSpacing: AppSpacing.sm,
             children: <Widget>[
-              for (final link in developerInfoTelegramLinks) ...<Widget>[
-                if (link.handle != developerInfoTelegramLinks.first.handle)
-                  const SizedBox(width: AppSpacing.lg),
+              for (final link in developerInfoTelegramLinks)
                 _LinkTile(link: link),
-              ],
             ],
           ),
         ],
