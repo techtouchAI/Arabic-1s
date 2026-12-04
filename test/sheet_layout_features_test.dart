@@ -457,13 +457,17 @@ void main() {
       // The URLs stay hidden inside the icons.
       expect(find.text('https://t.me/kinanmjeed'), findsNothing);
       expect(find.text('https://t.me/techtouch7'), findsNothing);
-      // The two link tiles sit side by side on the very same line.
+      // The two link tiles sit side by side on the very same line (the
+      // Row centre-aligns them, so their tops can differ with the
+      // Arabic/Latin title metrics — the centres must not).
       final linkA = tester.getRect(find.byKey(
           const ValueKey<String>('developer-info-telegram-kinanmjeed')));
       final linkB = tester.getRect(find.byKey(
           const ValueKey<String>('developer-info-telegram-techtouch7')));
-      expect((linkA.top - linkB.top).abs(), lessThan(2),
+      expect(linkA.center.dy, closeTo(linkB.center.dy, 1.0),
           reason: 'both links share one line');
+      expect((linkA.center.dx - linkB.center.dx).abs(), greaterThan(40),
+          reason: 'the links sit side by side');
 
       await tester.tap(find.byKey(
           const ValueKey<String>('developer-info-close')));

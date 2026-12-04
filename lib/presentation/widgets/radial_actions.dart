@@ -110,6 +110,10 @@ class _RadialActionsState extends State<RadialActions> {
               padding: const EdgeInsets.only(bottom: 20),
               child: FloatingActionButton(
                 focusNode: _mainFocus,
+                // All sheet screens share the same bottom-center spot, so a
+                // hero flight adds nothing — and it hides the destination
+                // button while a pushed route is still settling.
+                heroTag: null,
                 tooltip: open ? 'إغلاق خيارات الورقة' : 'خيارات الورقة',
                 onPressed: () {
                   setState(() => open = !open);
