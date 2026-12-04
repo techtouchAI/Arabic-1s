@@ -14,6 +14,7 @@ import '../../domain/models/sheet_insert.dart';
 import '../../domain/services/exam_bank_picker.dart';
 import '../../domain/services/question_print_plan.dart';
 import '../state/app_state.dart';
+import '../widgets/radial_actions.dart';
 import '../widgets/sheet_quick_actions.dart';
 import '../widgets/text_scale_controls.dart';
 
@@ -205,15 +206,6 @@ class _QuestionPrintScreenState extends State<QuestionPrintScreen> {
       appBar: AppBar(
         title: const Text('ملخص للطالب (PDF A4)'),
         actions: <Widget>[
-          if (!isQuestionsMode)
-            SheetQuickActionsButton(
-              frameStyle: _frameStyle,
-              onFrameStyle: (SheetFrameStyle style) =>
-                  setState(() => _frameStyle = style),
-              inserts: _inserts,
-              onInserts: (List<SheetInsert> next) =>
-                  setState(() => _inserts = next),
-            ),
           IconButton(
             key: const ValueKey<String>('export-questions-word'),
             tooltip: 'تصدير Word',
@@ -527,6 +519,22 @@ class _QuestionPrintScreenState extends State<QuestionPrintScreen> {
           ),
         ],
       ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: isQuestionsMode
+          ? null
+          : RadialActions(actions: <RadialAction>[
+              RadialAction(label: 'إطارات وإدراج',
+                  icon: Icons.add_to_photos_outlined,
+                  onPressed: () => showSheetQuickActions(
+                    context,
+                    frameStyle: _frameStyle,
+                    onFrameStyle: (SheetFrameStyle style) =>
+                        setState(() => _frameStyle = style),
+                    inserts: _inserts,
+                    onInserts: (List<SheetInsert> next) =>
+                        setState(() => _inserts = next),
+                  )),
+            ]),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: scheme.surface,

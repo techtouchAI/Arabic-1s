@@ -333,7 +333,7 @@ class PrintDocumentDocx {
 
   Uint8List save() {
     final family = _escape(font.wordFamily);
-    // The frame sits two steps (contentInset) outside the content box,
+    // The frame sits four steps (contentInset) outside the content box,
     // clamped inside the page.
     final borderValue = frameStyle.docxBorderValue;
     final frameSpace =

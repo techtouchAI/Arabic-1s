@@ -280,14 +280,6 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> with Widg
       appBar: AppBar(
         title: Text(entry.dayLabel.isEmpty ? 'الموضوع' : entry.dayLabel),
         actions: <Widget>[
-          SheetQuickActionsButton(
-            frameStyle: settings.frameStyle,
-            onFrameStyle: (style) => state.updatePlanSettings(
-                settings.copyWith(frameStyle: style)),
-            inserts: settings.inserts,
-            onInserts: (next) => state.updatePlanSettings(
-                settings.copyWith(inserts: next)),
-          ),
           IconButton(
             tooltip: 'تصدير الموضوع إلى Word',
             icon: const Icon(Icons.description_outlined),
@@ -314,6 +306,16 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> with Widg
           onPressed: _viewer.fitWidth),
         RadialAction(label: 'صفحة كاملة', icon: Icons.crop_portrait,
           onPressed: _viewer.fitPage),
+        RadialAction(label: 'إطارات وإدراج', icon: Icons.add_to_photos_outlined,
+          onPressed: () => showSheetQuickActions(
+            context,
+            frameStyle: settings.frameStyle,
+            onFrameStyle: (style) => state.updatePlanSettings(
+                settings.copyWith(frameStyle: style)),
+            inserts: settings.inserts,
+            onInserts: (next) => state.updatePlanSettings(
+                settings.copyWith(inserts: next)),
+          )),
         RadialAction(label: 'إعدادات الورقة', icon: Icons.tune,
           onPressed: () => PlanSheetSettingsPanel.show(context, mode: StudyPlanMode.daily)),
         RadialAction(label: 'تعديل', icon: Icons.edit_outlined,

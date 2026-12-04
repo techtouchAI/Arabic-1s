@@ -194,7 +194,8 @@ void main() {
         }
       }
       expect(hits, greaterThan(300), reason: 'watermark ink is present');
-      // A rotated 75%-wide line spans a large box on both axes; a flat
+      // A rotated 50%-wide line still spans a large box on both axes (its
+      // baseline projection alone is ~0.29 of each page dimension); a flat
       // horizontal watermark would stay within ~10% of the page height.
       expect(maxY - minY, greaterThan(height * 0.25),
           reason: 'diagonal vertical span');
@@ -240,9 +241,9 @@ void main() {
         final pages = topic(settings);
         final png = await DailyPlanShapedPdf.rasterizePng(pages.single,
             scale: 2);
-        // Left frame line sits at margin−8 = 20pt → device x=40; the stroke
-        // covers most of device column 40 at 0.75pt/2×.
-        final (r, _, _) = await _pixel(png, 40, 800);
+        // Left frame line sits at margin−16 = 12pt → device x=24; the stroke
+        // covers most of device column 24 at 0.75pt/2×.
+        final (r, _, _) = await _pixel(png, 24, 800);
         return r < 230;
       }
 
@@ -456,6 +457,13 @@ void main() {
       // The URLs stay hidden inside the icons.
       expect(find.text('https://t.me/kinanmjeed'), findsNothing);
       expect(find.text('https://t.me/techtouch7'), findsNothing);
+      // The two link tiles sit side by side on the very same line.
+      final linkA = tester.getRect(find.byKey(
+          const ValueKey<String>('developer-info-telegram-kinanmjeed')));
+      final linkB = tester.getRect(find.byKey(
+          const ValueKey<String>('developer-info-telegram-techtouch7')));
+      expect((linkA.top - linkB.top).abs(), lessThan(2),
+          reason: 'both links share one line');
 
       await tester.tap(find.byKey(
           const ValueKey<String>('developer-info-close')));

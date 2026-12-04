@@ -85,9 +85,9 @@ enum SheetFrameStyle {
   /// Short Arabic name shown on the frame chips.
   final String label;
 
-  /// Clearance between the content box and the frame, in points — two
-  /// steps of the previous 4 pt notch.
-  static const double contentInset = 8;
+  /// Clearance between the content box and the frame, in points — four
+  /// steps of the 4 pt notch (2 existing + 2 more, per the spec).
+  static const double contentInset = 16;
 
   /// Dash/gap lengths of the [dashed] style, in points.
   static const double dashOn = 6;

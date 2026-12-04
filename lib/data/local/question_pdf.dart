@@ -246,9 +246,13 @@ abstract final class QuestionPrinter {
     );
 
     // Margin preset (`auto` keeps the classic 32 pt) and the optional
-    // frame style drawn behind the content along the margins, two steps
-    // (SheetFrameStyle.contentInset) clear of the content box.
+    // frame style drawn behind the content along the margins, four steps
+    // (SheetFrameStyle.contentInset) clear of the content box. The inset
+    // is clamped to marginPt − 4 so a tight preset keeps the frame fully
+    // on the page instead of landing on its edge.
     final marginPt = plan.settings.marginPreset.resolve(current: 32);
+    final frameInset =
+        math.min(SheetFrameStyle.contentInset, marginPt - 4);
     final frameStyle = plan.settings.frameStyle;
     // Inserts are pictures: rasterize them before building the sync tree.
     final insertImages = <(SheetInsert, List<int>)>[];
@@ -271,7 +275,8 @@ abstract final class QuestionPrinter {
                       PdfPageFormat.a4.height - 2 * marginPt,
                     ),
                     painter: (PdfGraphics canvas, PdfPoint size) {
-                      const inset = SheetFrameStyle.contentInset;
+                      // Clamped frame inset — see `frameInset` above.
+                      final inset = frameInset;
                       canvas
                         ..setStrokeColor(
                             const PdfColor(0.580, 0.639, 0.722))

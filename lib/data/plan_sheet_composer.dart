@@ -320,6 +320,13 @@ class _Composer {
   final List<PlanSheetPage> _pages = <PlanSheetPage>[];
   final List<PlanSheetTextLine> _lines = <PlanSheetTextLine>[];
   final List<PlanSheetRegion> _regions = <PlanSheetRegion>[];
+  /// Text draws queued for the current page (see [_drawText]). Everything
+  /// else — fills, frames, pictures, the footer rule — paints first, then
+  /// the teacher-name watermark, and only then this queue, so the mark
+  /// sits above opaque content and always under the writing.
+  final List<_DeferredText> _deferredText = <_DeferredText>[];
+  /// Whether the open page carries the watermark/furniture layer.
+  bool _pageFurniture = false;
   ui.PictureRecorder? _recorder;
   ui.Canvas? _canvas;
   double _cursor = defaultMargin;
@@ -390,6 +397,8 @@ class _Composer {
     _cursor = margin;
     _lines.clear();
     _regions.clear();
+    _deferredText.clear();
+    _pageFurniture = furniture;
     final recorder = ui.PictureRecorder();
     _recorder = recorder;
     final canvas = ui.Canvas(recorder, _pageRect)
@@ -397,7 +406,6 @@ class _Composer {
     _canvas = canvas;
     if (furniture) {
       _drawPageFrame(canvas);
-      _drawWatermark();
       _drawFurnitureLine();
     }
     _pageDecorator?.call();
@@ -411,11 +419,15 @@ class _Composer {
     final style = settings.frameStyle;
     if (style == SheetFrameStyle.none) return;
     const inset = SheetFrameStyle.contentInset;
+    // Four steps outside the content box, clamped ≥4 pt from the page edge
+    // (mirrors the Word export) so a tight margin preset cannot land the
+    // frame on the edge itself.
+    final edge = math.max(4.0, margin - inset);
     final rect = ui.Rect.fromLTWH(
-      margin - inset,
-      margin - inset,
-      pageWidth - 2 * (margin - inset),
-      pageHeight - 2 * (margin - inset),
+      edge,
+      edge,
+      pageWidth - 2 * edge,
+      pageHeight - 2 * edge,
     );
     final paint = ui.Paint()
       ..style = ui.PaintingStyle.stroke
@@ -488,7 +500,7 @@ class _Composer {
     if (name == null || name.isEmpty || canvas == null) return;
     const color = ui.Color(0x14000000);
     // Measure the natural width at a reference size, then scale the name
-    // to 75% of the page width.
+    // to 50% of the page width, centered on the page.
     final probe = _paragraph(
       <_Span>[_Span(name, color: color)],
       width: pageWidth,
@@ -496,7 +508,7 @@ class _Composer {
     );
     final natural = probe.paragraph.maxIntrinsicWidth;
     if (!(natural > 0)) return;
-    final size = 100 * (pageWidth * 0.75) / natural;
+    final size = 100 * (pageWidth * 0.50) / natural;
     final shaped = _paragraph(
       <_Span>[_Span(name, color: color)],
       width: pageWidth,
@@ -514,6 +526,35 @@ class _Composer {
       ui.Offset(-paragraph.width / 2, -paragraph.height / 2),
     );
     canvas.restore();
+  }
+
+  /// Queues [paragraph] to paint at [offset] on the current page *after*
+  /// the teacher-name watermark (see [_finishPage]), so every fill, frame
+  /// and picture can sit between the mark and the writing without ever
+  /// hiding it. [clip] is the page-region clip the text was laid out with
+  /// (paragraphs that split across pages must not bleed past the break).
+  void _drawText(ui.Paragraph paragraph, ui.Offset offset, {ui.Rect? clip}) {
+    if (_canvas == null) return;
+    _deferredText.add(_DeferredText(paragraph, offset, clip));
+  }
+
+  /// Paints every text queued for the current page above the watermark.
+  void _flushText() {
+    final canvas = _canvas;
+    if (canvas == null) {
+      _deferredText.clear();
+      return;
+    }
+    for (final item in _deferredText) {
+      final clip = item.clip;
+      if (clip != null) {
+        canvas.save();
+        canvas.clipRect(clip);
+      }
+      canvas.drawParagraph(item.paragraph, item.offset);
+      if (clip != null) canvas.restore();
+    }
+    _deferredText.clear();
   }
 
   /// Top furniture line: teacher at the right edge and school at the left
@@ -537,7 +578,7 @@ class _Composer {
         fontSize: size,
         align: ui.TextAlign.right,
       );
-      canvas.drawParagraph(shaped.paragraph, ui.Offset(margin, top));
+      _drawText(shaped.paragraph, ui.Offset(margin, top));
       _recordAllLines(shaped, margin, top);
       height = shaped.paragraph.height;
     }
@@ -548,7 +589,7 @@ class _Composer {
         fontSize: size,
         align: ui.TextAlign.left,
       );
-      canvas.drawParagraph(shaped.paragraph, ui.Offset(margin, top));
+      _drawText(shaped.paragraph, ui.Offset(margin, top));
       _recordAllLines(shaped, margin, top);
       height = math.max(height, shaped.paragraph.height);
     }
@@ -559,12 +600,19 @@ class _Composer {
     final recorder = _recorder;
     final canvas = _canvas;
     if (recorder == null || canvas == null) return;
+    // The watermark paints over every fill, frame and picture drawn so far
+    // but still under the queued text: it never hides the writing and is
+    // never hidden by content.
+    if (_pageFurniture) _drawWatermark();
     if (footer) {
       canvas.drawLine(
         ui.Offset(margin, pageHeight - margin - 15),
         ui.Offset(pageWidth - margin, pageHeight - margin - 15),
         ui.Paint()..color = rule..strokeWidth = 0.5,
       );
+    }
+    _flushText();
+    if (footer) {
       final paragraph = _paragraph(
         <_Span>[_Span('منصة بيان للتعليم  •  $_pageNumber', color: muted)],
         width: _width,
@@ -592,6 +640,7 @@ class _Composer {
     _recorder?.endRecording().dispose();
     _recorder = null;
     _canvas = null;
+    _deferredText.clear();
     disposePlanPages(_pages);
     _pages.clear();
   }
@@ -691,12 +740,12 @@ class _Composer {
       }
       final sourceBottom = bottoms[end - 1];
       final height = sourceBottom - sourceTop;
-      final canvas = _canvas!;
       if (boxed) _sheetBox(margin, _cursor, _width, height);
-      canvas.save();
-      canvas.clipRect(ui.Rect.fromLTWH(margin, _cursor, _width, height));
-      canvas.drawParagraph(paragraph, ui.Offset(margin, _cursor - sourceTop));
-      canvas.restore();
+      _drawText(
+        paragraph,
+        ui.Offset(margin, _cursor - sourceTop),
+        clip: ui.Rect.fromLTWH(margin, _cursor, _width, height),
+      );
       for (var i = line; i < end; i++) {
         _recordLine(shaped, metrics[i], margin, _cursor + metrics[i].baseline - sourceTop);
       }
@@ -806,12 +855,12 @@ class _Composer {
         final h = bottoms[column] - top[column];
         if (h > height) height = h;
         if (end[column] == line[column]) continue;
-        final canvas = _canvas!;
         _sheetBox(xs[column], _cursor, widths[column], h);
-        canvas.save();
-        canvas.clipRect(ui.Rect.fromLTWH(xs[column], _cursor, widths[column], h));
-        canvas.drawParagraph(columns[column].paragraph, ui.Offset(xs[column], _cursor - top[column]));
-        canvas.restore();
+        _drawText(
+          columns[column].paragraph,
+          ui.Offset(xs[column], _cursor - top[column]),
+          clip: ui.Rect.fromLTWH(xs[column], _cursor, widths[column], h),
+        );
         for (var i = line[column]; i < end[column]; i++) {
           _recordLine(columns[column], metrics[column][i], xs[column],
               _cursor + metrics[column][i].baseline - top[column]);
@@ -822,7 +871,7 @@ class _Composer {
       if (first && label.isNotEmpty) {
         final separator = _paragraph([const _Span(' :- ', bold: true, color: DailyPlanSheetStyle.label)],
             width: _fieldSeparatorWidth, fontSize: _bodySize);
-        _canvas!.drawParagraph(separator.paragraph, ui.Offset(margin + _valueWidth, _cursor));
+        _drawText(separator.paragraph, ui.Offset(margin + _valueWidth, _cursor));
       }
       first = false;
       _addRegion(margin, _cursor, _width, height);
@@ -985,10 +1034,10 @@ class _Composer {
         ui.Paint()..color = teal,
       );
       final titleTop = bandTop + 10;
-      canvas.drawParagraph(title.paragraph, ui.Offset(margin + 12, titleTop));
+      _drawText(title.paragraph, ui.Offset(margin + 12, titleTop));
       _recordAllLines(title, margin + 12, titleTop);
       final subtitleTop = titleTop + title.paragraph.height + 4;
-      canvas.drawParagraph(subtitle.paragraph, ui.Offset(margin + 12, subtitleTop));
+      _drawText(subtitle.paragraph, ui.Offset(margin + 12, subtitleTop));
       _recordAllLines(subtitle, margin + 12, subtitleTop);
       _cursor = bandTop + bandHeight + 8;
       if (headers.isEmpty) return;
@@ -1000,7 +1049,7 @@ class _Composer {
       for (var i = 0; i < headers.length; i++) {
         final shaped = headers[i];
         final top = _cursor + headPad + (headerContent - shaped.paragraph.height) / 2;
-        canvas.drawParagraph(shaped.paragraph, ui.Offset(xs[i] + _cellPadX, top));
+        _drawText(shaped.paragraph, ui.Offset(xs[i] + _cellPadX, top));
         _recordAllLines(shaped, xs[i] + _cellPadX, top);
         if (i < headers.length - 1) {
           canvas.drawLine(ui.Offset(xs[i], _cursor), ui.Offset(xs[i], _cursor + height), divider);
@@ -1041,7 +1090,7 @@ class _Composer {
           canvas.drawRect(ui.Rect.fromLTWH(margin + _width - 3, _cursor, 3, bannerHeight),
               ui.Paint()..color = teal);
           final left = margin + _cellPadX;
-          canvas.drawParagraph(banner.paragraph, ui.Offset(left, _cursor + headPad));
+          _drawText(banner.paragraph, ui.Offset(left, _cursor + headPad));
           _recordAllLines(banner, left, _cursor + headPad);
           _cursor += bannerHeight;
         }
@@ -1062,7 +1111,7 @@ class _Composer {
       canvas.drawRect(rect, ui.Paint()..color = totals);
       canvas.drawRect(rect.deflate(0.25), ui.Paint()
         ..color = rule..style = ui.PaintingStyle.stroke..strokeWidth = 0.5);
-      canvas.drawParagraph(summary.paragraph, ui.Offset(margin + 10, _cursor + pad));
+      _drawText(summary.paragraph, ui.Offset(margin + 10, _cursor + pad));
       _recordAllLines(summary, margin + 10, _cursor + pad);
       _cursor += height;
     }
@@ -1132,7 +1181,7 @@ class _Composer {
       fontSize: _bodySize * 0.9,
       align: ui.TextAlign.center,
     );
-    canvas.drawParagraph(
+    _drawText(
       label.paragraph,
       ui.Offset(
         rect.left,
@@ -1172,7 +1221,7 @@ class _Composer {
     canvas.drawRect(rect.deflate(0.25), ui.Paint()
       ..color = rule..style = ui.PaintingStyle.stroke..strokeWidth = 0.5);
     final top = _cursor + (height - shaped.paragraph.height) / 2;
-    canvas.drawParagraph(shaped.paragraph, ui.Offset(margin + _cellPadX, top));
+    _drawText(shaped.paragraph, ui.Offset(margin + _cellPadX, top));
     _recordAllLines(shaped, margin + _cellPadX, top);
     _cursor += height;
   }
@@ -1249,7 +1298,7 @@ class _Composer {
       canvas.drawRect(ui.Rect.fromLTWH(xs[i], top, widths[i], height), border);
       final x = xs[i] + _cellPadX;
       final y = top + (height - shaped.paragraph.height) / 2;
-      canvas.drawParagraph(shaped.paragraph, ui.Offset(x, y));
+      _drawText(shaped.paragraph, ui.Offset(x, y));
       _recordAllLines(shaped, x, y);
     }
 
@@ -1347,7 +1396,7 @@ class _Composer {
         final shaped = cells[i];
         final x = xs[i] + _cellPadX;
         final top = _cursor + pad + (content - shaped.paragraph.height) / 2;
-        _canvas!.drawParagraph(shaped.paragraph, ui.Offset(x, top));
+        _drawText(shaped.paragraph, ui.Offset(x, top));
         _recordAllLines(shaped, x, top);
       }
       _addRegion(margin, _cursor, _width, height);
@@ -1395,15 +1444,15 @@ class _Composer {
       }
       final rowHeight = fragment + 2 * pad;
       _rowFrame(widths, xs, rowHeight, background);
-      final canvas = _canvas!;
       for (var i = 0; i < cells.length; i++) {
         if (end[i] == line[i]) continue;
         final x = xs[i] + _cellPadX;
         final h = bottoms[i] - top[i];
-        canvas.save();
-        canvas.clipRect(ui.Rect.fromLTWH(xs[i], _cursor + pad, widths[i], h));
-        canvas.drawParagraph(cells[i].paragraph, ui.Offset(x, _cursor + pad - top[i]));
-        canvas.restore();
+        _drawText(
+          cells[i].paragraph,
+          ui.Offset(x, _cursor + pad - top[i]),
+          clip: ui.Rect.fromLTWH(xs[i], _cursor + pad, widths[i], h),
+        );
         for (var j = line[i]; j < end[i]; j++) {
           _recordLine(cells[i], metrics[i][j], x, _cursor + pad + metrics[i][j].baseline - top[i]);
         }
@@ -1429,4 +1478,15 @@ class _Composer {
       canvas.drawRect(ui.Rect.fromLTWH(xs[i], _cursor, widths[i], height), border);
     }
   }
+}
+
+/// One queued text draw of the current page: the paragraph, its offset and
+/// the optional page-region clip it was laid out with (kept so text that
+/// splits across pages never bleeds past its break).
+class _DeferredText {
+  const _DeferredText(this.paragraph, this.offset, this.clip);
+
+  final ui.Paragraph paragraph;
+  final ui.Offset offset;
+  final ui.Rect? clip;
 }

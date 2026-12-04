@@ -71,25 +71,36 @@ class DeveloperInfoPanel extends StatelessWidget {
         ),
       ),
       padding: EdgeInsets.all(dense ? AppSpacing.md : AppSpacing.lg),
+      // Every content line sits in its own FittedBox: it lays out at
+      // natural width (so a line can never wrap or drop down) and scales
+      // down as a whole only when the dialog is too narrow for it.
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
-          Text(
-            developerInfoSectionTitle,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w700),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              developerInfoSectionTitle,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
           ),
           const SizedBox(height: AppSpacing.xs),
-          Text(
-            developerInfoSectionSubtitle,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall
-                ?.copyWith(color: scheme.onSurfaceVariant),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              developerInfoSectionSubtitle,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
-          Row(
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -108,44 +119,59 @@ class DeveloperInfoPanel extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(width: AppSpacing.sm),
-              CircleAvatar(
-                backgroundColor: scheme.primaryContainer,
-                foregroundColor: scheme.onPrimaryContainer,
-                child: const Icon(Icons.person_outline, size: 22),
-              ),
-            ],
+                const SizedBox(width: AppSpacing.sm),
+                CircleAvatar(
+                  backgroundColor: scheme.primaryContainer,
+                  foregroundColor: scheme.onPrimaryContainer,
+                  child: const Icon(Icons.person_outline, size: 22),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
-          Wrap(
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: AppSpacing.xs,
-            children: <Widget>[
-              Icon(Icons.verified, size: 18, color: scheme.tertiary),
-              Text(
-                developerInfoStatus,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium,
-              ),
-            ],
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: <Widget>[
+                Icon(Icons.verified, size: 18, color: scheme.tertiary),
+                const SizedBox(width: AppSpacing.xs),
+                Text(
+                  developerInfoStatus,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
-          Text(
-            developerInfoContactIntro,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall
-                ?.copyWith(color: scheme.onSurfaceVariant),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              developerInfoContactIntro,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
+            ),
           ),
           const SizedBox(height: AppSpacing.xs),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: AppSpacing.lg,
-            runSpacing: AppSpacing.sm,
-            children: <Widget>[
-              for (final link in developerInfoTelegramLinks)
-                _LinkTile(link: link),
-            ],
+          // The two links always sit side by side on the same line; the
+          // row scales down as one piece instead of wrapping to a second.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                for (final link in developerInfoTelegramLinks) ...<Widget>[
+                  if (link != developerInfoTelegramLinks.first)
+                    const SizedBox(width: AppSpacing.lg),
+                  _LinkTile(link: link),
+                ],
+              ],
+            ),
           ),
         ],
       ),

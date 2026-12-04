@@ -1,6 +1,6 @@
-/// The «+» entry point of the sheet screens: opens the page-frame styles
-/// and the insert toolbox directly in a bottom sheet, outside the settings
-/// panels, exactly as pressed.
+/// The sheet-screen quick actions: opens the page-frame styles and the
+/// insert toolbox directly in a bottom sheet when the bottom «+» is
+/// pressed, outside the settings panels, exactly as pressed.
 ///
 /// Shared by the daily-topic sheet, the study-plan screen and the summary
 /// print screen so every sheet offers the same quick actions.
@@ -13,54 +13,27 @@ import '../../domain/models/question_print_settings.dart';
 import '../../domain/models/sheet_insert.dart';
 import 'sheet_insert_controls.dart';
 
-/// AppBar button that opens [SheetQuickActionsSheet].
-class SheetQuickActionsButton extends StatelessWidget {
-  const SheetQuickActionsButton({
-    super.key,
-    required this.frameStyle,
-    required this.onFrameStyle,
-    required this.inserts,
-    required this.onInserts,
-    this.tooltip = 'إطار الصفحة وإدراج العناصر',
-  });
-
-  /// Current frame style of the sheet settings.
-  final SheetFrameStyle frameStyle;
-
-  /// Reports a newly picked frame style.
-  final ValueChanged<SheetFrameStyle> onFrameStyle;
-
-  /// Current inserts of the sheet settings.
-  final List<SheetInsert> inserts;
-
-  /// Reports the insert list after any add/remove/resize.
-  final ValueChanged<List<SheetInsert>> onInserts;
-
-  final String tooltip;
-
-  Future<void> _open(BuildContext context) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (BuildContext sheetContext) => SheetQuickActionsSheet(
-        frameStyle: frameStyle,
-        onFrameStyle: onFrameStyle,
-        inserts: inserts,
-        onInserts: onInserts,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      key: const ValueKey<String>('sheet-quick-actions'),
-      tooltip: tooltip,
-      icon: const Icon(Icons.add_circle_outline),
-      onPressed: () => _open(context),
-    );
-  }
+/// Opens [SheetQuickActionsSheet] in a bottom sheet — invoked from the
+/// bottom «+» radial menu of each sheet screen so the frame styles and
+/// the insert toolbox appear directly, outside the settings panels.
+Future<void> showSheetQuickActions(
+  BuildContext context, {
+  required SheetFrameStyle frameStyle,
+  required ValueChanged<SheetFrameStyle> onFrameStyle,
+  required List<SheetInsert> inserts,
+  required ValueChanged<List<SheetInsert>> onInserts,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (BuildContext sheetContext) => SheetQuickActionsSheet(
+      frameStyle: frameStyle,
+      onFrameStyle: onFrameStyle,
+      inserts: inserts,
+      onInserts: onInserts,
+    ),
+  );
 }
 
 /// Bottom sheet with the frame-style chips on top and the insert toolbox

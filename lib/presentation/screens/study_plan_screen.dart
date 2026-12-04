@@ -33,6 +33,7 @@ import '../state/app_state.dart';
 import '../widgets/plan_page_viewer.dart';
 import '../widgets/plan_sheet_pages.dart';
 import '../widgets/plan_sheet_settings_panel.dart';
+import '../widgets/radial_actions.dart';
 import '../widgets/sheet_quick_actions.dart';
 import 'daily_topic_sheet_screen.dart';
 
@@ -424,14 +425,6 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
       appBar: AppBar(
         title: const Text('الخطط الدراسية'),
         actions: <Widget>[
-          SheetQuickActionsButton(
-            frameStyle: _plans.settings.frameStyle,
-            onFrameStyle: (style) => AppScope.of(context).updatePlanSettings(
-                _plans.settings.copyWith(frameStyle: style)),
-            inserts: _plans.settings.inserts,
-            onInserts: (next) => AppScope.of(context).updatePlanSettings(
-                _plans.settings.copyWith(inserts: next)),
-          ),
           IconButton(
             tooltip: 'تصدير الخطة إلى Word',
             icon: const Icon(Icons.description_outlined),
@@ -458,6 +451,21 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
           ),
         ],
       ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: RadialActions(actions: <RadialAction>[
+        RadialAction(label: 'إطارات وإدراج', icon: Icons.add_to_photos_outlined,
+          onPressed: () => showSheetQuickActions(
+            context,
+            frameStyle: _plans.settings.frameStyle,
+            onFrameStyle: (style) => AppScope.of(context).updatePlanSettings(
+                _plans.settings.copyWith(frameStyle: style)),
+            inserts: _plans.settings.inserts,
+            onInserts: (next) => AppScope.of(context).updatePlanSettings(
+                _plans.settings.copyWith(inserts: next)),
+          )),
+        RadialAction(label: 'إعدادات الورقة', icon: Icons.tune,
+          onPressed: _openPrintOptions),
+      ]),
       body: AppPage(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

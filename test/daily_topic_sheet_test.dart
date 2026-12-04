@@ -205,6 +205,9 @@ void main() {
       );
       await _settle(tester);
 
+      // The study-plan screen carries the bottom «+» quick-actions FAB.
+      expect(find.byTooltip('خيارات الورقة'), findsOneWidget);
+
       // Daily opens directly to the lazy title index.
       expect(find.byKey(const ValueKey<String>('daily-title-list')), findsOneWidget);
       expect(find.byKey(const ValueKey<String>('plan-a4-pages')), findsNothing);

@@ -166,8 +166,8 @@ class PlanSheetSettingsPanel extends StatelessWidget {
               ),
           ],
         ),
-        // Frame styles and inserts live in the sheet's «+» quick actions,
-        // outside the settings panel.
+        // Frame styles and inserts live in the sheet's bottom «+» quick
+        // actions, outside the settings panel.
         const SizedBox(height: AppSpacing.md),
         Row(
           children: <Widget>[
