@@ -20,6 +20,7 @@ import '../widgets/plan_page_viewer.dart';
 import '../widgets/plan_sheet_pages.dart';
 import '../widgets/plan_sheet_settings_panel.dart';
 import '../widgets/radial_actions.dart';
+import '../widgets/sheet_quick_actions.dart';
 
 /// One daily topic shown as real A4 pages.
 ///
@@ -279,6 +280,14 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> with Widg
       appBar: AppBar(
         title: Text(entry.dayLabel.isEmpty ? 'الموضوع' : entry.dayLabel),
         actions: <Widget>[
+          SheetQuickActionsButton(
+            frameStyle: settings.frameStyle,
+            onFrameStyle: (style) => state.updatePlanSettings(
+                settings.copyWith(frameStyle: style)),
+            inserts: settings.inserts,
+            onInserts: (next) => state.updatePlanSettings(
+                settings.copyWith(inserts: next)),
+          ),
           IconButton(
             tooltip: 'تصدير الموضوع إلى Word',
             icon: const Icon(Icons.description_outlined),

@@ -20,13 +20,13 @@ abstract final class PrintDocumentExporter {
   static Future<PrintDocumentDocx> _document(QuestionPrintFont font, int body,
       int heading, bool compact, double spacing, AssetBundle? bundle,
       {double? rowSpacing, int marginDxa = PrintDocumentDocx.defaultMarginDxa,
-      bool pageFrame = false}) async {
+      SheetFrameStyle frameStyle = SheetFrameStyle.none}) async {
     final assets = bundle ?? rootBundle;
     final regular = await assets.load(font.regularAsset);
     final bold = await assets.load(font.boldAsset);
     return PrintDocumentDocx(font: font, bodySize: body, headingSize: heading,
         compact: compact, extraLineSpacing: spacing, rowSpacing: rowSpacing,
-        marginDxa: marginDxa, pageFrame: pageFrame,
+        marginDxa: marginDxa, frameStyle: frameStyle,
         faces: EmbeddedDocxFonts(
           regular: regular.buffer.asUint8List(regular.offsetInBytes, regular.lengthInBytes),
           bold: bold.buffer.asUint8List(bold.offsetInBytes, bold.lengthInBytes),
@@ -77,7 +77,7 @@ abstract final class PrintDocumentExporter {
     final s = plan.settings;
     final doc = await _document(s.font, s.bodyFontSize, s.headingFontSize,
         s.compactLines, 0, bundle,
-        marginDxa: _marginDxa(s.marginPreset), pageFrame: s.pageFrame);
+        marginDxa: _marginDxa(s.marginPreset), frameStyle: s.frameStyle);
     doc.paragraph('اللغة العربية للصف الأول المتوسط — $partTitle', heading: true);
     doc.paragraph('ملخص للطالب — قواعد فقط بدون أسئلة');
     for (final item in plan.units) {
@@ -102,7 +102,7 @@ abstract final class PrintDocumentExporter {
     if (topic != null && mode != StudyPlanMode.daily) throw ArgumentError('Topic requires daily mode');
     final doc = await _document(s.font, s.bodyFontSize, s.headingFontSize,
         s.compactLines, s.lineSpacing, bundle, rowSpacing: s.rowSpacing,
-        marginDxa: _marginDxa(s.marginPreset), pageFrame: s.pageFrame);
+        marginDxa: _marginDxa(s.marginPreset), frameStyle: s.frameStyle);
     if (mode == StudyPlanMode.daily) {
       if (topic == null) {
         doc.paragraph('خطة يومية', heading: true, centered: true);

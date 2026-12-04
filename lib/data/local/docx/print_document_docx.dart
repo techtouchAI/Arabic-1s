@@ -21,7 +21,7 @@ class PrintDocumentDocx {
     this.extraLineSpacing = 0,
     this.rowSpacing,
     this.marginDxa = defaultMarginDxa,
-    this.pageFrame = false,
+    this.frameStyle = SheetFrameStyle.none,
   });
 
   final QuestionPrintFont font;
@@ -39,8 +39,8 @@ class PrintDocumentDocx {
   /// 36 pt Word margin; the plan sheet presets resolve to this or tighter).
   final int marginDxa;
 
-  /// Draws a hairline frame along the page margins (`w:pgBorders`).
-  final bool pageFrame;
+  /// Frame style drawn along the page margins (`w:pgBorders`).
+  final SheetFrameStyle frameStyle;
 
   final StringBuffer _body = StringBuffer();
 
@@ -333,16 +333,19 @@ class PrintDocumentDocx {
 
   Uint8List save() {
     final family = _escape(font.wordFamily);
-    // The frame sits 4 pt outside the content box, clamped inside the page.
-    final frameSpace = math.max(4, (marginDxa / 20 - 4).round());
-    final frame = pageFrame
-        ? '<w:pgBorders w:offsetFrom="page">'
-            '<w:top w:val="single" w:sz="4" w:space="$frameSpace" w:color="94A3B8"/>'
-            '<w:left w:val="single" w:sz="4" w:space="$frameSpace" w:color="94A3B8"/>'
-            '<w:bottom w:val="single" w:sz="4" w:space="$frameSpace" w:color="94A3B8"/>'
-            '<w:right w:val="single" w:sz="4" w:space="$frameSpace" w:color="94A3B8"/>'
-            '</w:pgBorders>'
-        : '';
+    // The frame sits two steps (contentInset) outside the content box,
+    // clamped inside the page.
+    final borderValue = frameStyle.docxBorderValue;
+    final frameSpace =
+        math.max(4, (marginDxa / 20 - SheetFrameStyle.contentInset).round());
+    final frame = borderValue == null
+        ? ''
+        : '<w:pgBorders w:offsetFrom="page">'
+            '<w:top w:val="$borderValue" w:sz="4" w:space="$frameSpace" w:color="94A3B8"/>'
+            '<w:left w:val="$borderValue" w:sz="4" w:space="$frameSpace" w:color="94A3B8"/>'
+            '<w:bottom w:val="$borderValue" w:sz="4" w:space="$frameSpace" w:color="94A3B8"/>'
+            '<w:right w:val="$borderValue" w:sz="4" w:space="$frameSpace" w:color="94A3B8"/>'
+            '</w:pgBorders>';
     final document = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
         '$_body<w:sectPr><w:pgSz w:w="$pageWidthDxa" w:h="16838"/>'

@@ -404,35 +404,91 @@ class _Composer {
     _contentTop = _cursor;
   }
 
-  /// Hairline frame along the page margins, drawn outside the content box
-  /// so content never sits on the border (opt-in via `pageFrame`).
+  /// Frame along the margins of the chosen [SheetFrameStyle], drawn
+  /// [SheetFrameStyle.contentInset] points outside the content box so it
+  /// never touches the text.
   void _drawPageFrame(ui.Canvas canvas) {
-    if (!settings.pageFrame) return;
-    const inset = 4.0;
+    final style = settings.frameStyle;
+    if (style == SheetFrameStyle.none) return;
+    const inset = SheetFrameStyle.contentInset;
     final rect = ui.Rect.fromLTWH(
       margin - inset,
       margin - inset,
       pageWidth - 2 * (margin - inset),
       pageHeight - 2 * (margin - inset),
     );
-    canvas.drawRect(
-      rect,
-      ui.Paint()
-        ..style = ui.PaintingStyle.stroke
-        ..strokeWidth = 0.75
-        ..color = rule,
-    );
+    final paint = ui.Paint()
+      ..style = ui.PaintingStyle.stroke
+      ..strokeWidth = 0.75
+      ..color = rule;
+    switch (style) {
+      case SheetFrameStyle.none:
+        break;
+      case SheetFrameStyle.solid:
+        canvas.drawRect(rect, paint);
+      case SheetFrameStyle.doubleLine:
+        canvas.drawRect(rect, paint);
+        canvas.drawRect(rect.deflate(2.5), paint);
+      case SheetFrameStyle.dashed:
+        _drawDashedRect(
+          canvas,
+          rect,
+          paint,
+          on: SheetFrameStyle.dashOn,
+          off: SheetFrameStyle.dashOff,
+        );
+    }
   }
 
-  /// Very light teacher-name watermark centered on the page, drawn before
-  /// any content so it stays behind it and covers about half the width.
+  /// Strokes [rect] as dashes of [on] points separated by [off] points.
+  void _drawDashedRect(
+    ui.Canvas canvas,
+    ui.Rect rect,
+    ui.Paint paint, {
+    required double on,
+    required double off,
+  }) {
+    final corners = <(ui.Offset, ui.Offset)>[
+      (rect.topLeft, rect.topRight),
+      (rect.topRight, rect.bottomRight),
+      (rect.bottomRight, rect.bottomLeft),
+      (rect.bottomLeft, rect.topLeft),
+    ];
+    for (final (from, to) in corners) {
+      final dx = to.dx - from.dx;
+      final dy = to.dy - from.dy;
+      final length = math.sqrt(dx * dx + dy * dy);
+      if (length <= 0) continue;
+      var position = 0.0;
+      var drawing = true;
+      while (position < length) {
+        final end = math.min(position + (drawing ? on : off), length);
+        if (drawing) {
+          canvas.drawLine(
+            ui.Offset(from.dx + dx * position / length,
+                from.dy + dy * position / length),
+            ui.Offset(
+                from.dx + dx * end / length, from.dy + dy * end / length),
+            paint,
+          );
+        }
+        position = end;
+        drawing = !drawing;
+      }
+    }
+  }
+
+  /// Very light teacher-name watermark: scaled to 75% of the page width
+  /// and laid diagonally from the top-right corner towards the bottom-left
+  /// corner, centered and drawn behind all content. Like the footer, it is
+  /// a visual-only layer (rotated text is not part of the PDF text layer).
   void _drawWatermark() {
     final name = teacherName?.trim();
     final canvas = _canvas;
     if (name == null || name.isEmpty || canvas == null) return;
     const color = ui.Color(0x14000000);
     // Measure the natural width at a reference size, then scale the name
-    // to half the page width and center it in a page-wide box.
+    // to 75% of the page width.
     final probe = _paragraph(
       <_Span>[_Span(name, color: color)],
       width: pageWidth,
@@ -440,7 +496,7 @@ class _Composer {
     );
     final natural = probe.paragraph.maxIntrinsicWidth;
     if (!(natural > 0)) return;
-    final size = 100 * (pageWidth * 0.5) / natural;
+    final size = 100 * (pageWidth * 0.75) / natural;
     final shaped = _paragraph(
       <_Span>[_Span(name, color: color)],
       width: pageWidth,
@@ -448,21 +504,32 @@ class _Composer {
       align: ui.TextAlign.center,
     );
     final paragraph = shaped.paragraph;
-    final y = (pageHeight - paragraph.height) / 2;
-    canvas.drawParagraph(paragraph, ui.Offset(0, y));
-    _recordAllLines(shaped, 0, y);
+    canvas.save();
+    canvas.translate(pageWidth / 2, pageHeight / 2);
+    // Baseline runs from the top-right corner to the bottom-left corner;
+    // the RTL paragraph therefore starts reading at the top-right.
+    canvas.rotate(math.atan2(-pageHeight, pageWidth));
+    canvas.drawParagraph(
+      paragraph,
+      ui.Offset(-paragraph.width / 2, -paragraph.height / 2),
+    );
+    canvas.restore();
   }
 
   /// Top furniture line: teacher at the right edge and school at the left
-  /// edge, sharing one baseline when both are present. Blank names print
-  /// nothing and consume no space, so sheets without a saved profile keep
-  /// their exact layout.
+  /// edge on the very same baseline. Blank names print nothing and consume
+  /// no space, so sheets without a saved profile keep their exact layout.
   void _drawFurnitureLine() {
     final teacher = teacherName?.trim() ?? '';
     final school = schoolName?.trim() ?? '';
     final canvas = _canvas;
     if (canvas == null || (teacher.isEmpty && school.isEmpty)) return;
     final size = _bodySize * 0.8;
+    // Both paragraphs are laid out at the same top offset in full-width
+    // boxes: the RTL teacher line hugs the right edge, the school line the
+    // left edge, and equal font sizes keep their baselines identical.
+    var height = 0.0;
+    final top = _cursor;
     if (teacher.isNotEmpty) {
       final shaped = _paragraph(
         <_Span>[_Span('الأستاذ: $teacher', color: muted)],
@@ -470,9 +537,9 @@ class _Composer {
         fontSize: size,
         align: ui.TextAlign.right,
       );
-      canvas.drawParagraph(shaped.paragraph, ui.Offset(margin, _cursor));
-      _recordAllLines(shaped, margin, _cursor);
-      _cursor += shaped.paragraph.height;
+      canvas.drawParagraph(shaped.paragraph, ui.Offset(margin, top));
+      _recordAllLines(shaped, margin, top);
+      height = shaped.paragraph.height;
     }
     if (school.isNotEmpty) {
       final shaped = _paragraph(
@@ -481,11 +548,11 @@ class _Composer {
         fontSize: size,
         align: ui.TextAlign.left,
       );
-      canvas.drawParagraph(shaped.paragraph, ui.Offset(margin, _cursor));
-      _recordAllLines(shaped, margin, _cursor);
-      _cursor += shaped.paragraph.height;
+      canvas.drawParagraph(shaped.paragraph, ui.Offset(margin, top));
+      _recordAllLines(shaped, margin, top);
+      height = math.max(height, shaped.paragraph.height);
     }
-    _cursor += 4;
+    _cursor = top + height + 4;
   }
 
   void _finishPage({bool footer = true}) {

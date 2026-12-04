@@ -165,7 +165,7 @@ class StudyPlanSettings {
     this.visibleAnnualColumns = StudyPlanColumns.defaultAnnualIds,
     this.visibleDailyColumns = StudyPlanColumns.allDailyIds,
     this.grammarMethod = GrammarTeachingMethod.inductive,
-    this.pageFrame = false,
+    this.frameStyle = SheetFrameStyle.none,
     this.marginPreset = SheetMarginPreset.auto,
     this.inserts = const <SheetInsert>[],
   });
@@ -196,8 +196,9 @@ class StudyPlanSettings {
   /// The guide method the grammar sheets of the daily plan follow.
   final GrammarTeachingMethod grammarMethod;
 
-  /// Draw a hairline frame along the page margins so content stays inside.
-  final bool pageFrame;
+  /// Frame style drawn along the page margins so content stays inside
+  /// ([SheetFrameStyle.none] keeps the classic sheet).
+  final SheetFrameStyle frameStyle;
 
   /// Margin size of the sheets; [SheetMarginPreset.auto] keeps each
   /// renderer's current width.
@@ -228,7 +229,7 @@ class StudyPlanSettings {
     Set<String>? visibleAnnualColumns,
     Set<String>? visibleDailyColumns,
     GrammarTeachingMethod? grammarMethod,
-    bool? pageFrame,
+    SheetFrameStyle? frameStyle,
     SheetMarginPreset? marginPreset,
     List<SheetInsert>? inserts,
   }) =>
@@ -243,7 +244,7 @@ class StudyPlanSettings {
             visibleAnnualColumns ?? this.visibleAnnualColumns,
         visibleDailyColumns: visibleDailyColumns ?? this.visibleDailyColumns,
         grammarMethod: grammarMethod ?? this.grammarMethod,
-        pageFrame: pageFrame ?? this.pageFrame,
+        frameStyle: frameStyle ?? this.frameStyle,
         marginPreset: marginPreset ?? this.marginPreset,
         inserts: inserts ?? this.inserts,
       );
@@ -256,7 +257,7 @@ class StudyPlanSettings {
         visibleAnnualColumns: visibleAnnualColumns,
         visibleDailyColumns: visibleDailyColumns,
         grammarMethod: grammarMethod,
-        pageFrame: pageFrame,
+        frameStyle: frameStyle,
         marginPreset: marginPreset,
         inserts: inserts,
       );
@@ -295,7 +296,13 @@ class StudyPlanSettings {
           .map((e) => e as String)
           .toSet(),
       grammarMethod: GrammarTeachingMethod.fromId(json['grammarMethod'] as String?),
-      pageFrame: (json['pageFrame'] as bool?) ?? d.pageFrame,
+      frameStyle: SheetFrameStyle.values.firstWhere(
+        (f) => f.name == json['frameStyle'],
+        // Migrate the pre-existing boolean flag written by older builds.
+        orElse: () => (json['pageFrame'] as bool? ?? false)
+            ? SheetFrameStyle.solid
+            : SheetFrameStyle.none,
+      ),
       marginPreset: SheetMarginPreset.values.firstWhere(
         (p) => p.name == json['marginPreset'],
         orElse: () => d.marginPreset,
@@ -318,7 +325,7 @@ class StudyPlanSettings {
         'visibleAnnualColumns': visibleAnnualColumns.toList(growable: false),
         'visibleDailyColumns': visibleDailyColumns.toList(growable: false),
         'grammarMethod': grammarMethod.id,
-        'pageFrame': pageFrame,
+        'frameStyle': frameStyle.name,
         'marginPreset': marginPreset.name,
         'inserts': [for (final insert in inserts) insert.toJson()],
       };
@@ -338,7 +345,7 @@ class StudyPlanSettings {
       _sameSet(other.visibleAnnualColumns, visibleAnnualColumns) &&
       _sameSet(other.visibleDailyColumns, visibleDailyColumns) &&
       other.grammarMethod == grammarMethod &&
-      other.pageFrame == pageFrame &&
+      other.frameStyle == frameStyle &&
       other.marginPreset == marginPreset &&
       _sameInserts(other.inserts, inserts);
 
@@ -358,7 +365,7 @@ class StudyPlanSettings {
         Object.hashAllUnordered(visibleAnnualColumns),
         Object.hashAllUnordered(visibleDailyColumns),
         grammarMethod,
-        pageFrame,
+        frameStyle,
         marginPreset,
         Object.hashAll(inserts),
       );

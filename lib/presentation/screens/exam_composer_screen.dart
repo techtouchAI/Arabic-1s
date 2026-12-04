@@ -696,7 +696,6 @@ class _HeaderAndTypographyEditor extends StatelessWidget {
                 'الدور الثاني',
                 'الفصل الأول',
                 'الفصل الثاني',
-                'نصف السنة',
               ])
                 ChoiceChip(
                   label: Text(option),

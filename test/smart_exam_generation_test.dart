@@ -113,7 +113,7 @@ void main() {
       expect(ctrlPart1.paper.grammarBalanced, isTrue);
       expect(ctrlPart1.paper.orthographyBalanced, isTrue);
       expect(ctrlPart1.paper.header.examTitleLine, 'أسئلة امتحان نصف السنة');
-      expect(ctrlPart1.paper.header.roundLine, 'نصف السنة');
+      expect(ctrlPart1.paper.header.roundLine, 'الدور الأول');
       expect(ctrlPart1.paper.header.academicYear, isNot('2024-2025'));
       expect(
         ctrlPart1.paper.composition.topics.every((t) => p1Comp.contains(t.trim())),
@@ -133,7 +133,7 @@ void main() {
       expect(ctrlPart2.paper.grammarBalanced, isTrue);
       expect(ctrlPart2.paper.orthographyBalanced, isTrue);
       expect(ctrlPart2.paper.header.examTitleLine, 'أسئلة امتحان الفصل الثاني');
-      expect(ctrlPart2.paper.header.roundLine, 'الفصل الثاني');
+      expect(ctrlPart2.paper.header.roundLine, 'الدور الأول');
       expect(ctrlPart2.paper.header.academicYear, isNot('2024-2025'));
       expect(
         ctrlPart2.paper.composition.topics.every((t) => p2Comp.contains(t.trim())),

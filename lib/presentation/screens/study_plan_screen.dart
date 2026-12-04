@@ -33,6 +33,7 @@ import '../state/app_state.dart';
 import '../widgets/plan_page_viewer.dart';
 import '../widgets/plan_sheet_pages.dart';
 import '../widgets/plan_sheet_settings_panel.dart';
+import '../widgets/sheet_quick_actions.dart';
 import 'daily_topic_sheet_screen.dart';
 
 class StudyPlanScreen extends StatefulWidget {
@@ -423,6 +424,14 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
       appBar: AppBar(
         title: const Text('الخطط الدراسية'),
         actions: <Widget>[
+          SheetQuickActionsButton(
+            frameStyle: _plans.settings.frameStyle,
+            onFrameStyle: (style) => AppScope.of(context).updatePlanSettings(
+                _plans.settings.copyWith(frameStyle: style)),
+            inserts: _plans.settings.inserts,
+            onInserts: (next) => AppScope.of(context).updatePlanSettings(
+                _plans.settings.copyWith(inserts: next)),
+          ),
           IconButton(
             tooltip: 'تصدير الخطة إلى Word',
             icon: const Icon(Icons.description_outlined),

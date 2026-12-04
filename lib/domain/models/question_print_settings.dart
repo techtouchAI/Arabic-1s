@@ -62,6 +62,46 @@ enum QuestionPrintFont {
       };
 }
 
+/// Visual style of the hairline page frame drawn along the margins of the
+/// plan sheets and the student summary.
+///
+/// The frame always keeps [contentInset] points of clearance from the
+/// content box so it never touches the text.
+enum SheetFrameStyle {
+  /// No frame (the classic sheet).
+  none('بدون'),
+
+  /// One continuous hairline.
+  solid('مستمر'),
+
+  /// Dashed hairline.
+  dashed('متقطع'),
+
+  /// Two parallel hairlines.
+  doubleLine('مزدوج');
+
+  const SheetFrameStyle(this.label);
+
+  /// Short Arabic name shown on the frame chips.
+  final String label;
+
+  /// Clearance between the content box and the frame, in points — two
+  /// steps of the previous 4 pt notch.
+  static const double contentInset = 8;
+
+  /// Dash/gap lengths of the [dashed] style, in points.
+  static const double dashOn = 6;
+  static const double dashOff = 4;
+
+  /// `w:pgBorders` value for the Word export; null when no frame.
+  String? get docxBorderValue => switch (this) {
+        SheetFrameStyle.none => null,
+        SheetFrameStyle.solid => 'single',
+        SheetFrameStyle.dashed => 'dashed',
+        SheetFrameStyle.doubleLine => 'double',
+      };
+}
+
 /// Page-margin size offered for the plan sheets and the student summary.
 ///
 /// [auto] keeps each renderer's current width (A4 composer 28pt, Word
@@ -110,7 +150,7 @@ class QuestionPrintSettings {
     this.headingFontSize = defaultHeadingFontSize,
     this.includeAnswers = true,
     this.compactLines = false,
-    this.pageFrame = false,
+    this.frameStyle = SheetFrameStyle.none,
     this.marginPreset = SheetMarginPreset.auto,
     this.inserts = const <SheetInsert>[],
   });
@@ -128,8 +168,8 @@ class QuestionPrintSettings {
   /// Tight line spacing for dense handouts; shared by both print modes.
   final bool compactLines;
 
-  /// Draw a hairline frame along the page margins (summary mode only).
-  final bool pageFrame;
+  /// Frame style drawn along the page margins (summary mode only).
+  final SheetFrameStyle frameStyle;
 
   /// Margin size of the summary pages (summary mode only).
   final SheetMarginPreset marginPreset;

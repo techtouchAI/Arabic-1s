@@ -105,11 +105,8 @@ void main() {
       expect(teacherLine.x + teacherLine.width,
           closeTo(PlanSheetPage.width - 28, 1.5));
       expect(schoolLine.x, closeTo(28, 1.5));
-      // The watermark is the teacher name at half the page width, centered.
-      final watermark =
-          lines.firstWhere((line) => line.text == 'كنان الصائغ');
-      expect(watermark.width, closeTo(PlanSheetPage.width * 0.5, 3));
-      expect(watermark.x, closeTo((PlanSheetPage.width - watermark.width) / 2, 1));
+      // Teacher and school share one baseline (same line, both edges).
+      expect(teacherLine.baseline, closeTo(schoolLine.baseline, 0.5));
       // Content still fits on a single page and stays below the furniture.
       expect(pages, hasLength(1));
       expect(region(pages, 'sheetTitle').rect.top, greaterThan(28));
@@ -141,8 +138,6 @@ void main() {
             reason: 'header on page ${page.number}');
         expect(texts, contains('متوسطة الفراهيدي'),
             reason: 'school on page ${page.number}');
-        expect(texts, contains('كنان الصائغ'),
-            reason: 'watermark on page ${page.number}');
         // The footer (rule + «منصة بيان للتعليم» line) is painted into the
         // picture but not recorded in the text layer: probe its rule.
         final png =
@@ -151,6 +146,60 @@ void main() {
         expect(r, lessThan(230),
             reason: 'footer rule on page ${page.number}');
       }
+    });
+
+    test('watermark is a diagonal tint covering most of the page',
+        () async {
+      Future<(Uint8List, int, int)> rgbaOf(List<PlanSheetPage> pages) async {
+        final png =
+            await DailyPlanShapedPdf.rasterizePng(pages.single, scale: 1);
+        final codec = await ui.instantiateImageCodec(png);
+        final frame = await codec.getNextFrame();
+        final data =
+            await frame.image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        return (
+          data!.buffer.asUint8List(),
+          frame.image.width,
+          frame.image.height,
+        );
+      }
+
+      // Same sheet, same school; only the teacher name (furniture line at
+      // the top + watermark in the body) differs.
+      final withTeacher = topic(const StudyPlanSettings(),
+          teacherName: 'كنان الصائغ', schoolName: 'متوسطة الفراهيدي');
+      final withoutTeacher =
+          topic(const StudyPlanSettings(), schoolName: 'متوسطة الفراهيدي');
+      final (a, width, height) = await rgbaOf(withTeacher);
+      final (b, widthB, heightB) = await rgbaOf(withoutTeacher);
+      expect((widthB, heightB), (width, height),
+          reason: 'identical layout both sides');
+      // Central band only: excludes the top furniture and the footer.
+      final fromY = (height * 0.2).round();
+      final toY = (height * 0.8).round();
+      var hits = 0;
+      var minX = width, maxX = 0, minY = height, maxY = 0;
+      for (var y = fromY; y < toY; y++) {
+        for (var x = 0; x < width; x++) {
+          final i = (y * width + x) * 4;
+          if ((a[i] - b[i]).abs() > 8 ||
+              (a[i + 1] - b[i + 1]).abs() > 8 ||
+              (a[i + 2] - b[i + 2]).abs() > 8) {
+            hits++;
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      expect(hits, greaterThan(300), reason: 'watermark ink is present');
+      // A rotated 75%-wide line spans a large box on both axes; a flat
+      // horizontal watermark would stay within ~10% of the page height.
+      expect(maxY - minY, greaterThan(height * 0.25),
+          reason: 'diagonal vertical span');
+      expect(maxX - minX, greaterThan(width * 0.30),
+          reason: 'diagonal horizontal span');
     });
 
     test('blank names keep the classic layout byte-for-byte', () {
@@ -191,13 +240,15 @@ void main() {
         final pages = topic(settings);
         final png = await DailyPlanShapedPdf.rasterizePng(pages.single,
             scale: 2);
-        // Left frame line sits at margin−4 = 24pt → device x≈48; the stroke
-        // covers most of device column 47 at 0.75pt/2×.
-        final (r, _, _) = await _pixel(png, 47, 800);
+        // Left frame line sits at margin−8 = 20pt → device x=40; the stroke
+        // covers most of device column 40 at 0.75pt/2×.
+        final (r, _, _) = await _pixel(png, 40, 800);
         return r < 230;
       }
 
-      expect(await frameHasInk(const StudyPlanSettings(pageFrame: true)),
+      expect(
+          await frameHasInk(
+              const StudyPlanSettings(frameStyle: SheetFrameStyle.solid)),
           isTrue);
       expect(await frameHasInk(const StudyPlanSettings()), isFalse);
     });
@@ -206,7 +257,7 @@ void main() {
   group('inserted shapes and pictures (2c)', () {
     test('settings JSON round-trips frame, margin and inserts', () {
       const settings = StudyPlanSettings(
-        pageFrame: true,
+        frameStyle: SheetFrameStyle.solid,
         marginPreset: SheetMarginPreset.tight,
         inserts: <SheetInsert>[
           SheetInsert(
@@ -224,7 +275,7 @@ void main() {
         ],
       );
       final restored = StudyPlanSettings.fromJson(settings.toJson());
-      expect(restored.pageFrame, isTrue);
+      expect(restored.frameStyle, SheetFrameStyle.solid);
       expect(restored.marginPreset, SheetMarginPreset.tight);
       expect(restored.inserts, hasLength(2));
       expect(restored.inserts.first.shape, SheetShape.flowDecision);
@@ -399,9 +450,12 @@ void main() {
       expect(find.text('التطبيق مدفوع . نسخة مستقرة'), findsOneWidget);
       expect(find.text('للتواصل لتقديم اي ملاحظة'), findsOneWidget);
       expect(find.text('مراسلة المطور'), findsOneWidget);
-      expect(find.text('قناة التيليكرام'), findsOneWidget);
-      expect(find.text('https://t.me/kinanmjeed'), findsOneWidget);
-      expect(find.text('https://t.me/techtouch7'), findsOneWidget);
+      expect(find.text('محادثة مباشرة'), findsOneWidget);
+      expect(find.text('Telegram'), findsOneWidget);
+      expect(find.text('قناة تيليجرام'), findsOneWidget);
+      // The URLs stay hidden inside the icons.
+      expect(find.text('https://t.me/kinanmjeed'), findsNothing);
+      expect(find.text('https://t.me/techtouch7'), findsNothing);
 
       await tester.tap(find.byKey(
           const ValueKey<String>('developer-info-close')));
@@ -440,7 +494,8 @@ void main() {
       expect(find.text('البيانات الشخصية للمطور'), findsOneWidget);
       expect(find.text('كنان الصائغ'), findsOneWidget);
       expect(find.text('مراسلة المطور'), findsOneWidget);
-      expect(find.text('قناة التيليكرام'), findsOneWidget);
+      expect(find.text('قناة تيليجرام'), findsOneWidget);
+      expect(find.text('https://t.me/kinanmjeed'), findsNothing);
     });
   });
 
@@ -451,7 +506,7 @@ void main() {
         annualRows: <AnnualPlanRow>[],
         dailyEntries: <DailyPlanEntry>[_entry],
         settings: StudyPlanSettings(
-          pageFrame: true,
+          frameStyle: SheetFrameStyle.solid,
           marginPreset: SheetMarginPreset.tight,
         ),
       );
@@ -463,7 +518,9 @@ void main() {
         bundle: DiskAssetBundle(),
       ));
       final sectPr = doc.findAllElements('w:sectPr').single;
-      expect(sectPr.findAllElements('w:pgBorders'), hasLength(1));
+      final borders = sectPr.findAllElements('w:pgBorders').single;
+      expect(borders.findElements('w:top').single.getAttribute('w:val'),
+          'single');
       final pgMar = sectPr.findAllElements('w:pgMar').single;
       expect(pgMar.getAttribute('w:top'), '320'); // 16pt × 20
       expect(pgMar.getAttribute('w:left'), '320');
@@ -501,7 +558,7 @@ void main() {
         ids,
         lessons: content.library.lessons,
         settings: const QuestionPrintSettings(
-          pageFrame: true,
+          frameStyle: SheetFrameStyle.solid,
           marginPreset: SheetMarginPreset.moderate,
           inserts: <SheetInsert>[
             SheetInsert(

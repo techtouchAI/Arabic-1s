@@ -14,7 +14,7 @@ import '../../domain/models/sheet_insert.dart';
 import '../../domain/services/exam_bank_picker.dart';
 import '../../domain/services/question_print_plan.dart';
 import '../state/app_state.dart';
-import '../widgets/sheet_insert_controls.dart';
+import '../widgets/sheet_quick_actions.dart';
 import '../widgets/text_scale_controls.dart';
 
 typedef PrintQuestionsCallback = Future<void> Function(
@@ -52,9 +52,10 @@ class _QuestionPrintScreenState extends State<QuestionPrintScreen> {
   QuestionPrintMode _mode = QuestionPrintMode.questionsAnswers;
   bool _includeAnswers = true;
   bool _compactLines = false;
-  // Summary-only page furniture: hairline frame, margin preset and the
+  // Summary-only page furniture: frame style, margin preset and the
   // inserted pictures/shapes (questions mode keeps its classic layout).
-  bool _pageFrame = false;
+  // Frame/insert options open from the «+» quick actions in the app bar.
+  SheetFrameStyle _frameStyle = SheetFrameStyle.none;
   SheetMarginPreset _marginPreset = SheetMarginPreset.auto;
   List<SheetInsert> _inserts = const <SheetInsert>[];
   final TextEditingController _bodySize = TextEditingController(
@@ -97,7 +98,7 @@ class _QuestionPrintScreenState extends State<QuestionPrintScreen> {
       headingFontSize: heading!,
       includeAnswers: _includeAnswers,
       compactLines: _compactLines,
-      pageFrame: _pageFrame,
+      frameStyle: _frameStyle,
       marginPreset: _marginPreset,
       inserts: _inserts,
     );
@@ -204,6 +205,15 @@ class _QuestionPrintScreenState extends State<QuestionPrintScreen> {
       appBar: AppBar(
         title: const Text('ملخص للطالب (PDF A4)'),
         actions: <Widget>[
+          if (!isQuestionsMode)
+            SheetQuickActionsButton(
+              frameStyle: _frameStyle,
+              onFrameStyle: (SheetFrameStyle style) =>
+                  setState(() => _frameStyle = style),
+              inserts: _inserts,
+              onInserts: (List<SheetInsert> next) =>
+                  setState(() => _inserts = next),
+            ),
           IconButton(
             key: const ValueKey<String>('export-questions-word'),
             tooltip: 'تصدير Word',
@@ -484,7 +494,7 @@ class _QuestionPrintScreenState extends State<QuestionPrintScreen> {
                         if (!isQuestionsMode) ...<Widget>[
                           const SizedBox(height: AppSpacing.md),
                           Text(
-                            'إطار الصفحة والهوامش',
+                            'هوامش الصفحة',
                             style: Theme.of(context).textTheme.titleSmall,
                           ),
                           const SizedBox(height: AppSpacing.xs),
@@ -505,22 +515,8 @@ class _QuestionPrintScreenState extends State<QuestionPrintScreen> {
                                 ),
                             ],
                           ),
-                          SwitchListTile(
-                            key: const ValueKey<String>('summary-page-frame'),
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('رسم إطار على حواف الصفحة'),
-                            subtitle: const Text(
-                              'خط رفيع على حدود الهامش والمحتوى داخله.',
-                            ),
-                            value: _pageFrame,
-                            onChanged: (bool value) =>
-                                setState(() => _pageFrame = value),
-                          ),
-                          SheetInsertControls(
-                            inserts: _inserts,
-                            onChanged: (List<SheetInsert> next) =>
-                                setState(() => _inserts = next),
-                          ),
+                          // Frame styles and inserts open from the «+»
+                          // quick actions in the app bar.
                         ],
                       ],
                     ),

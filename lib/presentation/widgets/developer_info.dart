@@ -27,11 +27,13 @@ const String developerInfoSectionSubtitle = 'من يقف خلف التطبيق،
 /// Intro line above the two contact links.
 const String developerInfoContactIntro = 'للتواصل لتقديم اي ملاحظة';
 
-/// The two official Telegram links with their labels as specified.
-const List<({String handle, String label})> developerInfoTelegramLinks =
-    <({String handle, String label})>[
-  (handle: 'kinanmjeed', label: 'مراسلة المطور'),
-  (handle: 'techtouch7', label: 'قناة التيليكرام'),
+/// The two official Telegram links shown as icon tiles: the URL lives
+/// inside the tappable icon and is never printed as text.
+const List<({String handle, String title, String subtitle})>
+    developerInfoTelegramLinks =
+        <({String handle, String title, String subtitle})>[
+  (handle: 'kinanmjeed', title: 'مراسلة المطور', subtitle: 'محادثة مباشرة'),
+  (handle: 'techtouch7', title: 'Telegram', subtitle: 'قناة تيليجرام'),
 ];
 
 /// Opens `https://t.me/[handle]` in the external browser/Telegram app.
@@ -71,107 +73,149 @@ class DeveloperInfoPanel extends StatelessWidget {
       padding: EdgeInsets.all(dense ? AppSpacing.md : AppSpacing.lg),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              CircleAvatar(
-                backgroundColor: scheme.primary,
-                foregroundColor: scheme.onPrimary,
-                child: const Icon(Icons.code, size: 20),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      developerInfoSectionTitle,
-                      style: theme.textTheme.labelLarge
-                          ?.copyWith(color: scheme.primary),
-                    ),
-                    Text(
-                      developerInfoNameArabic,
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    Text(
-                      developerInfoNameLatin,
-                      textDirection: TextDirection.ltr,
-                      textAlign: TextAlign.left,
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: scheme.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          Text(
+            developerInfoSectionTitle,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
             developerInfoSectionSubtitle,
+            textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall
                 ?.copyWith(color: scheme.onSurfaceVariant),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.sm,
-              vertical: 6,
-            ),
-            decoration: BoxDecoration(
-              color: scheme.tertiaryContainer,
-              borderRadius: BorderRadius.circular(AppRadii.sm),
-            ),
-            child: Text(
-              developerInfoStatus,
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: scheme.onTertiaryContainer),
-            ),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: <Widget>[
+                  Text(developerInfoNameArabic,
+                      style: theme.textTheme.titleMedium),
+                  Text(
+                    developerInfoNameLatin,
+                    textDirection: TextDirection.ltr,
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              CircleAvatar(
+                backgroundColor: scheme.primaryContainer,
+                foregroundColor: scheme.onPrimaryContainer,
+                child: const Icon(Icons.person_outline, size: 22),
+              ),
+            ],
           ),
-          const SizedBox(height: AppSpacing.sm),
-          Divider(height: 1, color: scheme.outlineVariant),
-          const SizedBox(height: AppSpacing.xs),
+          const SizedBox(height: AppSpacing.md),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              Icon(Icons.verified, size: 18, color: scheme.tertiary),
+              const SizedBox(width: AppSpacing.xs),
+              Text(
+                developerInfoStatus,
+                style: theme.textTheme.bodyMedium,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
           Text(
             developerInfoContactIntro,
+            textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall
                 ?.copyWith(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: AppSpacing.xs),
-          for (final link in developerInfoTelegramLinks) ...<Widget>[
-            ListTile(
-              key: ValueKey<String>('developer-info-telegram-${link.handle}'),
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              leading: SvgPicture.asset(
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              for (final link in developerInfoTelegramLinks) ...<Widget>[
+                if (link.handle != developerInfoTelegramLinks.first.handle)
+                  const SizedBox(width: AppSpacing.lg),
+                _LinkTile(link: link),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One tappable icon tile: the official glyph in a circle with the title
+/// and subtitle underneath; the URL stays hidden inside the icon.
+class _LinkTile extends StatelessWidget {
+  const _LinkTile({required this.link});
+
+  final ({String handle, String title, String subtitle}) link;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return InkWell(
+      key: ValueKey<String>('developer-info-telegram-${link.handle}'),
+      borderRadius: BorderRadius.circular(AppRadii.md),
+      onTap: () async {
+        final ok = await openTelegramLink(link.handle);
+        if (!ok && context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content:
+                  Text('تعذّر فتح رابط t.me/${link.handle} على هذا الجهاز.'),
+            ),
+          );
+        }
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: SvgPicture.asset(
                 'assets/branding/telegram.svg',
-                width: 22,
-                height: 22,
-                colorFilter: ColorFilter.mode(scheme.primary, BlendMode.srcIn),
+                width: 24,
+                height: 24,
+                colorFilter:
+                    ColorFilter.mode(scheme.primary, BlendMode.srcIn),
                 semanticsLabel: 'تيليجرام',
               ),
-              title: Text(link.label, style: theme.textTheme.titleSmall),
-              subtitle: Text(
-                'https://t.me/${link.handle}',
-                textDirection: TextDirection.ltr,
-                textAlign: TextAlign.left,
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: scheme.primary),
-              ),
-              trailing: Icon(Icons.open_in_new, size: 18, color: scheme.primary),
-              onTap: () async {
-                final ok = await openTelegramLink(link.handle);
-                if (!ok && context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                          'تعذّر فتح رابط t.me/${link.handle} على هذا الجهاز.'),
-                    ),
-                  );
-                }
-              },
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(link.title,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleSmall),
+            Text(
+              link.subtitle,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ],
-        ],
+        ),
       ),
     );
   }
