@@ -460,8 +460,17 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
             onFrameStyle: (style) => AppScope.of(context).updatePlanSettings(
                 _plans.settings.copyWith(frameStyle: style)),
             inserts: _plans.settings.inserts,
+            // Slider ticks and add/remove stay in memory; the sheet's
+            // close commits them once (see onClosed below).
             onInserts: (next) => AppScope.of(context).updatePlanSettings(
-                _plans.settings.copyWith(inserts: next)),
+                _plans.settings.copyWith(inserts: next),
+                persistChange: false),
+            showWatermark: _plans.settings.showWatermark,
+            onShowWatermark: (value) => AppScope.of(context).updatePlanSettings(
+                _plans.settings.copyWith(showWatermark: value)),
+            insertHint:
+                'اسحب أي عنصر على الورقة لتحريكه، واسحب المربّع في زاويته لتغيير حجمه بحرية.',
+            onClosed: AppScope.of(context).commitPlanSettings,
           )),
         RadialAction(label: 'إعدادات الورقة', icon: Icons.tune,
           onPressed: _openPrintOptions),
@@ -656,6 +665,12 @@ class _AnnualPages extends StatelessWidget {
                   final rowId = region.annualRowId;
                   if (rowId != null) onEditRow(rowId);
                 },
+                // Free drag/resize of inserts: each gesture step updates
+                // the model, the release commits it once.
+                onInsertChanged: (String id, int i, Rect rect) =>
+                    AppScope.of(context).updatePlanInsert(id, i, rect),
+                onInsertDragEnd: () =>
+                    AppScope.of(context).commitPlanSettings(),
               ),
             ),
           ),

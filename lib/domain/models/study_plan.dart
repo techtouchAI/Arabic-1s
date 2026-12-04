@@ -168,6 +168,7 @@ class StudyPlanSettings {
     this.frameStyle = SheetFrameStyle.none,
     this.marginPreset = SheetMarginPreset.auto,
     this.inserts = const <SheetInsert>[],
+    this.showWatermark = true,
   });
 
   static const int minFontSize = 9;
@@ -207,6 +208,10 @@ class StudyPlanSettings {
   /// Pictures and shapes appended after the sheet content.
   final List<SheetInsert> inserts;
 
+  /// Whether content pages carry the light teacher-name watermark. The
+  /// furniture line (teacher and school at the top) is unaffected.
+  final bool showWatermark;
+
   static bool isValidFontSize(int? value) =>
       value != null && value >= minFontSize && value <= maxFontSize;
 
@@ -232,6 +237,7 @@ class StudyPlanSettings {
     SheetFrameStyle? frameStyle,
     SheetMarginPreset? marginPreset,
     List<SheetInsert>? inserts,
+    bool? showWatermark,
   }) =>
       StudyPlanSettings(
         font: font ?? this.font,
@@ -247,11 +253,12 @@ class StudyPlanSettings {
         frameStyle: frameStyle ?? this.frameStyle,
         marginPreset: marginPreset ?? this.marginPreset,
         inserts: inserts ?? this.inserts,
+        showWatermark: showWatermark ?? this.showWatermark,
       );
 
   /// Restores the typography and spacing defaults while keeping the font,
   /// the teacher's column choices, the grammar teaching method, the frame,
-  /// the margin preset and the inserted elements.
+  /// the margin preset, the watermark toggle and the inserted elements.
   StudyPlanSettings resetTypography() => StudyPlanSettings(
         font: font,
         visibleAnnualColumns: visibleAnnualColumns,
@@ -260,6 +267,7 @@ class StudyPlanSettings {
         frameStyle: frameStyle,
         marginPreset: marginPreset,
         inserts: inserts,
+        showWatermark: showWatermark,
       );
 
   factory StudyPlanSettings.fromJson(Map<String, dynamic> json) {
@@ -312,6 +320,7 @@ class StudyPlanSettings {
           .map(SheetInsert.fromJson)
           .where((insert) => insert.isValid)
           .toList(growable: false),
+      showWatermark: (json['showWatermark'] as bool?) ?? d.showWatermark,
     );
   }
 
@@ -328,6 +337,7 @@ class StudyPlanSettings {
         'frameStyle': frameStyle.name,
         'marginPreset': marginPreset.name,
         'inserts': [for (final insert in inserts) insert.toJson()],
+        'showWatermark': showWatermark,
       };
 
   static bool _sameSet(Set<String> a, Set<String> b) =>
@@ -347,6 +357,7 @@ class StudyPlanSettings {
       other.grammarMethod == grammarMethod &&
       other.frameStyle == frameStyle &&
       other.marginPreset == marginPreset &&
+      other.showWatermark == showWatermark &&
       _sameInserts(other.inserts, inserts);
 
   static bool _sameInserts(List<SheetInsert> a, List<SheetInsert> b) =>
@@ -367,6 +378,7 @@ class StudyPlanSettings {
         grammarMethod,
         frameStyle,
         marginPreset,
+        showWatermark,
         Object.hashAll(inserts),
       );
 }

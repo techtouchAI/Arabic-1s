@@ -2,8 +2,9 @@
 /// a picked picture or one of the predefined drawing shapes.
 ///
 /// Inserts are stored with the sheet settings, drawn in flow at the end of
-/// the composed content, and embedded as rasterized pictures in the Word and
-/// summary-PDF exports so every renderer shows the same element.
+/// the composed content (or at their saved coordinates once the teacher
+/// drags them into place), and embedded as rasterized pictures in the Word
+/// and summary-PDF exports so every renderer shows the same element.
 library;
 
 /// What the insert renders from.
@@ -41,6 +42,11 @@ enum SheetShape {
 
 /// One inserted element: its kind, geometry in PDF points, and either the
 /// shape to draw or the picture file to show.
+///
+/// While [x] and [y] are null the element flows at the end of the composed
+/// content; once the teacher drags it on the A4 canvas it records absolute
+/// page coordinates (plus the [page] it was dropped on) and is drawn there
+/// instead, above the finished page.
 class SheetInsert {
   const SheetInsert({
     required this.id,
@@ -49,6 +55,9 @@ class SheetInsert {
     this.imagePath = '',
     this.widthPt = 160,
     this.heightPt = 60,
+    this.x,
+    this.y,
+    this.page = 0,
   });
 
   factory SheetInsert.fromJson(Map<String, dynamic> json) {
@@ -67,6 +76,9 @@ class SheetInsert {
       imagePath: (json['imagePath'] as String?) ?? '',
       widthPt: (json['widthPt'] as num?)?.toDouble() ?? 160,
       heightPt: (json['heightPt'] as num?)?.toDouble() ?? 60,
+      x: (json['x'] as num?)?.toDouble(),
+      y: (json['y'] as num?)?.toDouble(),
+      page: (json['page'] as num?)?.round() ?? 0,
     );
   }
 
@@ -86,6 +98,20 @@ class SheetInsert {
   /// Target height in PDF points.
   final double heightPt;
 
+  /// Left edge of the element in page points, or null while it still flows
+  /// after the composed content.
+  final double? x;
+
+  /// Top edge of the element in page points, or null while it still flows
+  /// after the composed content.
+  final double? y;
+
+  /// Zero-based page index the absolutely-positioned element is drawn on.
+  final int page;
+
+  /// Whether the teacher has placed the element at absolute coordinates.
+  bool get isPositioned => x != null && y != null;
+
   bool get isValid =>
       id.isNotEmpty &&
       widthPt > 0 &&
@@ -102,6 +128,9 @@ class SheetInsert {
     String? imagePath,
     double? widthPt,
     double? heightPt,
+    double? x,
+    double? y,
+    int? page,
   }) =>
       SheetInsert(
         id: id ?? this.id,
@@ -110,6 +139,9 @@ class SheetInsert {
         imagePath: imagePath ?? this.imagePath,
         widthPt: widthPt ?? this.widthPt,
         heightPt: heightPt ?? this.heightPt,
+        x: x ?? this.x,
+        y: y ?? this.y,
+        page: page ?? this.page,
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -119,6 +151,9 @@ class SheetInsert {
         'imagePath': imagePath,
         'widthPt': widthPt,
         'heightPt': heightPt,
+        'x': x,
+        'y': y,
+        'page': page,
       };
 
   @override
@@ -129,9 +164,12 @@ class SheetInsert {
       other.shape == shape &&
       other.imagePath == imagePath &&
       other.widthPt == widthPt &&
-      other.heightPt == heightPt;
+      other.heightPt == heightPt &&
+      other.x == x &&
+      other.y == y &&
+      other.page == page;
 
   @override
   int get hashCode =>
-      Object.hash(id, kind, shape, imagePath, widthPt, heightPt);
+      Object.hash(id, kind, shape, imagePath, widthPt, heightPt, x, y, page);
 }

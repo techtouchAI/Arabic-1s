@@ -2,6 +2,7 @@ import 'package:bayan/data/daily_plan_shaped_pdf.dart';
 import 'package:bayan/data/plan_sheet_composer.dart';
 import 'package:bayan/domain/models/annual_plan_table.dart';
 import 'package:bayan/domain/models/question_print_settings.dart';
+import 'package:bayan/domain/models/sheet_insert.dart';
 import 'package:bayan/domain/models/study_plan.dart';
 import 'package:bayan/presentation/widgets/plan_page_viewer.dart';
 import 'package:flutter/gestures.dart';
@@ -159,12 +160,17 @@ void main() {
     });
 
     test('follow body size, line spacing and row spacing exactly', () {
+      // The warm-up block is a bordered box: its region carries the text
+      // plus the container's inner padding on both sides.
       final base = region(topic(const StudyPlanSettings(bodyFontSize: 11, lineSpacing: 0)), 'warmup');
       final larger = region(topic(const StudyPlanSettings(bodyFontSize: 16, lineSpacing: 0)), 'warmup');
-      expect(base.rect.height, closeTo(11 * 1.2, 0.5));
-      expect(larger.rect.height, closeTo(16 * 1.2, 0.5));
+      expect(base.rect.height,
+          closeTo(11 * 1.2 + 2 * PlanSheetComposer.boxPadding, 0.5));
+      expect(larger.rect.height,
+          closeTo(16 * 1.2 + 2 * PlanSheetComposer.boxPadding, 0.5));
       final spaced = region(topic(const StudyPlanSettings(bodyFontSize: 11, lineSpacing: 6)), 'warmup');
-      expect(spaced.rect.height, closeTo(11 * 1.2 + 6, 0.5));
+      expect(spaced.rect.height,
+          closeTo(11 * 1.2 + 6 + 2 * PlanSheetComposer.boxPadding, 0.5));
 
       final tight = topic(const StudyPlanSettings(rowSpacing: 0));
       final loose = topic(const StudyPlanSettings(rowSpacing: 12));
@@ -262,13 +268,24 @@ void main() {
 
   group('PlanPageViewer', () {
     Future<List<PlanSheetPage>> pump(WidgetTester tester, PlanViewerController controller,
-        {ValueChanged<PlanSheetRegion>? onTap}) async {
+        {ValueChanged<PlanSheetRegion>? onTap,
+        StudyPlanSettings settings = const StudyPlanSettings(),
+        void Function(String id, int pageIndex, Rect rect)? onInsertChanged,
+        VoidCallback? onInsertDragEnd}) async {
       tester.view.physicalSize = const Size(400, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final pages = topic(const StudyPlanSettings());
+      final pages = topic(settings);
       await tester.pumpWidget(MaterialApp(
-        home: Scaffold(body: PlanPageViewer(pages: pages, controller: controller, onRegionTap: onTap)),
+        home: Scaffold(
+          body: PlanPageViewer(
+            pages: pages,
+            controller: controller,
+            onRegionTap: onTap,
+            onInsertChanged: onInsertChanged,
+            onInsertDragEnd: onInsertDragEnd,
+          ),
+        ),
       ));
       await tester.pump();
       return pages;
@@ -335,6 +352,61 @@ void main() {
       await tester.tapAt(scene * scale + Offset(0, (800 - contentHeight) / 2));
       await tester.pump(const Duration(milliseconds: 400));
       expect(tapped?.target, 'warmup');
+    });
+
+    testWidgets('drags a positioned insert and commits on release',
+        (WidgetTester tester) async {
+      final controller = PlanViewerController();
+      addTearDown(controller.dispose);
+      String? changedId;
+      Rect? reported;
+      var ended = false;
+      const insert = SheetInsert(
+        id: 'shape_drag',
+        kind: SheetInsertKind.shape,
+        shape: SheetShape.rectangle,
+        widthPt: 120,
+        heightPt: 50,
+        x: 64,
+        y: 700,
+        page: 0,
+      );
+      final pages = await pump(
+        tester,
+        controller,
+        settings: const StudyPlanSettings(inserts: <SheetInsert>[insert]),
+        onInsertChanged: (String id, int pageIndex, Rect rect) {
+          changedId = id;
+          reported = rect;
+        },
+        onInsertDragEnd: () => ended = true,
+      );
+      final rect = pages.single.inserts.single.$2;
+      final scale = controller.zoom * PlanViewerController.actualSizeScale;
+      final scene =
+          rect.center + const Offset(PlanPageViewer.padding, PlanPageViewer.padding);
+      // A single page shorter than the viewport is centred vertically
+      // (same math as the region tap above; fit-width leaves dx at zero).
+      final contentHeight = (PlanSheetPage.height + 2 * PlanPageViewer.padding) * scale;
+      final local = scene * scale + Offset(0, (800 - contentHeight) / 2);
+
+      final gesture = await tester.startGesture(local);
+      await tester.pump();
+      // Several small moves: robust against the recognizer's initial slop.
+      for (var i = 0; i < 6; i++) {
+        await gesture.moveBy(const Offset(8, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await gesture.up();
+      await tester.pump();
+
+      expect(changedId, 'shape_drag');
+      expect(reported, isNotNull);
+      expect(reported!.left, greaterThan(rect.left),
+          reason: 'the element followed the drag to the right');
+      expect(reported!.top, closeTo(rect.top, 0.01),
+          reason: 'a horizontal drag keeps the vertical position');
+      expect(ended, isTrue, reason: 'the release commits the new geometry');
     });
   });
 }

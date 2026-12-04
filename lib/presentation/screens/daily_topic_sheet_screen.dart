@@ -313,8 +313,17 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> with Widg
             onFrameStyle: (style) => state.updatePlanSettings(
                 settings.copyWith(frameStyle: style)),
             inserts: settings.inserts,
+            // Slider ticks and add/remove stay in memory; the sheet's
+            // close commits them once (see onClosed below).
             onInserts: (next) => state.updatePlanSettings(
-                settings.copyWith(inserts: next)),
+                settings.copyWith(inserts: next),
+                persistChange: false),
+            showWatermark: settings.showWatermark,
+            onShowWatermark: (value) => state.updatePlanSettings(
+                settings.copyWith(showWatermark: value)),
+            insertHint:
+                'اسحب أي عنصر على الورقة لتحريكه، واسحب المربّع في زاويته لتغيير حجمه بحرية.',
+            onClosed: state.commitPlanSettings,
           )),
         RadialAction(label: 'إعدادات الورقة', icon: Icons.tune,
           onPressed: () => PlanSheetSettingsPanel.show(context, mode: StudyPlanMode.daily)),
@@ -386,6 +395,11 @@ class _DailyTopicSheetScreenState extends State<DailyTopicSheetScreen> with Widg
               controller: _viewer,
               highlightTarget: _highlight,
               onRegionTap: (PlanSheetRegion region) => _openEditor(region.target),
+              // Free drag/resize of inserts: each gesture step updates the
+              // model, the release commits it once (see updatePlanInsert).
+              onInsertChanged: (String id, int i, Rect rect) =>
+                  AppScope.of(context).updatePlanInsert(id, i, rect),
+              onInsertDragEnd: () => AppScope.of(context).commitPlanSettings(),
             ),
           ),
         ),

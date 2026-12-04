@@ -369,6 +369,29 @@ class AppState extends ChangeNotifier {
     unawaited(service.persist(service.plans));
   }
 
+  /// Applies a dragged/resized insert to the stored plan without writing to
+  /// disk on every gesture step — the viewer calls this on each move, and
+  /// [commitPlanSettings] persists once when the gesture ends.
+  void updatePlanInsert(String id, int pageIndex, Rect rect,
+      {bool persistChange = false}) {
+    final settings = studyPlans.plans.settings;
+    final inserts = [
+      for (final insert in settings.inserts)
+        if (insert.id == id)
+          insert.copyWith(
+            x: rect.left,
+            y: rect.top,
+            widthPt: rect.width,
+            heightPt: rect.height,
+            page: pageIndex,
+          )
+        else
+          insert,
+    ];
+    updatePlanSettings(settings.copyWith(inserts: inserts),
+        persistChange: persistChange);
+  }
+
   void toggleAnnualColumn(String columnId, bool visible) {
     studyPlans.setAnnualColumnVisible(columnId, visible);
     notifyListeners();

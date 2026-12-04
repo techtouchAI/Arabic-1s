@@ -114,7 +114,8 @@ class PlanSheetTextLine {
 /// A composed A4 page. The picture is drawn in PDF points at the page's
 /// origin; callers own the page and must [dispose] it.
 class PlanSheetPage {
-  PlanSheetPage._(this.number, this._picture, this.textLines, this.regions);
+  PlanSheetPage._(
+      this.number, this._picture, this.textLines, this.regions, this.inserts);
 
   /// A4 in PDF points (595.28 × 841.89).
   static final double width = PdfPageFormat.a4.width;
@@ -125,6 +126,12 @@ class PlanSheetPage {
   final int number;
   final List<PlanSheetTextLine> textLines;
   final List<PlanSheetRegion> regions;
+
+  /// The inserted elements drawn on this page as `(id, rect)` in page
+  /// points, in draw order (later entries paint on top). The viewer
+  /// hit-tests these to drag and resize inserts; the list only grows
+  /// while the page is being composed.
+  final List<(String, ui.Rect)> inserts;
   ui.Picture? _picture;
 
   bool get isDisposed => _picture == null;
@@ -154,6 +161,12 @@ void disposePlanPages(Iterable<PlanSheetPage> pages) {
 }
 
 abstract final class PlanSheetComposer {
+  /// Inner padding, in PDF points, kept between the boxed writing of a
+  /// sheet container (title, metadata cells, goals, content blocks, …) and
+  /// the border drawn around it — the visible gap of about two spaces on
+  /// every side, on screen, in the PDF and in the PNG alike.
+  static const double boxPadding = 6;
+
   /// Every page of one daily topic sheet. Long fields continue on following
   /// pages at line boundaries exactly as in the PDF.
   ///
@@ -320,6 +333,8 @@ class _Composer {
   final List<PlanSheetPage> _pages = <PlanSheetPage>[];
   final List<PlanSheetTextLine> _lines = <PlanSheetTextLine>[];
   final List<PlanSheetRegion> _regions = <PlanSheetRegion>[];
+  /// Insert boxes drawn on the open page, captured by [_finishPage].
+  final List<(String, ui.Rect)> _insertRects = <(String, ui.Rect)>[];
   /// Text draws queued for the current page (see [_drawText]). Everything
   /// else — fills, frames, pictures, the footer rule — paints first, then
   /// the teacher-name watermark, and only then this queue, so the mark
@@ -398,6 +413,7 @@ class _Composer {
     _lines.clear();
     _regions.clear();
     _deferredText.clear();
+    _insertRects.clear();
     _pageFurniture = furniture;
     final recorder = ui.PictureRecorder();
     _recorder = recorder;
@@ -602,8 +618,9 @@ class _Composer {
     if (recorder == null || canvas == null) return;
     // The watermark paints over every fill, frame and picture drawn so far
     // but still under the queued text: it never hides the writing and is
-    // never hidden by content.
-    if (_pageFurniture) _drawWatermark();
+    // never hidden by content. The toggle in the quick actions switches
+    // the whole layer off.
+    if (_pageFurniture && settings.showWatermark) _drawWatermark();
     if (footer) {
       canvas.drawLine(
         ui.Offset(margin, pageHeight - margin - 15),
@@ -627,6 +644,7 @@ class _Composer {
       recorder.endRecording(),
       List<PlanSheetTextLine>.unmodifiable(_lines),
       List<PlanSheetRegion>.unmodifiable(_regions),
+      List<(String, ui.Rect)>.of(_insertRects),
     ));
   }
 
@@ -711,6 +729,11 @@ class _Composer {
     final paragraph = shaped.paragraph;
     final metrics = paragraph.computeLineMetrics();
     if (metrics.isEmpty) return;
+    // A boxed paragraph keeps [PlanSheetComposer.boxPadding] of breathing
+    // room between its writing and the border on every side: the box grows
+    // by the padding around the text and the cursor advances with it, so
+    // the gap to the next element is unchanged.
+    final pad = boxed ? PlanSheetComposer.boxPadding : 0.0;
     final bottoms = <double>[
       for (var i = 0; i < metrics.length; i++)
         i == metrics.length - 1 ? paragraph.height : metrics[i].baseline + metrics[i].descent,
@@ -719,7 +742,7 @@ class _Composer {
     var line = 0;
     var sourceTop = 0.0;
     while (line < metrics.length) {
-      final available = _bottom - _cursor;
+      final available = _bottom - _cursor - 2 * pad;
       final end = available <= 0
           ? line
           : paragraphPageBreak(
@@ -740,17 +763,18 @@ class _Composer {
       }
       final sourceBottom = bottoms[end - 1];
       final height = sourceBottom - sourceTop;
-      if (boxed) _sheetBox(margin, _cursor, _width, height);
+      if (boxed) _sheetBox(margin, _cursor, _width, height + 2 * pad);
       _drawText(
         paragraph,
-        ui.Offset(margin, _cursor - sourceTop),
-        clip: ui.Rect.fromLTWH(margin, _cursor, _width, height),
+        ui.Offset(margin + pad, _cursor + pad - sourceTop),
+        clip: ui.Rect.fromLTWH(margin + pad, _cursor + pad, _width - 2 * pad, height),
       );
       for (var i = line; i < end; i++) {
-        _recordLine(shaped, metrics[i], margin, _cursor + metrics[i].baseline - sourceTop);
+        _recordLine(shaped, metrics[i], margin + pad,
+            _cursor + pad + metrics[i].baseline - sourceTop);
       }
-      _addRegion(margin, _cursor, _width, height);
-      _cursor += height;
+      _addRegion(margin, _cursor, _width, height + 2 * pad);
+      _cursor += height + 2 * pad;
       line = end;
       sourceTop = sourceBottom;
       if (line < metrics.length) _newPage();
@@ -772,7 +796,11 @@ class _Composer {
   }) =>
       _within(target, () => _flowParagraph(
             _paragraph(<_Span>[_Span(value, bold: isBold, color: color)],
-                width: _width, fontSize: size ?? _bodySize, align: align),
+                // Boxed writing is laid out inside the border's padding.
+                width: boxed
+                    ? _width - 2 * PlanSheetComposer.boxPadding
+                    : _width,
+                fontSize: size ?? _bodySize, align: align),
             gap: gap,
             followingHeight: followingHeight,
             closesSheet: closesSheet,
@@ -791,21 +819,27 @@ class _Composer {
       DailyPlanSheetStyle.valueFlex / DailyPlanSheetStyle.totalFlex;
 
   (_Shaped, _Shaped) _fieldParagraphs(String label, String value) => (
-    _paragraph([_Span(label, bold: true, color: DailyPlanSheetStyle.label)], width: _labelWidth, fontSize: _bodySize),
-    _paragraph([_Span(value.isEmpty ? '—' : value)], width: _valueWidth, fontSize: _bodySize),
+    _paragraph([_Span(label, bold: true, color: DailyPlanSheetStyle.label)],
+        width: _labelWidth - 2 * PlanSheetComposer.boxPadding,
+        fontSize: _bodySize),
+    _paragraph([_Span(value.isEmpty ? '—' : value)],
+        width: _valueWidth - 2 * PlanSheetComposer.boxPadding,
+        fontSize: _bodySize),
   );
 
   /// Height of a block field as [topic] actually draws it: one full-width
-  /// `label :- value` paragraph (metadata and focus still use [_field]).
-  double _fieldHeight(String label, String value) => _flowingFieldParagraph(label, value)
-      .paragraph.height;
+  /// `label :- value` paragraph inside its bordered box, padding included
+  /// (metadata and focus still use [_field]).
+  double _fieldHeight(String label, String value) =>
+      _flowingFieldParagraph(label, value).paragraph.height +
+      2 * PlanSheetComposer.boxPadding;
 
   _Shaped _flowingFieldParagraph(String label, String value) => _paragraph(
         <_Span>[
           _Span('$label :- ', bold: true, color: DailyPlanSheetStyle.label),
           _Span(value.isEmpty ? '—' : value),
         ],
-        width: _width,
+        width: _width - 2 * PlanSheetComposer.boxPadding,
         fontSize: _bodySize,
       );
 
@@ -827,9 +861,12 @@ class _Composer {
     final top = [0.0, 0.0];
     final xs = [margin + _valueWidth + _fieldSeparatorWidth, margin];
     final widths = [_labelWidth, _valueWidth];
+    // Every cell keeps the same inner padding as the boxed paragraphs, so
+    // the writing never touches the cell border.
+    final pad = PlanSheetComposer.boxPadding;
     var first = true;
     while (line[0] < metrics[0].length || line[1] < metrics[1].length) {
-      final available = _bottom - _cursor;
+      final available = _bottom - _cursor - 2 * pad;
       final end = [line[0], line[1]];
       final bottoms = [top[0], top[1]];
       for (var column = 0; column < 2; column++) {
@@ -855,15 +892,16 @@ class _Composer {
         final h = bottoms[column] - top[column];
         if (h > height) height = h;
         if (end[column] == line[column]) continue;
-        _sheetBox(xs[column], _cursor, widths[column], h);
+        _sheetBox(xs[column], _cursor, widths[column], h + 2 * pad);
         _drawText(
           columns[column].paragraph,
-          ui.Offset(xs[column], _cursor - top[column]),
-          clip: ui.Rect.fromLTWH(xs[column], _cursor, widths[column], h),
+          ui.Offset(xs[column] + pad, _cursor + pad - top[column]),
+          clip: ui.Rect.fromLTWH(
+              xs[column] + pad, _cursor + pad, widths[column] - 2 * pad, h),
         );
         for (var i = line[column]; i < end[column]; i++) {
-          _recordLine(columns[column], metrics[column][i], xs[column],
-              _cursor + metrics[column][i].baseline - top[column]);
+          _recordLine(columns[column], metrics[column][i], xs[column] + pad,
+              _cursor + pad + metrics[column][i].baseline - top[column]);
         }
         line[column] = end[column];
         top[column] = bottoms[column];
@@ -871,11 +909,11 @@ class _Composer {
       if (first && label.isNotEmpty) {
         final separator = _paragraph([const _Span(' :- ', bold: true, color: DailyPlanSheetStyle.label)],
             width: _fieldSeparatorWidth, fontSize: _bodySize);
-        _drawText(separator.paragraph, ui.Offset(margin + _valueWidth, _cursor));
+        _drawText(separator.paragraph, ui.Offset(margin + _valueWidth, _cursor + pad));
       }
       first = false;
-      _addRegion(margin, _cursor, _width, height);
-      _cursor += height;
+      _addRegion(margin, _cursor, _width, height + 2 * pad);
+      _cursor += height + 2 * pad;
       if (line[0] < metrics[0].length || line[1] < metrics[1].length) _newPage();
     }
     _cursor += settings.rowSpacing;
@@ -944,11 +982,16 @@ class _Composer {
           // content never sits far from its label.
           _flowingField(block.label!, block.text, target: block.id);
         case DailyPlanBlockKind.displayHeading:
-          // Keep the heading with the first two lines of the text it opens.
+          // Keep the heading with the first two lines of the text it opens
+          // (the heading's own box adds the container padding below it).
           final heading = _paragraph([_Span(block.text, bold: true)],
-              width: _width, fontSize: _bodySize).paragraph.height;
+                  width: _width - 2 * PlanSheetComposer.boxPadding,
+                  fontSize: _bodySize)
+              .paragraph
+              .height;
           final line = _bodySize * 1.2 + settings.lineSpacing;
-          if (_cursor + heading + 3 + 2 * line > _bottom + 0.001 &&
+          if (_cursor + heading + 2 * PlanSheetComposer.boxPadding + 3 + 2 * line >
+                  _bottom + 0.001 &&
               _cursor > _contentTop + 0.01) {
             _newPage();
           }
@@ -974,6 +1017,7 @@ class _Composer {
     }
     _drawInserts();
     _finishPage();
+    _drawPositionedInserts();
   }
 
   // ---- Annual table -----------------------------------------------------------
@@ -1120,13 +1164,16 @@ class _Composer {
     _pageDecorator = null;
     _breakFooter = true;
     _annualFooters();
+    _drawPositionedInserts();
   }
 
   /// Draws the teacher's inserted pictures and shapes in flow after the
-  /// sheet content, breaking to a new page when one does not fit.
+  /// sheet content, breaking to a new page when one does not fit. Elements
+  /// the teacher has already dragged into place (see [_drawPositionedInserts])
+  /// are skipped here — they no longer occupy flow space.
   void _drawInserts() {
     for (final insert in settings.inserts) {
-      if (!insert.isValid) continue;
+      if (!insert.isValid || insert.isPositioned) continue;
       final width = math.min(insert.widthPt, _width);
       final height = insert.heightPt;
       if (_cursor + height > _bottom + 0.001 && _cursor > _contentTop + 0.01) {
@@ -1135,20 +1182,54 @@ class _Composer {
       final x = margin + (_width - width) / 2;
       final rect = ui.Rect.fromLTWH(x, _cursor, width, height);
       if (insert.kind == SheetInsertKind.image) {
-        _drawInsertImage(insert, rect);
+        _drawInsertImage(_canvas!, insert, rect);
       } else {
         drawSheetInsert(_canvas!, rect, insert);
       }
+      _insertRects.add((insert.id, rect));
       _cursor += height + settings.rowSpacing;
+    }
+  }
+
+  /// Applies the absolutely-positioned inserts onto their target page after
+  /// it was recorded, so a dragged element sits exactly where the teacher
+  /// dropped it — above the finished page's writing and furniture. The
+  /// target page index is clamped to the composed document, so an element
+  /// never disappears when content reflow shortens the sheet.
+  void _drawPositionedInserts() {
+    if (_pages.isEmpty) return;
+    for (final insert in settings.inserts) {
+      if (!insert.isValid || !insert.isPositioned) continue;
+      final index =
+          math.min(math.max(insert.page, 0), _pages.length - 1);
+      final page = _pages[index];
+      final width = math.min(insert.widthPt, pageWidth);
+      final height = math.min(insert.heightPt, pageHeight);
+      final rect = ui.Rect.fromLTWH(
+        math.min(math.max(insert.x!, 0.0), pageWidth - width),
+        math.min(math.max(insert.y!, 0.0), pageHeight - height),
+        width,
+        height,
+      );
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder, _pageRect)..drawPicture(page.picture);
+      if (insert.kind == SheetInsertKind.image) {
+        _drawInsertImage(canvas, insert, rect, deferLabel: false);
+      } else {
+        drawSheetInsert(canvas, rect, insert);
+      }
+      page._replacePicture(recorder.endRecording());
+      page.inserts.add((insert.id, rect));
     }
   }
 
   /// A picked picture: contain-fit inside its box, or a labelled placeholder
   /// while the file has not been decoded yet (the preview recomposes as soon
-  /// as [SheetInsertImageCache] finishes loading it).
-  void _drawInsertImage(SheetInsert insert, ui.Rect rect) {
-    final canvas = _canvas;
-    if (canvas == null) return;
+  /// as [SheetInsertImageCache] finishes loading it). The label is queued
+  /// through [_drawText] while the page is still open, or painted straight
+  /// onto [canvas] when the element is applied after the page was finished.
+  void _drawInsertImage(ui.Canvas canvas, SheetInsert insert, ui.Rect rect,
+      {bool deferLabel = true}) {
     final image = SheetInsertImageCache.lookup(insert.id);
     if (image != null) {
       final scale = math.min(rect.width / image.width, rect.height / image.height);
@@ -1181,13 +1262,15 @@ class _Composer {
       fontSize: _bodySize * 0.9,
       align: ui.TextAlign.center,
     );
-    _drawText(
-      label.paragraph,
-      ui.Offset(
-        rect.left,
-        rect.top + (rect.height - label.paragraph.height) / 2,
-      ),
+    final offset = ui.Offset(
+      rect.left,
+      rect.top + (rect.height - label.paragraph.height) / 2,
     );
+    if (deferLabel) {
+      _drawText(label.paragraph, offset);
+    } else {
+      canvas.drawParagraph(label.paragraph, offset);
+    }
   }
 
   /// Annual footers state the total page count, known only after layout.
