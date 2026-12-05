@@ -10,8 +10,10 @@ import '../../domain/models/library.dart';
 import '../../domain/models/progress.dart';
 import '../../domain/models/question_print_settings.dart';
 import '../../domain/models/study_plan.dart';
+import '../../domain/models/sheet_insert.dart';
 import '../../domain/services/search_engine.dart';
 import '../../domain/services/study_plan_service.dart';
+import '../../data/local/auto_backup_service.dart';
 import 'exam_composer_state.dart';
 import 'saved_exam_library.dart';
 
@@ -24,10 +26,12 @@ class AppState extends ChangeNotifier {
     SavedExamLibrary? savedExams,
     StudyPlanRepository? planRepository,
     ExamGenerationHistory? examGenerationHistory,
+    AutoBackupService? autoBackups,
   })  : _store = store,
         _progress = initialProgress ?? store.read(),
         _planRepository =
             planRepository ?? MemoryStudyPlanRepository(),
+        _autoBackups = autoBackups ?? AutoBackupService.disabled(),
         searchEngine = CurriculumSearchEngine(library),
         savedExams = _resolveSavedExams(savedExams),
         examGenerationHistory = _initGenerationHistory(
@@ -67,6 +71,10 @@ class AppState extends ChangeNotifier {
   final CurriculumSearchEngine searchEngine;
   final ProgressStore _store;
   final StudyPlanRepository _planRepository;
+
+  /// Rolling on-device snapshots of the plan and the saved papers (see
+  /// [AutoBackupService]); inert until the teacher enables the toggle.
+  final AutoBackupService _autoBackups;
 
   StudyProgress _progress;
   int _selectedNavIndex = 0;
@@ -390,6 +398,39 @@ class AppState extends ChangeNotifier {
     ];
     updatePlanSettings(settings.copyWith(inserts: inserts),
         persistChange: persistChange);
+  }
+
+  /// Removes one inserted picture/shape from the sheet (persisted at once).
+  void removePlanInsert(String id) {
+    final settings = studyPlans.plans.settings;
+    updatePlanSettings(settings.copyWith(
+      inserts: <SheetInsert>[
+        for (final insert in settings.inserts)
+          if (insert.id != id) insert,
+      ],
+    ));
+  }
+
+  /// Swaps the drawing of one inserted shape (persisted at once).
+  void changePlanInsertShape(String id, SheetShape shape) {
+    final settings = studyPlans.plans.settings;
+    updatePlanSettings(settings.copyWith(
+      inserts: <SheetInsert>[
+        for (final insert in settings.inserts)
+          if (insert.id == id) insert.copyWith(shape: shape) else insert,
+      ],
+    ));
+  }
+
+  /// Whether automatic snapshots run after every committed write.
+  bool get autoBackupEnabled => _autoBackups.enabled;
+
+  /// Enables/disables the auto-backup layer and persists the choice.
+  void setAutoBackupEnabled(bool value) {
+    _autoBackups.enabled = value;
+    final persist = _autoBackups.persistEnabled;
+    if (persist != null) unawaited(persist(value));
+    notifyListeners();
   }
 
   void toggleAnnualColumn(String columnId, bool visible) {

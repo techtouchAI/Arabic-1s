@@ -6,8 +6,10 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/theme/dimens.dart';
 import '../../core/utils/arabic_text.dart';
 import '../../data/plan_sheet_composer.dart';
+import '../../domain/models/sheet_insert.dart';
 
 /// Screen-pixel size of an inserted element's corner resize handle.
 const double _insertHandleSize = 10;
@@ -17,6 +19,10 @@ const double _insertHandleHit = 14;
 
 /// Smallest size an insert may be resized to, in page points.
 const double _minInsertSize = 20;
+
+/// Width range of the selection toolbar's smooth resize slider.
+const double _toolbarMinWidth = 40;
+const double _toolbarMaxWidth = 480;
 
 /// Drives a [PlanPageViewer]: zoom buttons, fit and reveal requests, and the
 /// current zoom level for labels. A controller serves one viewer at a time.
@@ -83,6 +89,9 @@ class PlanPageViewer extends StatefulWidget {
     this.semanticLabel,
     this.onInsertChanged,
     this.onInsertDragEnd,
+    this.inserts = const <SheetInsert>[],
+    this.onInsertDelete,
+    this.onInsertShapeChanged,
   });
 
   final List<PlanSheetPage> pages;
@@ -103,6 +112,19 @@ class PlanPageViewer extends StatefulWidget {
   /// Called once when a drag/resize gesture finishes, so the caller can
   /// persist the new geometry in a single write.
   final VoidCallback? onInsertDragEnd;
+
+  /// The insert catalogue (id → kind) backing the selection toolbar, so it
+  /// can offer «تغيير الشكل» for shapes only. Geometry always comes from
+  /// the composed pages.
+  final List<SheetInsert> inserts;
+
+  /// Deletes the insert chosen by a tap (wired to the toolbar's remove
+  /// button); null hides the whole selection toolbar.
+  final ValueChanged<String>? onInsertDelete;
+
+  /// Swaps the drawing of the selected shape (wired to the toolbar's
+  /// «تغيير الشكل» menu, which sits on the right in Arabic layout).
+  final void Function(String id, SheetShape shape)? onInsertShapeChanged;
 
   /// Space around and between pages, in page points.
   static const double padding = 16;
@@ -172,6 +194,10 @@ class _PlanPageViewerState extends State<PlanPageViewer> with TickerProviderStat
   _InsertGesture? _insertGesture;
   bool _insertReported = false;
   String? _activeInsertId;
+
+  /// The insert chosen by a tap: its contextual toolbar stays open until
+  /// the teacher taps elsewhere.
+  String? _selectedInsertId;
 
   // Animated zoom endpoints.
   _View? _zoomFrom;
@@ -431,6 +457,17 @@ class _PlanPageViewerState extends State<PlanPageViewer> with TickerProviderStat
     return null;
   }
 
+  /// Drawn geometry of the insert with [id] across the composed pages
+  /// (null once the insert was removed elsewhere).
+  ({int pageIndex, Rect rect})? _insertGeometry(String id) {
+    for (var i = 0; i < widget.pages.length; i++) {
+      for (final (entryId, rect) in widget.pages[i].inserts) {
+        if (entryId == id) return (pageIndex: i, rect: rect);
+      }
+    }
+    return null;
+  }
+
   /// Starts an insert gesture when the pointer went down on one; otherwise
   /// the gesture stays a normal pan/zoom.
   void _beginInsertGesture(Offset local) {
@@ -447,7 +484,12 @@ class _PlanPageViewerState extends State<PlanPageViewer> with TickerProviderStat
       startScene: scene,
       resize: hit.resize,
     );
-    if (_activeInsertId != hit.id) setState(() => _activeInsertId = hit.id);
+    if (_activeInsertId != hit.id || _selectedInsertId != hit.id) {
+      setState(() {
+        _activeInsertId = hit.id;
+        _selectedInsertId = hit.id;
+      });
+    }
   }
 
   /// Reports the gesture's new geometry: a free drag inside the page for
@@ -585,9 +627,19 @@ class _PlanPageViewerState extends State<PlanPageViewer> with TickerProviderStat
 
   void _onTapUp(TapUpDetails details) {
     _focusNode.requestFocus();
-    // Tapping an insert never opens the field beneath it: the element is
-    // the target (it can then be dragged from anywhere on its body).
-    if (_insertAt(_view.value.toScene(details.localPosition)) != null) return;
+    // An insert becomes the selection target: its contextual toolbar opens
+    // immediately and the field beneath it never does. The element can then
+    // be dragged from anywhere on its body.
+    final hit = _insertAt(_view.value.toScene(details.localPosition));
+    if (hit != null) {
+      if (_selectedInsertId != hit.id) {
+        setState(() => _selectedInsertId = hit.id);
+      }
+      return;
+    }
+    if (_selectedInsertId != null) {
+      setState(() => _selectedInsertId = null);
+    }
     final callback = widget.onRegionTap;
     if (callback == null) return;
     final region = _regionAt(details.localPosition);
@@ -682,6 +734,129 @@ class _PlanPageViewerState extends State<PlanPageViewer> with TickerProviderStat
     }
   }
 
+  /// The contextual toolbar of the selected insert — «تغيير الشكل» on the
+  /// right (the first child of the RTL row), remove next to it, and a
+  /// smooth width slider. Anchored above the element (falling below when
+  /// there is no room) and repositioned on pan/zoom through the same view
+  /// listener as the pages.
+  Widget? _insertToolbar(ThemeData theme, Size viewport) {
+    final id = _selectedInsertId;
+    if (id == null ||
+        widget.onInsertChanged == null ||
+        widget.onInsertDelete == null ||
+        !viewport.isFinite) {
+      return null;
+    }
+    final geometry = _insertGeometry(id);
+    if (geometry == null) return null;
+    SheetInsert? catalog;
+    for (final insert in widget.inserts) {
+      if (insert.id == id) {
+        catalog = insert;
+        break;
+      }
+    }
+    final canChangeShape = catalog?.kind == SheetInsertKind.shape &&
+        widget.onInsertShapeChanged != null;
+    final rect = geometry.rect;
+    final pageOrigin = _pageRect(geometry.pageIndex).topLeft;
+    final sceneTop = pageOrigin.dy + rect.top;
+    final sceneBottom = pageOrigin.dy + rect.bottom;
+    final sceneCenterX = pageOrigin.dx + rect.center.dx;
+    const barWidth = 232.0;
+    const barHeight = 48.0;
+    final maxLeft = math.max(8.0, viewport.width - barWidth - 8);
+    return ValueListenableBuilder<_View>(
+      valueListenable: _view,
+      builder: (BuildContext context, _View view, Widget? _) {
+        final top = view.offset.dy + sceneTop * view.scale;
+        final bottom = view.offset.dy + sceneBottom * view.scale;
+        final centerX = view.offset.dx + sceneCenterX * view.scale;
+        final left = (centerX - barWidth / 2).clamp(8.0, maxLeft).toDouble();
+        var barTop = top - barHeight - 10;
+        if (barTop < 8) {
+          barTop = math.min(
+            bottom + 10,
+            math.max(8.0, viewport.height - barHeight - 8),
+          );
+        }
+        return Positioned(
+          left: left,
+          top: barTop,
+          child: Material(
+            color: theme.colorScheme.surfaceContainerHigh,
+            elevation: 6,
+            borderRadius: BorderRadius.circular(AppRadii.md),
+            clipBehavior: Clip.antiAlias,
+            child: SizedBox(
+              width: barWidth,
+              height: barHeight,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(
+                  children: <Widget>[
+                    if (canChangeShape)
+                      PopupMenuButton<SheetShape>(
+                        key: ValueKey<String>('sheet-insert-shape-$id'),
+                        tooltip: 'تغيير الشكل',
+                        padding: EdgeInsets.zero,
+                        iconSize: 20,
+                        icon: const Icon(Icons.category_outlined, size: 20),
+                        onSelected: (SheetShape shape) =>
+                            widget.onInsertShapeChanged!(id, shape),
+                        itemBuilder: (BuildContext context) =>
+                            <PopupMenuEntry<SheetShape>>[
+                          for (final shape in SheetShape.values)
+                            PopupMenuItem<SheetShape>(
+                              value: shape,
+                              child: Text(shape.label,
+                                  style: theme.textTheme.bodySmall),
+                            ),
+                        ],
+                      ),
+                    IconButton(
+                      key: ValueKey<String>('sheet-insert-delete-$id'),
+                      tooltip: 'حذف العنصر',
+                      iconSize: 20,
+                      padding: EdgeInsets.zero,
+                      onPressed: () {
+                        setState(() => _selectedInsertId = null);
+                        widget.onInsertDelete!(id);
+                      },
+                      icon: const Icon(Icons.delete_outline, size: 20),
+                    ),
+                    Expanded(
+                      child: Slider(
+                        key:
+                            ValueKey<String>('sheet-insert-toolbar-scale-$id'),
+                        value: rect.width
+                            .clamp(_toolbarMinWidth, _toolbarMaxWidth)
+                            .toDouble(),
+                        min: _toolbarMinWidth,
+                        max: _toolbarMaxWidth,
+                        onChanged: (double width) {
+                          final height = rect.width > 0
+                              ? rect.height * (width / rect.width)
+                              : rect.height;
+                          widget.onInsertChanged!(
+                            id,
+                            geometry.pageIndex,
+                            Rect.fromLTWH(rect.left, rect.top, width, height),
+                          );
+                        },
+                        onChangeEnd: (_) => widget.onInsertDragEnd?.call(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -691,7 +866,7 @@ class _PlanPageViewerState extends State<PlanPageViewer> with TickerProviderStat
       // Adjusting the transform repaints only the painter (zoom listeners
       // are notified after the frame), so this is safe during layout.
       if (size.isFinite) _onViewport(size);
-      return CallbackShortcuts(
+      final content = CallbackShortcuts(
         bindings: _shortcuts,
         child: Focus(
           focusNode: _focusNode,
@@ -724,7 +899,8 @@ class _PlanPageViewerState extends State<PlanPageViewer> with TickerProviderStat
                         highlightColor: theme.colorScheme.primary,
                         shadowColor: theme.shadowColor,
                         showInserts: widget.onInsertChanged != null,
-                        activeInsertId: _activeInsertId,
+                        activeInsertId:
+                            _activeInsertId ?? _selectedInsertId,
                         handleRight:
                             Directionality.of(context) != TextDirection.rtl,
                       ),
@@ -735,6 +911,12 @@ class _PlanPageViewerState extends State<PlanPageViewer> with TickerProviderStat
             ),
           ),
         ),
+      );
+      final toolbar = _insertToolbar(theme, size);
+      if (toolbar == null) return content;
+      return Stack(
+        fit: StackFit.expand,
+        children: <Widget>[content, toolbar],
       );
     });
   }

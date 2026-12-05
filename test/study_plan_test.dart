@@ -4,6 +4,7 @@ import 'package:bayan/data/local/content_loader.dart';
 import 'package:bayan/domain/models/library.dart';
 import 'package:bayan/domain/models/question_print_settings.dart';
 import 'package:bayan/data/study_plan_pdf.dart';
+import 'package:bayan/domain/models/sheet_insert.dart';
 import 'package:bayan/domain/models/study_plan.dart';
 import 'package:bayan/domain/services/study_plan_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -620,9 +621,22 @@ void main() {
       expect(rewritten.done, isTrue);
       expect(after.dailyEntries.firstWhere((e) => e.id == 'daily-p1-u1-reading-1').warmup, 'تمهيد المدرس');
 
-      // A reset keeps the chosen method and the sheet settings.
+      // A reset keeps the chosen method and the sheet settings, but drops
+      // content that lives on the sheets (inserted pictures/shapes).
+      service.updateSettings(service.plans.settings.copyWith(
+        inserts: const <SheetInsert>[
+          SheetInsert(
+            id: 'shape_keep_out',
+            kind: SheetInsertKind.shape,
+            shape: SheetShape.rectangle,
+          ),
+        ],
+      ));
+      expect(service.plans.settings.inserts, hasLength(1));
       await service.resetToDefaults(part: CurriculumPart.part1);
       expect(service.plans.settings.grammarMethod, GrammarTeachingMethod.text);
+      expect(service.plans.settings.inserts, isEmpty,
+          reason: 'inserted pictures/shapes are plan content');
       expect(
         service.plans.dailyEntries.firstWhere((e) => e.id == 'daily-p1-u1-grammar-1').content,
         startsWith('خطة تدريس القواعد — طريقة النص'),

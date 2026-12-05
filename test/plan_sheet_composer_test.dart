@@ -271,12 +271,20 @@ void main() {
         {ValueChanged<PlanSheetRegion>? onTap,
         StudyPlanSettings settings = const StudyPlanSettings(),
         void Function(String id, int pageIndex, Rect rect)? onInsertChanged,
-        VoidCallback? onInsertDragEnd}) async {
+        VoidCallback? onInsertDragEnd,
+        ValueChanged<String>? onInsertDelete,
+        void Function(String id, SheetShape shape)? onInsertShapeChanged}) async {
       tester.view.physicalSize = const Size(400, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final pages = topic(settings);
       await tester.pumpWidget(MaterialApp(
+        // The app runs right-to-left; the selection toolbar's row order
+        // (change-shape first = rightmost) is part of what we assert.
+        builder: (context, child) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: child!,
+        ),
         home: Scaffold(
           body: PlanPageViewer(
             pages: pages,
@@ -284,11 +292,26 @@ void main() {
             onRegionTap: onTap,
             onInsertChanged: onInsertChanged,
             onInsertDragEnd: onInsertDragEnd,
+            inserts: settings.inserts,
+            onInsertDelete: onInsertDelete,
+            onInsertShapeChanged: onInsertShapeChanged,
           ),
         ),
       ));
       await tester.pump();
       return pages;
+    }
+
+    /// Taps the middle of a drawn insert the way a teacher would.
+    Future<void> tapInsert(WidgetTester tester, PlanViewerController controller,
+        Rect rect) async {
+      final scale = controller.zoom * PlanViewerController.actualSizeScale;
+      final scene =
+          rect.center + const Offset(PlanPageViewer.padding, PlanPageViewer.padding);
+      // A single page shorter than the viewport is centred vertically.
+      final contentHeight = (PlanSheetPage.height + 2 * PlanPageViewer.padding) * scale;
+      await tester.tapAt(scene * scale + Offset(0, (800 - contentHeight) / 2));
+      await tester.pump(const Duration(milliseconds: 400));
     }
 
     testWidgets('opens at fit width and zooms with buttons, pinch and Ctrl+wheel',
@@ -407,6 +430,150 @@ void main() {
       expect(reported!.top, closeTo(rect.top, 0.01),
           reason: 'a horizontal drag keeps the vertical position');
       expect(ended, isTrue, reason: 'the release commits the new geometry');
+    });
+
+    testWidgets(
+        'tapping an insert opens its toolbar: change-shape on the right, '
+        'delete next to it, and the field stays closed',
+        (WidgetTester tester) async {
+      final controller = PlanViewerController();
+      addTearDown(controller.dispose);
+      PlanSheetRegion? tapped;
+      String? deleted;
+      String? changedId;
+      SheetShape? changedShape;
+      const insert = SheetInsert(
+        id: 'shape_menu',
+        kind: SheetInsertKind.shape,
+        shape: SheetShape.rectangle,
+        widthPt: 120,
+        heightPt: 50,
+        x: 64,
+        y: 700,
+        page: 0,
+      );
+      final pages = await pump(
+        tester,
+        controller,
+        onTap: (region) => tapped = region,
+        settings: const StudyPlanSettings(inserts: <SheetInsert>[insert]),
+        onInsertChanged: (String id, int i, Rect rect) => changedId = id,
+        onInsertDelete: (id) => deleted = id,
+        onInsertShapeChanged: (id, shape) {
+          changedId = id;
+          changedShape = shape;
+        },
+      );
+      await tapInsert(tester, controller, pages.single.inserts.single.$2);
+
+      expect(tapped, isNull, reason: 'the insert is the target, not the field');
+      final shapeButton =
+          find.byKey(const ValueKey<String>('sheet-insert-shape-shape_menu'));
+      final deleteButton =
+          find.byKey(const ValueKey<String>('sheet-insert-delete-shape_menu'));
+      expect(shapeButton, findsOneWidget);
+      expect(deleteButton, findsOneWidget);
+      // RTL row: the first child sits rightmost — «تغيير الشكل» on the right.
+      expect(tester.getRect(shapeButton).center.dx,
+          greaterThan(tester.getRect(deleteButton).center.dx));
+
+      // The menu swaps the drawing through the same insert id.
+      await tester.tap(shapeButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('دائرة'));
+      await tester.pumpAndSettle();
+      expect(changedId, 'shape_menu');
+      expect(changedShape, SheetShape.ellipse);
+      expect(deleteButton, findsOneWidget, reason: 'the selection stays open');
+
+      // Removing from the sheet reports the id and closes the toolbar.
+      await tester.tap(deleteButton);
+      await tester.pump();
+      expect(deleted, 'shape_menu');
+      expect(deleteButton, findsNothing);
+    });
+
+    testWidgets('an image insert offers delete without the shape menu',
+        (WidgetTester tester) async {
+      final controller = PlanViewerController();
+      addTearDown(controller.dispose);
+      String? deleted;
+      const insert = SheetInsert(
+        id: 'img_select',
+        kind: SheetInsertKind.image,
+        imagePath: '/tmp/does_not_exist.png',
+        widthPt: 100,
+        heightPt: 80,
+        x: 60,
+        y: 640,
+        page: 0,
+      );
+      final pages = await pump(
+        tester,
+        controller,
+        settings: const StudyPlanSettings(inserts: <SheetInsert>[insert]),
+        onInsertChanged: (String id, int i, Rect rect) {},
+        onInsertDelete: (id) => deleted = id,
+        // Provided on purpose: the menu must still be gated by the kind.
+        onInsertShapeChanged: (id, shape) {},
+      );
+      await tapInsert(tester, controller, pages.single.inserts.single.$2);
+
+      expect(
+        find.byKey(const ValueKey<String>('sheet-insert-shape-img_select')),
+        findsNothing,
+        reason: 'a picture has no drawing to swap to',
+      );
+      final deleteButton =
+          find.byKey(const ValueKey<String>('sheet-insert-delete-img_select'));
+      expect(deleteButton, findsOneWidget);
+      await tester.tap(deleteButton);
+      await tester.pump();
+      expect(deleted, 'img_select');
+    });
+
+    testWidgets('the toolbar slider resizes smoothly and commits on release',
+        (WidgetTester tester) async {
+      final controller = PlanViewerController();
+      addTearDown(controller.dispose);
+      Rect? reported;
+      var ended = false;
+      const insert = SheetInsert(
+        id: 'shape_slider',
+        kind: SheetInsertKind.shape,
+        shape: SheetShape.rectangle,
+        widthPt: 120,
+        heightPt: 50,
+        x: 64,
+        y: 700,
+        page: 0,
+      );
+      final pages = await pump(
+        tester,
+        controller,
+        settings: const StudyPlanSettings(inserts: <SheetInsert>[insert]),
+        onInsertChanged: (String id, int i, Rect rect) => reported = rect,
+        onInsertDragEnd: () => ended = true,
+        onInsertDelete: (id) {},
+      );
+      final rect = pages.single.inserts.single.$2;
+      await tapInsert(tester, controller, rect);
+
+      final slider = find.byKey(
+          const ValueKey<String>('sheet-insert-toolbar-scale-shape_slider'));
+      expect(slider, findsOneWidget);
+      // The app is RTL: the slider grows toward the left.
+      await tester.drag(slider, const Offset(-80, 0));
+      await tester.pump();
+
+      expect(reported, isNotNull);
+      expect(reported!.width, greaterThan(rect.width),
+          reason: 'the slider widens the element');
+      expect(reported!.height / reported!.width,
+          closeTo(rect.height / rect.width, 0.01),
+          reason: 'the aspect ratio is preserved while resizing');
+      expect(reported!.left, closeTo(rect.left, 0.01));
+      expect(ended, isTrue, reason: 'releasing the slider commits once');
     });
   });
 }

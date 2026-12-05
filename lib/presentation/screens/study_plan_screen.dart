@@ -671,6 +671,13 @@ class _AnnualPages extends StatelessWidget {
                     AppScope.of(context).updatePlanInsert(id, i, rect),
                 onInsertDragEnd: () =>
                     AppScope.of(context).commitPlanSettings(),
+                // Selection toolbar: delete / change-shape / smooth
+                // resize right on the sheet, persisted immediately.
+                inserts: settings.inserts,
+                onInsertDelete: (id) =>
+                    AppScope.of(context).removePlanInsert(id),
+                onInsertShapeChanged: (id, shape) =>
+                    AppScope.of(context).changePlanInsertShape(id, shape),
               ),
             ),
           ),
