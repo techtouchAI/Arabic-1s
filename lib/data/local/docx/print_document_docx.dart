@@ -93,6 +93,8 @@ class PrintDocumentDocx {
     final width = contentWidthDxa;
     final labelWidth = width * DailyPlanSheetStyle.labelFlex ~/ DailyPlanSheetStyle.totalFlex;
     final valueWidth = width - labelWidth;
+    // The cell keeps the same inner padding as the sheet's bordered boxes
+    // on screen: 6 pt = 120 twentieths of a point on every side.
     String cell(int cellWidth, String paragraph) => '<w:tc><w:tcPr>'
         '<w:tcW w:w="$cellWidth" w:type="dxa"/>'
         '<w:shd w:val="clear" w:fill="$_sheetFill"/><w:tcBorders>'
@@ -100,7 +102,12 @@ class PrintDocumentDocx {
         '<w:left w:val="single" w:sz="4" w:color="$_sheetBorder"/>'
         '<w:bottom w:val="single" w:sz="4" w:color="$_sheetBorder"/>'
         '<w:right w:val="single" w:sz="4" w:color="$_sheetBorder"/>'
-        '</w:tcBorders></w:tcPr>$paragraph</w:tc>';
+        '</w:tcBorders>'
+        '<w:tcMar><w:top w:w="120" w:type="dxa"/>'
+        '<w:left w:w="120" w:type="dxa"/>'
+        '<w:bottom w:w="120" w:type="dxa"/>'
+        '<w:right w:w="120" w:type="dxa"/></w:tcMar>'
+        '</w:tcPr>$paragraph</w:tc>';
     _body.write('<w:tbl><w:tblPr><w:tblW w:w="$width" w:type="dxa"/>'
         '<w:bidiVisual/><w:tblLayout w:type="fixed"/></w:tblPr>'
         '<w:tblGrid><w:gridCol w:w="$labelWidth"/><w:gridCol w:w="$valueWidth"/></w:tblGrid>'

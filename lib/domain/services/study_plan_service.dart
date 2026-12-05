@@ -309,7 +309,12 @@ class StudyPlanService {
   /// Replaces the plan content with the generated defaults; the sheet
   /// settings (fonts, columns, grammar method) are kept.
   Future<void> resetToDefaults({CurriculumPart? part}) async {
-    final settings = _plans?.settings ?? const StudyPlanSettings();
+    // Inserted pictures/shapes live on the sheets, so a reset drops them
+    // with the rest of the plan content. Preference settings (grammar
+    // method, frame, margins, typography) are kept — they are choices,
+    // not content.
+    final settings = (_plans?.settings ?? const StudyPlanSettings())
+        .copyWith(inserts: const []);
     _plans = part == null
         ? buildDefaultAnnual().copyWith(settings: settings)
         : buildDefaultDaily(part, settings: settings);

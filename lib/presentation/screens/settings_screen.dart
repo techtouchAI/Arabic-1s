@@ -279,6 +279,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                 const SizedBox(height: AppSpacing.xl),
                 SectionHeader(
+                  title: 'النسخ الاحتياطي التلقائي',
+                  subtitle:
+                      'حماية أسئلتي المحفوظة والخطة من الضياع أو التعديل الخاطئ',
+                  accent: scheme.secondary,
+                ),
+                Card(
+                  child: SwitchListTile(
+                    key: const ValueKey<String>('auto-backup-switch'),
+                    title: const Text('حفظ نسخة احتياطية عند كل تعديل'),
+                    subtitle: const Text(
+                      'عند تفعيلها تُحفظ نسخة بسجل زمني داخل بيانات التطبيق '
+                      'عند أي تعديل على الأسئلة المحفوظة أو الخطة، مع '
+                      'الاحتفاظ بآخر ١٠ نسخ لكل نوع.',
+                    ),
+                    value: state.autoBackupEnabled,
+                    onChanged: state.setAutoBackupEnabled,
+                  ),
+                ),
+
+                const SizedBox(height: AppSpacing.xl),
+                SectionHeader(
                   title: 'معلومات المطوّر',
                   accent: scheme.primary,
                 ),

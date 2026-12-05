@@ -203,6 +203,50 @@ void main() {
           reason: 'diagonal horizontal span');
     });
 
+    test('switching the watermark off removes only its layer', () async {
+      Future<(Uint8List, int, int)> rgbaOf(List<PlanSheetPage> pages) async {
+        final png =
+            await DailyPlanShapedPdf.rasterizePng(pages.single, scale: 1);
+        final codec = await ui.instantiateImageCodec(png);
+        final frame = await codec.getNextFrame();
+        final data =
+            await frame.image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        return (
+          data!.buffer.asUint8List(),
+          frame.image.width,
+          frame.image.height,
+        );
+      }
+
+      // Identical sheet on both sides — same teacher, same school, same
+      // layout — so every central-band difference is the watermark layer
+      // itself (a no-op toggle would show zero hits and fail here).
+      final on = topic(const StudyPlanSettings(showWatermark: true),
+          teacherName: 'كنان الصائغ', schoolName: 'متوسطة الفراهيدي');
+      final off = topic(const StudyPlanSettings(showWatermark: false),
+          teacherName: 'كنان الصائغ', schoolName: 'متوسطة الفراهيدي');
+      final (a, width, height) = await rgbaOf(on);
+      final (b, widthB, heightB) = await rgbaOf(off);
+      expect((widthB, heightB), (width, height),
+          reason: 'identical layout both sides');
+      // Central band only: excludes the top furniture and the footer.
+      final fromY = (height * 0.2).round();
+      final toY = (height * 0.8).round();
+      var hits = 0;
+      for (var y = fromY; y < toY; y++) {
+        for (var x = 0; x < width; x++) {
+          final i = (y * width + x) * 4;
+          if ((a[i] - b[i]).abs() > 8 ||
+              (a[i + 1] - b[i + 1]).abs() > 8 ||
+              (a[i + 2] - b[i + 2]).abs() > 8) {
+            hits++;
+          }
+        }
+      }
+      expect(hits, greaterThan(300),
+          reason: 'the toggle really paints the watermark');
+    });
+
     test('blank names keep the classic layout byte-for-byte', () {
       final pages = topic(const StudyPlanSettings());
       expect(
@@ -256,10 +300,12 @@ void main() {
   });
 
   group('inserted shapes and pictures (2c)', () {
-    test('settings JSON round-trips frame, margin and inserts', () {
+    test('settings JSON round-trips frame, margin, watermark and inserts',
+        () {
       const settings = StudyPlanSettings(
         frameStyle: SheetFrameStyle.solid,
         marginPreset: SheetMarginPreset.tight,
+        showWatermark: false,
         inserts: <SheetInsert>[
           SheetInsert(
             id: 'shape_1',
@@ -267,6 +313,8 @@ void main() {
             shape: SheetShape.flowDecision,
             widthPt: 120,
             heightPt: 70,
+            x: 40,
+            y: 620,
           ),
           SheetInsert(
             id: 'img_1',
@@ -278,8 +326,11 @@ void main() {
       final restored = StudyPlanSettings.fromJson(settings.toJson());
       expect(restored.frameStyle, SheetFrameStyle.solid);
       expect(restored.marginPreset, SheetMarginPreset.tight);
+      expect(restored.showWatermark, isFalse);
       expect(restored.inserts, hasLength(2));
       expect(restored.inserts.first.shape, SheetShape.flowDecision);
+      expect(restored.inserts.first.x, 40);
+      expect(restored.inserts.first.y, 620);
       expect(restored.inserts.last.imagePath, '/tmp/pic.png');
       expect(restored, settings);
     });
@@ -345,6 +396,9 @@ void main() {
         ],
       ));
       expect(pages, hasLength(1));
+      // Flow inserts report their drawn boxes for the viewer's hit-testing.
+      expect(pages.single.inserts.map((entry) => entry.$1),
+          containsAll(<String>['img_missing', 'shape_line']));
     });
   });
 

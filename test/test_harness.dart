@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:bayan/data/local/auto_backup_service.dart';
 import 'package:bayan/data/local/content_loader.dart';
 import 'package:bayan/data/local/progress_store.dart';
 import 'package:bayan/domain/models/exam_paper.dart';
@@ -82,6 +83,7 @@ AppState createTestAppState({
   SavedExamLibrary? savedExams,
   ExamGenerationHistory? examGenerationHistory,
   bool developerInfoSeen = true,
+  AutoBackupService? autoBackups,
 }) {
   final content = loadTestContentSync();
   final initial = StudyProgress(
@@ -103,5 +105,6 @@ AppState createTestAppState({
     initialProgress: initial,
     savedExams: savedExams,
     examGenerationHistory: examGenerationHistory,
+    autoBackups: autoBackups,
   );
 }
