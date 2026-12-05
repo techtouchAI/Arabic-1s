@@ -79,10 +79,12 @@ void main() {
     });
 
     test('a failing write is swallowed instead of breaking the caller', () async {
-      // A file where the directory should be: create/write will fail.
-      final blocked = File('${tempDir.path}/blocked');
-      blocked.writeAsStringSync('x');
-      final backups = AutoBackupService(directory: blocked, enabled: true);
+      // A regular file sits where the directory should be: create/write
+      // fails and the service must swallow it.
+      final blockedPath = '${tempDir.path}/blocked';
+      File(blockedPath).writeAsStringSync('x');
+      final backups =
+          AutoBackupService(directory: Directory(blockedPath), enabled: true);
       await expectLater(
         backups.snapshot(AutoBackupService.planKind, '{}'),
         completes,
