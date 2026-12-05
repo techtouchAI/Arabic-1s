@@ -22,12 +22,11 @@ import 'saved_exam_store.dart';
 class AutoBackupService {
   AutoBackupService({
     required this.directory,
-    bool enabled = false,
+    this.enabled = false,
     this.persistEnabled,
     this.maxPerKind = 10,
     DateTime Function() clock = DateTime.now,
-  })  : enabled = enabled,
-        _clock = clock;
+  }) : _clock = clock;
 
   /// A service that never writes (tests, unsupported platforms).
   factory AutoBackupService.disabled() =>
