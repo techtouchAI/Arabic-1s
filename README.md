@@ -81,3 +81,14 @@ flutter build windows --release
 - `docs/teacher-guide/` — النقل النصي لدليل المدرس الرسمي (المقدمة والخطة الفصلية والخطط التدريسية، وملف لكل وحدة) الذي تُبنى منه الحلول والخطط.
 - `tools/` — مستخرج النصوص العربية المشكولة من ملفات PDF الرسمية (`pdf_extractor.py`)، قاعدة بيانات المنهج والامتحانات (`curriculum_data.py`)، مولّد الرسوم المتجهة والأيقونات (`generate_illustrations.py`)، وباني ومدقق المحتوى (`build_content.py`، `verify_content.py`).
 - `.github/workflows/` — مسارات التكامل المستمر (`ci.yml`) والإصدار التلقائي لحزم Android وWindows (`release.yml`).
+- `docs/VERSIONING.md` — رقم الإصدار والنشر: تغيير الإصدار من GitHub Actions وحده، وقواعد `versionCode` والتوقيع.
+
+---
+
+## تغيير رقم الإصدار والنشر (بدون أدوات محلية)
+
+رقم الإصدار مصدره الوحيد `pubspec.yaml`، و`Release` في Actions يقرأه ويكتبه في الـ APK وحزمة ويندوز ويُضمّنه داخل التطبيق:
+
+> **Actions ← Release ← Run workflow** ← `version` = `1.0.1` ← `publish` = ✔ ← Run
+
+النتيجة: `bayan-android-1.0.1.apk` و`bayan-windows-1.0.1-x64.zip` على <https://github.com/techtouchAI/Arabic-1s/releases/latest>، ورقم `١.٠.١+٢` يظهر داخل التطبيق في «الإعدادات ← تحديث التطبيق». `versionCode` (+N) يزيد تلقائياً دائماً، فتُثبَّت النسخة الجديدة فوق القديمة دون فقدان البيانات. التفاصيل في [`docs/VERSIONING.md`](docs/VERSIONING.md).

@@ -5,8 +5,14 @@ on:
     tags: ['bayan-v*', 'v*']
   workflow_dispatch:
     inputs:
+      version:
+        description: >-
+          Base version to stamp into the app (X.Y.Z). Leave empty to use the
+          one in pubspec.yaml. The Android versionCode (+N) always grows by one.
+        type: string
+        required: false
       publish:
-        description: 'Publish a GitHub Release from this run'
+        description: 'Publish (or create) the GitHub Release from this run'
         type: boolean
         default: false
 
@@ -22,8 +28,113 @@ permissions:
   contents: write
 
 jobs:
+  prepare:
+    name: Resolve the release version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.base }}
+      build: ${{ steps.version.outputs.build }}
+      full: ${{ steps.version.outputs.full }}
+      tag: ${{ steps.version.outputs.tag }}
+      commit: ${{ steps.version.outputs.commit }}
+      previous_tag: ${{ steps.version.outputs.previous_tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          # A tag pushed by the publish job must not re-trigger this workflow
+          # through the default GITHUB_TOKEN (GitHub suppresses that, but the
+          # run is also keyed by the dispatching ref below).
+          persist-credentials: false
+
+      # The single place that decides the version shown inside the app and the
+      # file names of both packages:
+      #   * a pushed tag (`bayan-vX.Y.Z`) wins, so a tag can never lie;
+      #   * otherwise the `version` input, when given;
+      #   * otherwise `pubspec.yaml`.
+      # The build number (+N) always grows past both the previous release and
+      # the highest tag in the repository, so Android always accepts the APK
+      # as an update instead of rejecting it ("لم يتم تثبيت التطبيق").
+      - name: Resolve the version
+        id: version
+        env:
+          DISPATCH_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+
+          PUBSPEC="$(grep '^version:' pubspec.yaml | awk '{print $2}')"
+          PUB_BASE="${PUBSPEC%%+*}"
+          PUB_BUILD="${PUBSPEC##*+}"
+          if ! [[ "$PUB_BUILD" =~ ^[0-9]+$ ]]; then PUB_BUILD=0; fi
+
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            BASE="${TAG#bayan-v}"
+            BASE="${BASE#v}"
+            SOURCE="tag ${TAG}"
+          elif [ -n "${DISPATCH_VERSION:-}" ]; then
+            BASE="${DISPATCH_VERSION#bayan-v}"
+            BASE="${BASE#v}"
+            BASE="${BASE%%+*}"
+            SOURCE="workflow input"
+          else
+            BASE="${PUB_BASE}"
+            SOURCE="pubspec.yaml"
+          fi
+
+          if ! [[ "$BASE" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::invalid base version '${BASE}' from ${SOURCE}; expected X.Y.Z"
+            exit 1
+          fi
+
+          TAG="bayan-v${BASE}"
+          PREV="$(git describe --tags --abbrev=0 --match 'bayan-v*' HEAD 2>/dev/null || true)"
+          if [ -n "$PREV" ] && [ "$PREV" != "$TAG" ]; then
+            CHANGES="$(git rev-list --count "${PREV}..HEAD") commits"
+          elif [ -z "$PREV" ]; then
+            CHANGES="$(git rev-list --count HEAD) commits"
+          else
+            CHANGES="the same tag (rebuilt build number)"
+          fi
+
+          MAX_TAG_BUILD=0
+          for tag in $(git tag -l 'bayan-v*' --sort=-v:refname); do
+            short="${tag#bayan-v}"
+            build="$PUB_BUILD"
+            if [[ "$short" == *"+"* ]]; then build="${short##*+}"; fi
+            if [[ "$build" =~ ^[0-9]+$ ]] && [ "$build" -gt "$MAX_TAG_BUILD" ]; then
+              MAX_TAG_BUILD="$build"
+            fi
+          done
+
+          BUILD=$(( PUB_BUILD > MAX_TAG_BUILD ? PUB_BUILD : MAX_TAG_BUILD ))
+          if [[ "$BASE" != "$PUB_BASE" ]]; then
+            # A different version is being published: step past the current
+            # pubspec build number too.
+            BUILD=$(( BUILD > PUB_BUILD ? BUILD : PUB_BUILD ))
+          fi
+          BUILD=$(( BUILD + 1 ))
+
+          {
+            echo "base=${BASE}"
+            echo "build=${BUILD}"
+            echo "full=${BASE}+${BUILD}"
+            echo "tag=${TAG}"
+            echo "previous_tag=${PREV}"
+            echo "commit=${GITHUB_SHA}"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### نسخة الإصدار: \`${BASE}+${BUILD}\`"
+            echo "- المصدر: ${SOURCE}"
+            echo "- الوسم: \`${TAG}\`"
+            echo "- آخر إصدار: ${PREV:-لا يوجد} — ${CHANGES}"
+            echo "- \`versionCode\` الجديد: **${BUILD}** (الناتج عن الحد الأقصى: pubspec=${PUB_BUILD}, الوسوم=${MAX_TAG_BUILD})"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   android:
     name: Android APK
+    needs: prepare
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -76,12 +187,65 @@ jobs:
           else
             echo "::warning::no ANDROID_KEYSTORE_BASE64 secret; the APK will use the debug key"
           fi
+      - name: Stamp the version into the build
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          BUILD: ${{ needs.prepare.outputs.build }}
+          VERSION_TAG: ${{ needs.prepare.outputs.tag }}
+        # Flutter reads the version from pubspec.yaml. Rewriting that one line
+        # (never committed) keeps versionName/versionCode of the APK, the
+        # `AppInfo` constants at runtime and the release file names identical.
+        run: |
+          set -euo pipefail
+          python3 - "$VERSION" "$BUILD" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          base, build = sys.argv[1], sys.argv[2]
+          path = Path('pubspec.yaml')
+          text = path.read_text(encoding='utf-8')
+          new_text, count = re.subn(
+              r'^version:\s*\S+\s*$',
+              f'version: {base}+{build}',
+              text,
+              count=1,
+              flags=re.MULTILINE,
+          )
+          if count != 1:
+              sys.exit('pubspec.yaml has no single `version:` line')
+          path.write_text(new_text, encoding='utf-8')
+          print(f'pubspec.yaml -> version: {base}+{build}')
+          PY
+          grep '^version:' pubspec.yaml
+      - name: Check the version is the one being released
+        env:
+          EXPECTED: ${{ needs.prepare.outputs.full }}
+        run: |
+          set -euo pipefail
+          actual="$(grep '^version:' pubspec.yaml | awk '{print $2}')"
+          if [ "$actual" != "$EXPECTED" ]; then
+            echo "::error::pubspec version $actual != expected $EXPECTED"
+            exit 1
+          fi
+          echo "::notice title=VERSION::Android build $EXPECTED"
       - name: Build the release APK
-        run: flutter build apk --release
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          BUILD: ${{ needs.prepare.outputs.build }}
+          VERSION_TAG: ${{ needs.prepare.outputs.tag }}
+        # The same numbers are compiled into the binary, so the screen in
+        # «الإعدادات ← تحديث التطبيق» and the APK file name can never differ.
+        run: |
+          flutter build apk --release \
+            --dart-define=APP_VERSION="$VERSION" \
+            --dart-define=APP_BUILD="$BUILD" \
+            --dart-define=APP_VERSION_TAG="$VERSION_TAG"
       - name: Stage the release files
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           mkdir -p dist
-          VERSION="$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)"
           cp build/app/outputs/flutter-apk/app-release.apk "dist/bayan-android-${VERSION}.apk"
           cp build/app/outputs/flutter-apk/app-release.apk dist/bayan-android.apk
           ls -l dist
@@ -93,6 +257,7 @@ jobs:
 
   windows:
     name: Windows package
+    needs: prepare
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -145,20 +310,41 @@ jobs:
           git config --global --add safe.directory C:/flutter
       - name: Build the Windows application
         shell: pwsh
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          BUILD: ${{ needs.prepare.outputs.build }}
+          VERSION_TAG: ${{ needs.prepare.outputs.tag }}
         run: |
+          $ErrorActionPreference = 'Stop'
+          $path = 'pubspec.yaml'
+          $lines = Get-Content $path
+          $replaced = $false
+          $lines = $lines | ForEach-Object {
+            if (-not $replaced -and $_ -match '^version:\s') {
+              $replaced = $true
+              "version: $($env:VERSION)+$($env:BUILD)"
+            } else { $_ }
+          }
+          if (-not $replaced) { throw 'pubspec.yaml has no version line' }
+          Set-Content -Path $path -Value $lines -Encoding utf8
+          Get-Content $path | Select-String '^version:'
           flutter config --enable-windows-desktop
           flutter pub get
           flutter precache --windows
-          flutter build windows --release
+          flutter build windows --release `
+            --dart-define=APP_VERSION="$($env:VERSION)" `
+            --dart-define=APP_BUILD="$($env:BUILD)" `
+            --dart-define=APP_VERSION_TAG="$($env:VERSION_TAG)"
       - name: Package the complete distribution folder
         shell: pwsh
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
+          $ErrorActionPreference = 'Stop'
           $out = 'build\windows\x64\runner\Release'
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*(\S+)').Matches[0].Groups[1].Value
-          $base = $version -replace '\+.*', ''
-          Compress-Archive -Path "$out\*" -DestinationPath "dist\bayan-windows-$base-x64.zip" -Force
-          Copy-Item "dist\bayan-windows-$base-x64.zip" -Destination "dist\bayan-windows-x64.zip" -Force
+          Compress-Archive -Path "$out\*" -DestinationPath "dist\bayan-windows-$($env:VERSION)-x64.zip" -Force
+          Copy-Item "dist\bayan-windows-$($env:VERSION)-x64.zip" -Destination "dist\bayan-windows-x64.zip" -Force
       - uses: actions/upload-artifact@v4
         with:
           name: bayan-windows-x64
@@ -167,48 +353,67 @@ jobs:
 
   release:
     name: Publish release
-    needs: [android, windows]
+    needs: [prepare, android, windows]
     if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.publish)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
-      - name: Resolve the version
-        id: version
-        run: |
-          VERSION="$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-          else
-            echo "tag=bayan-v${VERSION}" >> "$GITHUB_OUTPUT"
-          fi
       - name: Checksums
         run: |
           cd dist
           sha256sum bayan-android-*.apk bayan-android.apk \
                     bayan-windows-*-x64.zip bayan-windows-x64.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
+      - name: Create the release tag
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        # A manual run creates its own tag on the commit that was built, so a
+        # release never has to be written over an older one. A pushed tag is
+        # already there and is reused as is.
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            echo "::notice::tag ${TAG} already exists; reusing it"
+          else
+            git tag -a "${TAG}" -m "بَيَان ${VERSION}" "${GITHUB_SHA}"
+            git push origin "refs/tags/${TAG}"
+            echo "::notice::created tag ${TAG}"
+          fi
       - name: Publish the GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.version.outputs.tag }}
-          name: بَيَان · اللغة العربية للأول المتوسط ${{ steps.version.outputs.version }}
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: بَيَان · اللغة العربية للأول المتوسط ${{ needs.prepare.outputs.version }}
           body: |
             ## بَيَان — اللغة العربية للصف الأول المتوسط (الجزء الأول والجزء الثاني)
 
             تطبيق تعليمي عربي يعمل دون إنترنت ١٠٠٪ على نظامي Android و Windows، مع مولّد أسئلة امتحان رسمي بصيغة Word (`.docx`) وطباعة بنك الأسئلة (PDF).
 
+            - **الإصدار:** `${{ needs.prepare.outputs.version }}` — `versionCode` **${{ needs.prepare.outputs.build }}**
+            - **الوسم:** `${{ needs.prepare.outputs.tag }}`
+            - **الالتزام المبني:** `${{ needs.prepare.outputs.commit }}`
+
+            الرقم نفسه هو المعروض داخل التطبيق في «الإعدادات ← تحديث التطبيق».
+
             | الملف | الوصف |
             | --- | --- |
-            | `bayan-android-${{ steps.version.outputs.version }}.apk` | حزمة أندرويد (APK) |
+            | `bayan-android-${{ needs.prepare.outputs.version }}.apk` | حزمة أندرويد (APK) |
             | `bayan-android.apk` | أحدث إصدار أندرويد (رابط ثابت) |
-            | `bayan-windows-${{ steps.version.outputs.version }}-x64.zip` | حزمة ويندوز المحمولة (64-bit) |
+            | `bayan-windows-${{ needs.prepare.outputs.version }}-x64.zip` | حزمة ويندوز المحمولة (64-bit) |
             | `bayan-windows-x64.zip` | أحدث إصدار ويندوز (رابط ثابت) |
             | `SHA256SUMS.txt` | بصمات SHA-256 للتحقق |
+
+            > ثبّت النسخة الجديدة فوق القديمة لتبقى بياناتك (بيانات المدرس، الخطط، أسئلتي المحفوظة) محفوظة.
           files: |
             dist/bayan-android-*.apk
             dist/bayan-android.apk

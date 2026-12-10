@@ -8,6 +8,7 @@ import '../../domain/models/library.dart';
 import '../../domain/models/progress.dart';
 import '../../domain/models/question_print_settings.dart';
 import '../state/app_state.dart';
+import '../widgets/app_update_panel.dart';
 import '../widgets/developer_info.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -297,6 +298,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onChanged: state.setAutoBackupEnabled,
                   ),
                 ),
+
+                const SizedBox(height: AppSpacing.xl),
+                SectionHeader(
+                  title: 'تحديث التطبيق',
+                  subtitle: 'رقم الإصدار المثبَّت وزر فتح صفحة أحدث نسخة',
+                  accent: scheme.tertiary,
+                ),
+                const AppUpdatePanel(),
 
                 const SizedBox(height: AppSpacing.xl),
                 SectionHeader(
