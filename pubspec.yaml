@@ -1,8 +1,7 @@
 name: bayan
 description: بَيَان — رفيق المدرس والطالب لمنهج اللغة العربية للصف الأول المتوسط (الجزء الأول والجزء الثاني)
 publish_to: 'none'
-version: 1.0.0+1
-
+version: 1.0.1+2
 environment:
   sdk: '>=3.4.0 <4.0.0'
 

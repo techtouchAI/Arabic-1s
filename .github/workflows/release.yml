@@ -77,7 +77,14 @@ jobs:
             echo "::warning::no ANDROID_KEYSTORE_BASE64 secret; the APK will use the debug key"
           fi
       - name: Build the release APK
-        run: flutter build apk --release
+        # The version shown inside the app comes from pubspec.yaml, stamped
+        # into the binary here so it can never drift from the file name.
+        run: |
+          VERSION="$(grep '^version:' pubspec.yaml | awk '{print $2}')"
+          flutter build apk --release \
+            --dart-define=APP_VERSION="${VERSION%%+*}" \
+            --dart-define=APP_BUILD="${VERSION##*+}" \
+            --dart-define=APP_VERSION_TAG="bayan-v${VERSION%%+*}"
       - name: Stage the release files
         run: |
           mkdir -p dist
@@ -149,7 +156,13 @@ jobs:
           flutter config --enable-windows-desktop
           flutter pub get
           flutter precache --windows
-          flutter build windows --release
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*(\S+)').Matches[0].Groups[1].Value
+          $base = $version -replace '\+.*', ''
+          $build = $version -replace '.*\+', ''
+          flutter build windows --release `
+            --dart-define=APP_VERSION=$base `
+            --dart-define=APP_BUILD=$build `
+            --dart-define=APP_VERSION_TAG=bayan-v$base
       - name: Package the complete distribution folder
         shell: pwsh
         run: |

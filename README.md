@@ -81,3 +81,17 @@ flutter build windows --release
 - `docs/teacher-guide/` — النقل النصي لدليل المدرس الرسمي (المقدمة والخطة الفصلية والخطط التدريسية، وملف لكل وحدة) الذي تُبنى منه الحلول والخطط.
 - `tools/` — مستخرج النصوص العربية المشكولة من ملفات PDF الرسمية (`pdf_extractor.py`)، قاعدة بيانات المنهج والامتحانات (`curriculum_data.py`)، مولّد الرسوم المتجهة والأيقونات (`generate_illustrations.py`)، وباني ومدقق المحتوى (`build_content.py`، `verify_content.py`).
 - `.github/workflows/` — مسارات التكامل المستمر (`ci.yml`) والإصدار التلقائي لحزم Android وWindows (`release.yml`).
+- `docs/VERSIONING.md` — رقم إصدار التطبيق: من أين يُقرأ، وكيف يُرفع بأمر واحد (`tools/bump_version.py`)، وكيف يُنشر على صفحة التحديث.
+
+---
+
+## تحديث التطبيق ورقم الإصدار
+
+- **داخل التطبيق:** «الإعدادات ← تحديث التطبيق» تعرض رقم الإصدار المثبَّت فعلياً على الجهاز (مثل `1.0.1+2`) وزراً يفتح صفحة التحديث مباشرةً: <https://github.com/techtouchAI/Arabic-1s/releases/latest>. التطبيق يبقى يعمل دون إنترنت؛ الزر يسلّم الرابط للمتصفح فقط.
+- **عند إصدار تعديل جديد:** أمر واحد يرفع الرقم في `pubspec.yaml` و`lib/core/app_info.dart`:
+
+```bash
+python3 tools/bump_version.py --patch --commit --tag --push   # 1.0.0+1 → 1.0.1+2
+```
+
+  فتُبنى الحزم ويُنشر الإصدار تلقائياً على صفحة التحديث. التفاصيل والقواعد في [`docs/VERSIONING.md`](docs/VERSIONING.md).
