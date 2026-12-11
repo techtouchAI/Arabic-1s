@@ -16,6 +16,7 @@ import '../../domain/services/study_plan_service.dart';
 import '../../data/local/auto_backup_service.dart';
 import 'exam_composer_state.dart';
 import 'saved_exam_library.dart';
+import 'update_controller.dart';
 
 class AppState extends ChangeNotifier {
   AppState({
@@ -27,11 +28,13 @@ class AppState extends ChangeNotifier {
     StudyPlanRepository? planRepository,
     ExamGenerationHistory? examGenerationHistory,
     AutoBackupService? autoBackups,
+    UpdateController? updater,
   })  : _store = store,
         _progress = initialProgress ?? store.read(),
         _planRepository =
             planRepository ?? MemoryStudyPlanRepository(),
         _autoBackups = autoBackups ?? AutoBackupService.disabled(),
+        updater = updater ?? UpdateController.production(),
         searchEngine = CurriculumSearchEngine(library),
         savedExams = _resolveSavedExams(savedExams),
         examGenerationHistory = _initGenerationHistory(
@@ -75,6 +78,10 @@ class AppState extends ChangeNotifier {
   /// Rolling on-device snapshots of the plan and the saved papers (see
   /// [AutoBackupService]); inert until the teacher enables the toggle.
   final AutoBackupService _autoBackups;
+
+  /// The one update check/download/install owner shared by the start-up
+  /// dialog and «الإعدادات ← تحديث التطبيق».
+  final UpdateController updater;
 
   StudyProgress _progress;
   int _selectedNavIndex = 0;
@@ -442,6 +449,12 @@ class AppState extends ChangeNotifier {
     studyPlans.setDailyColumnVisible(columnId, visible);
     notifyListeners();
   }
+
+  @override
+  void dispose() {
+    updater.dispose();
+    super.dispose();
+  }
 }
 
 class AppScope extends InheritedNotifier<AppState> {
@@ -452,8 +465,13 @@ class AppScope extends InheritedNotifier<AppState> {
   }) : super(notifier: state);
 
   static AppState of(BuildContext context) {
-    final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
-    assert(scope != null && scope.notifier != null, 'AppScope not found');
-    return scope!.notifier!;
+    final AppState? scope = maybeOf(context);
+    assert(scope != null, 'AppScope not found');
+    return scope!;
   }
+
+  /// The [AppState] above [context], or null in a subtree that has none
+  /// (a widget test that pumps one card on its own, for instance).
+  static AppState? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppScope>()?.notifier;
 }

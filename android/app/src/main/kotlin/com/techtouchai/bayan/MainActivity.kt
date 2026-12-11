@@ -1,19 +1,25 @@
 package com.techtouchai.bayan
 
 import android.app.Activity
-import android.content.Intent
+import android.content.ActivityNotFoundException
 import android.content.ContentValues
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.Settings
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 import java.io.IOException
 
 class MainActivity : FlutterActivity() {
     companion object {
         private const val MEDIA_CHANNEL = "com.techtouchai.bayan/media_store"
+        private const val UPDATER_CHANNEL = "com.techtouchai.bayan/updater"
         private const val DOCUMENT_SAVE_REQUEST = 8216
     }
 
@@ -80,6 +86,77 @@ class MainActivity : FlutterActivity() {
             } else {
                 result.notImplemented()
             }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            UPDATER_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "canInstallPackages" -> result.success(canInstallPackages())
+                "openInstallPermissionSettings" -> result.success(openInstallPermissionSettings())
+                "installPackage" -> {
+                    val path = call.argument<String>("path")
+                    if (path.isNullOrBlank()) {
+                        result.error("INVALID_ARGS", "Missing package path", null)
+                    } else {
+                        result.success(installPackage(File(path)))
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    /** True when this app may launch the system package installer. Android 8+
+     *  gates that behind the per-app «تثبيت تطبيقات غير معروفة» permission. */
+    private fun canInstallPackages(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+            packageManager.canRequestPackageInstalls()
+
+    /** Opens the system screen where the teacher grants that permission to
+     *  this app; the update dialog then retries the install. */
+    private fun openInstallPermissionSettings(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        return try {
+            startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:$packageName"),
+                ),
+            )
+            true
+        } catch (e: ActivityNotFoundException) {
+            false
+        }
+    }
+
+    /** Hands a downloaded APK to the system installer through a content URI
+     *  (a raw `file://` URI is rejected with FileUriExposedException).
+     *
+     *  The shared certificate is what lets the installer replace the existing
+     *  copy; when the APK is signed with another key Android refuses and no
+     *  user data is touched. */
+    private fun installPackage(apk: File): Boolean {
+        if (!apk.isFile) return false
+        if (!canInstallPackages()) return false
+        return try {
+            val uri: Uri = FileProvider.getUriForFile(
+                this,
+                "$packageName.update_files",
+                apk,
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+            true
+        } catch (e: ActivityNotFoundException) {
+            false
+        } catch (e: IllegalArgumentException) {
+            false
         }
     }
 

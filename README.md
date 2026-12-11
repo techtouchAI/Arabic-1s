@@ -92,3 +92,9 @@ flutter build windows --release
 > **Actions ← Release ← Run workflow** ← `version` = `1.0.1` ← `publish` = ✔ ← Run
 
 النتيجة: `bayan-android-1.0.1.apk` و`bayan-windows-1.0.1-x64.zip` على <https://github.com/techtouchAI/Arabic-1s/releases/latest>، ورقم `١.٠.١+٢` يظهر داخل التطبيق في «الإعدادات ← تحديث التطبيق». `versionCode` (+N) يزيد تلقائياً دائماً، فتُثبَّت النسخة الجديدة فوق القديمة دون فقدان البيانات. التفاصيل في [`docs/VERSIONING.md`](docs/VERSIONING.md).
+
+## التحديث من داخل التطبيق والتوقيع الرسمي الثابت
+
+- **التحقق عند التشغيل:** يقرأ التطبيق أحدث إصدار منشور من GitHub Releases (مهلة ١٥ ثانية)؛ فإن كان أحدث من المثبَّت ظهر حوار التحديث في شاشة البدء مع زر تنزيل. «الإعدادات ← تحديث التطبيق» يعرض النتيجة نفسها ويتيح إعادة التحقق. دون إنترنت لا يظهر شيء ويبقى التطبيق يعمل كالمعتاد.
+- **التنزيل والتثبيت بضغطة:** يُنزَّل الـ APK إلى مجلد مؤقت ويُسلَّم إلى مثبّت النظام عبر `FileProvider` (وعلى ويندوز تُفتح الحزمة أو تُحفظ في Downloads)، فتبقى البيانات لأن `versionCode` يزيد والتوقيع ثابت.
+- **التوقيع الرسمي الثابت:** الحزم تُوقّع بالمفتاح الرسمي من الأسرار `KEYSTORE_BASE64`, `KEYSTORE_STORE_PASSWORD`, `KEYSTORE_KEY_ALIAS` (`Arabic-1s-id88`), `KEYSTORE_KEY_PASSWORD`، ومسار `Release` يفشل إن غاب المفتاح أو إن اختلفت بصمة شهادة الـ APK. إنشاء المفتاح مرة واحدة عبر `tools/create_release_keystore.sh` (تفاصيله في [`docs/VERSIONING.md`](docs/VERSIONING.md#التوقيع-الرسمي-الثابت-signing)).

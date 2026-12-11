@@ -9,13 +9,39 @@ plugins {
 }
 
 // Release signing is configured through android/key.properties, which is never
-// committed. Without it the build falls back to the debug keystore so that the
-// APK stays installable for evaluation builds.
+// committed (it is git-ignored and produced from repository secrets in CI).
+//
+// The keystore is the app's permanent identity: Android only installs a build
+// over an existing one when both carry the same signing certificate, so the
+// release workflow must always use this one key. The `requireReleaseSigning`
+// property below makes such a build fail instead of silently using the debug
+// key.
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 val hasReleaseKeystore = keystorePropertiesFile.exists()
 if (hasReleaseKeystore) {
     FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+}
+
+val keystoreStoreFile: File? = if (hasReleaseKeystore) {
+    file(keystoreProperties.getProperty("storeFile") ?: "")
+} else {
+    null
+}
+val keystoreUsable = hasReleaseKeystore && keystoreStoreFile?.exists() == true
+
+// Set by the packaging workflows (`-PrequireReleaseSigning=true`). A local
+// `flutter build apk` stays installable with the debug key for evaluation;
+// a published package must never be built that way.
+val requireReleaseSigning =
+    (project.findProperty("requireReleaseSigning") as String?)?.toBoolean() ?: false
+
+if (requireReleaseSigning && !keystoreUsable) {
+    throw GradleException(
+        "requireReleaseSigning=true but no usable android/key.properties + keystore " +
+            "was found. Providing an unsigned/debug-signed release would break the " +
+            "update path of every installed copy, so the build stops here."
+    )
 }
 
 android {
@@ -41,19 +67,19 @@ android {
     }
 
     signingConfigs {
-        if (hasReleaseKeystore) {
+        if (keystoreUsable) {
             create("release") {
-                keyAlias = keystoreProperties["keyAlias"] as String
-                keyPassword = keystoreProperties["keyPassword"] as String
-                storeFile = file(keystoreProperties["storeFile"] as String)
-                storePassword = keystoreProperties["storePassword"] as String
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = keystoreStoreFile
+                storePassword = keystoreProperties.getProperty("storePassword")
             }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = if (hasReleaseKeystore) {
+            signingConfig = if (keystoreUsable) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")

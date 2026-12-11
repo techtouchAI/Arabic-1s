@@ -455,6 +455,29 @@ jobs:
         run: |
           echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
           git config --global --add safe.directory "$HOME/flutter"
+      # The APK published for evaluation must be signed by the permanent key,
+      # exactly like the one the release workflow ships — Android only installs
+      # an update over a copy signed with the same certificate.
+      - name: Configure release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_STORE_PASSWORD: ${{ secrets.KEYSTORE_STORE_PASSWORD }}
+          KEYSTORE_KEY_PASSWORD: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
+          KEYSTORE_KEY_ALIAS: ${{ secrets.KEYSTORE_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_BASE64:-}" ]; then
+            echo "::warning title=RELEASE_SIGNING::KEYSTORE_BASE64 is not available to this run; building with the debug key"
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/release.jks
+          {
+            echo "storePassword=${KEYSTORE_STORE_PASSWORD}"
+            echo "keyPassword=${KEYSTORE_KEY_PASSWORD}"
+            echo "keyAlias=${KEYSTORE_KEY_ALIAS}"
+            echo "storeFile=release.jks"
+          } > android/key.properties
+          echo "::notice::CI APK will be signed with the permanent keystore"
       - name: Build the release APK
         run: |
           set +e

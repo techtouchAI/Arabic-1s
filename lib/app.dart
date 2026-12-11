@@ -6,6 +6,7 @@ import 'presentation/screens/landing_shell.dart';
 import 'presentation/screens/onboarding_screen.dart';
 import 'presentation/state/app_state.dart';
 import 'presentation/widgets/developer_info.dart';
+import 'presentation/widgets/update_dialog.dart';
 
 class BayanApp extends StatelessWidget {
   const BayanApp({super.key, required this.state});
@@ -46,7 +47,10 @@ class BayanApp extends StatelessWidget {
             },
             home: state.needsOnboarding
                 ? const OnboardingScreen()
-                : const _DeveloperInfoGate(child: LandingShell()),
+                : _DeveloperInfoGate(
+                    state: state,
+                    child: UpdateStartupGate(child: LandingShell()),
+                  ),
           );
         },
       ),
@@ -58,9 +62,13 @@ class BayanApp extends StatelessWidget {
 /// onboarding; the seen flag lives in the persisted [StudyProgress] so it
 /// never appears again (and survives «إعادة ضبط المحفوظات»).
 class _DeveloperInfoGate extends StatefulWidget {
-  const _DeveloperInfoGate({required this.child});
+  const _DeveloperInfoGate({required this.child, required this.state});
 
   final Widget child;
+
+  /// Used instead of `AppScope.of(context)` on purpose: the dialog that opens
+  /// must not subscribe this ancestor to every state notification.
+  final AppState state;
 
   @override
   State<_DeveloperInfoGate> createState() => _DeveloperInfoGateState();
@@ -78,15 +86,14 @@ class _DeveloperInfoGateState extends State<_DeveloperInfoGate> {
   Future<void> _showOnce() async {
     if (_checked || !mounted) return;
     _checked = true;
-    final scope = AppScope.of(context);
-    if (scope.progress.developerInfoSeen) return;
+    if (widget.state.progress.developerInfoSeen) return;
     await showDialog<void>(
       context: context,
       barrierDismissible: true,
       builder: (BuildContext context) => const DeveloperInfoDialog(),
     );
     if (mounted) {
-      AppScope.of(context).markDeveloperInfoSeen();
+      widget.state.markDeveloperInfoSeen();
     }
   }
 

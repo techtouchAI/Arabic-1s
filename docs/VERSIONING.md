@@ -57,9 +57,55 @@ python3 tools/bump_version.py --check    # طباعة الرقم الحالي ف
 ## قواعد لا تُخالف
 
 1. **`+B` يزيد دائماً.** أندرويد يرفض تثبيت APK بـ `versionCode` مساوٍ أو أقل من المثبّت. المسار يضمن ذلك حسابياً، حتى لو نُسي رفع الرقم.
-2. **التوقيع نفسه.** التحديث فوق نسخة قديمة يحفظ بيانات المستخدم بشرط بقاء `applicationId` = `com.techtouchai.bayan` والتوقيع بمفتاح `release.jks` نفسه من الأسرار (`ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_PASSWORD`, `ANDROID_KEY_ALIAS`). بغيابها يُبنى الـ APK بمفتاح debug ولا يُثبَّت فوق نسخة موقّعة بمفتاح الإصدار.
+2. **التوقيع نفسه.** التحديث فوق نسخة قديمة يحفظ بيانات المستخدم بشرط بقاء `applicationId` = `com.techtouchai.bayan` والتوقيع بالمفتاح الرسمي الثابت (`release.jks`) نفسه في كل إصدار، من الأسرار `KEYSTORE_BASE64`, `KEYSTORE_STORE_PASSWORD`, `KEYSTORE_KEY_ALIAS`, `KEYSTORE_KEY_PASSWORD`. التفاصيل في [«التوقيع الرسمي الثابت»](#التوقيع-الرسمي-الثابت-signing).
 3. **لا يُعاد استخدام إصدار قديم.** كل تشغيل يدوي ينشئ وسماً جديداً؛ والوسوم السابقة تبقى متاحة في صفحة `releases`.
 4. **`main` هو الفرع الذي يُبنى.** التشغيل اليدوي يبني الفرع المختار في الواجهة؛ اختر `main` بعد دمج التعديلات.
+
+## التوقيع الرسمي الثابت (Signing)
+
+الاسم المستعار للمفتاح هو `Arabic-1s-id88`. التثبيت فوق نسخة موجودة ينجح فقط إذا
+كانت الحزمتان موقّعتين بالشهادة نفسها؛ لذلك:
+
+- **`release.yml`** يقرأ الأسرار الأربعة، يفكّ ترميز `KEYSTORE_BASE64` إلى
+  `android/release.jks`، يكتب `android/key.properties`، ثم:
+  - يسجّل بصمة الشهادة `SHA256` في ملخّص التشغيل (`RELEASE_CERT_SHA256`)؛
+  - يبني بـ `-PrequireReleaseSigning=true`، فيفشل Gradle بدل الرجوع إلى مفتاح
+    debug إن غاب المفتاح؛
+  - يتحقق بـ `apksigner verify --print-certs` أن بصمة الـ APK الموقّع تساوي بصمة
+    المفتاح، ويفشل التشغيل عند الاختلاف. فلا تُنشر حزمة لا تُثبَّت فوق القديمة.
+- **`ci.yml`** يوقّع حزمة الاختبار بالمفتاح نفسه إن كانت الأسرار متاحة للفرع،
+  فتكون نسخ الفحص قابلة للتثبيت فوق نسخ الإصدار.
+- **محلياً** يبقى `flutter build apk` يعمل بمفتاح debug للفحص فقط؛ لا تُوزّع تلك
+  الحزمة.
+
+### إنشاء المفتاح (مرة واحدة، على جهاز موثوق)
+
+```bash
+KEYSTORE_STORE_PASSWORD='...' KEYSTORE_KEY_PASSWORD='...' \
+KEYSTORE_KEY_ALIAS='Arabic-1s-id88' \
+  tools/create_release_keystore.sh /secure/release.jks
+```
+
+يطبع السكربت VALUES الأربعة للأسرار وبصمة الشهادة. احتفظ بالملف خارج المستودع
+وبنسخة احتياطية آمنة: فقدانه يعني تعذّر تثبيت أي إصدار مستقبلي فوق النسخ
+المثبَّتة، ولا يمكن استعادته. ملفات `*.jks` و`android/key.properties`
+مستثناة من Git (`.gitignore` و`android/.gitignore`).
+
+## التحديث من داخل التطبيق
+
+عند كل تشغيل يقرأ التطبيق
+`GET https://api.github.com/repos/techtouchAI/Arabic-1s/releases/latest` (مهلة
+١٥ ثانية). إذا كان الإصدار المنشور أحدث — ويُقارَن `X.Y.Z` ثم `versionCode`
+المذكور في نص الإصدار — يظهر حوار التحديث على شاشة البدء مع زر تنزيل. زر
+«الإعدادات ← تحديث التطبيق» يفتح الحوار نفسه ويعرض نتيجة الفحص ذاتها.
+
+- **دون إنترنت** يظهر في الإعدادات «تعذّر التحقق التلقائي» فقط، ولا يظهر حوار
+  عند البدء، ويبقى زر صفحة الإصدار عاملاً.
+- **لا شيء يُنزَّل أو يُثبَّت دون ضغط زر**: يُنزَّل الـ APK إلى مجلد مؤقت، ثم
+  يُسلَّم إلى مثبّت النظام عبر `FileProvider`. إن لم يُمنح «تثبيت تطبيقات غير
+  معروفة» يُفتح إعداد الصلاحية ثم يُعاد المحاولة.
+- **نص الإصدار** يجب أن يبقى حاوياً سطر `versionCode` كما يولّده `release.yml`؛
+  بدونه يُعتمد رقم الوسم (`+B` إن وُجد، وإلا ٠).
 
 ## التحقق
 
@@ -68,6 +114,9 @@ python3 -m unittest discover -s tools -p 'test_release_version.py' -v
 python3 -m unittest discover -s tools -p 'test_bump_version.py' -v
 flutter analyze --fatal-infos --fatal-warnings
 flutter test test/app_version_test.dart
+flutter test test/app_update_test.dart
+flutter test test/release_workflow_signing_test.dart
+flutter test test/app_flow_and_layout_test.dart
 ```
 
 مسار `Release` نفسه هو البوابة النهائية: إن نجح التشغيل فالحزمتان بُنيتا ونُشرتا فعلاً.

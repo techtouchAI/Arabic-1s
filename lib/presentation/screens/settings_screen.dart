@@ -302,10 +302,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: AppSpacing.xl),
                 SectionHeader(
                   title: 'تحديث التطبيق',
-                  subtitle: 'رقم الإصدار المثبَّت وزر فتح صفحة أحدث نسخة',
+                  subtitle:
+                      'رقم الإصدار المثبَّت، والتحقق من أحدث نسخة منشورة',
                   accent: scheme.tertiary,
                 ),
-                const AppUpdatePanel(),
+                AppUpdatePanel(update: state.updater),
 
                 const SizedBox(height: AppSpacing.xl),
                 SectionHeader(
