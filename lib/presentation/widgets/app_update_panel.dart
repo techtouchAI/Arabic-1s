@@ -1,12 +1,14 @@
-/// The in-app version display: answers «كيف أدخل لصفحة تحديث التطبيق؟» with
-/// the version actually installed on this device and a button that lands on
-/// the public release page.
+/// The in-app version display: answers «كيف أتحقق من التحديث؟» with the
+/// version installed on this device, the result of the live check, and a
+/// button that checks on demand and opens the update dialog.
 ///
-/// The app stays 100 % offline — nothing here performs a network request.
-/// Only a fixed `https://github.com/...` URL is handed to the platform
-/// browser / Android DownloadManager, exactly like the Telegram tiles in
-/// [DeveloperInfoPanel].
+/// The check itself (and the optional download) lives in
+/// [UpdateController] so this card, the start-up dialog and the dialog's own
+/// buttons always show one consistent result. Nothing is downloaded without a
+/// tap, and the two release-page links still work offline.
 library;
+
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -14,6 +16,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/app_info.dart';
 import '../../core/theme/dimens.dart';
 import '../../core/utils/arabic_text.dart';
+import '../state/app_state.dart';
+import '../state/update_controller.dart';
+import 'update_dialog.dart';
 
 /// Opens [url] in the external browser (Android DownloadManager, Windows
 /// default browser). Returns `false` when the platform refuses the URL.
@@ -28,20 +33,32 @@ Future<bool> openExternalUrl(String url) async {
   }
 }
 
-/// Card showing the installed build and the two links to the release page.
+/// Card showing the installed build, the update-check result, and the two
+/// links to the release page.
+///
+/// [update] is normally omitted: the card then reads the shared controller
+/// from the [AppState] above it. A test (or a preview) can pass one directly.
 class AppUpdatePanel extends StatelessWidget {
-  const AppUpdatePanel({super.key});
+  const AppUpdatePanel({super.key, this.update});
+
+  /// The shared check state; resolved from [AppScope] when null.
+  final UpdateController? update;
+
 
   /// Holds the version string (`1.0.0+1`, then `١.٠.٠+١`).
   static const String versionKey = 'app-update-version';
 
-  /// The primary action that opens the release page.
+  /// The primary action that opens the update dialog.
   static const String openReleasesKey = 'app-update-open-releases';
+
+  /// Key of the line that reports the check result.
+  static const String statusKey = 'app-update-status';
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
+    final AppState? state = AppScope.maybeOf(context);
 
     Future<void> open(String url, String failureMessage) async {
       final bool opened = await openExternalUrl(url);
@@ -95,6 +112,8 @@ class AppUpdatePanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
+          _statusLine(theme, scheme, state?.updater ?? update),
+          const SizedBox(height: AppSpacing.sm),
           Text(
             'إذا نزّلت نسخة أحدث من صفحة التحديث وثبّتّها فوق هذه النسخة '
             'تبقى بياناتك محفوظة: بيانات المدرس، الخطط الدراسية، أسئلتي '
@@ -111,11 +130,22 @@ class AppUpdatePanel extends StatelessWidget {
               final List<Widget> actions = <Widget>[
                 FilledButton.icon(
                   key: const ValueKey<String>(openReleasesKey),
-                  onPressed: () => open(
-                    AppInfo.releasesUrl,
-                    'تعذّر فتح صفحة التحديث على هذا الجهاز. الرابط: '
-                    'github.com/techtouchAI/Arabic-1s/releases/latest',
-                  ),
+                  onPressed: () {
+                    final AppState? scope = state;
+                    if (scope == null) {
+                      // No AppScope (a preview or an isolated test): the only
+                      // safe action is the public page.
+                      open(AppInfo.releasesUrl,
+                          'تعذّر فتح صفحة التحديث على هذا الجهاز.');
+                      return;
+                    }
+                    // One tap both checks (when no check ran yet) and opens
+                    // the dialog: «التحقق من التحديث من الإعدادات».
+                    if (scope.updater.status == UpdateStatus.idle) {
+                      unawaited(scope.updater.check());
+                    }
+                    showUpdateDialog(context, scope);
+                  },
                   icon: const Icon(Icons.download_outlined, size: 18),
                   label: const Text('فتح صفحة تحديث التطبيق'),
                 ),
@@ -151,5 +181,52 @@ class AppUpdatePanel extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// The one-line result under the installed version, rebuilt on every change
+  /// of the shared controller.
+  Widget _statusLine(
+    ThemeData theme,
+    ColorScheme scheme,
+    UpdateController? controller,
+  ) {
+    if (controller == null) {
+      return Text(
+        'افتح الصفحة للتحقق من أحدث نسخة منشورة.',
+        key: const ValueKey<String>(statusKey),
+        style: theme.textTheme.labelLarge?.copyWith(color: scheme.primary),
+      );
+    }
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (BuildContext context, _) => Text(
+        updateCheckLabel(controller),
+        key: const ValueKey<String>(statusKey),
+        style: theme.textTheme.labelLarge?.copyWith(
+          color: controller.hasUpdate ? scheme.tertiary : scheme.primary,
+        ),
+      ),
+    );
+  }
+
+  /// The one-line result under the installed version.
+  static String updateCheckLabel(UpdateController update) {
+    switch (update.status) {
+      case UpdateStatus.idle:
+      case UpdateStatus.checking:
+        return 'جارٍ التحقق من أحدث نسخة…';
+      case UpdateStatus.upToDate:
+        return 'لديك أحدث نسخة منشورة.';
+      case UpdateStatus.updateAvailable:
+        return 'نسخة أحدث متاحة: ${update.latest?.fullVersion ?? ''}';
+      case UpdateStatus.failed:
+        return 'تعذّر التحقق التلقائي؛ يمكنك فتح صفحة الإصدار.';
+      case UpdateStatus.downloading:
+        return 'جارٍ تنزيل التحديث…';
+      case UpdateStatus.readyToInstall:
+        return 'التحديث جاهز للتثبيت.';
+      case UpdateStatus.downloadFailed:
+        return 'تعذّر تنزيل التحديث؛ جرّب صفحة الإصدار.';
+    }
   }
 }

@@ -1,5 +1,8 @@
 import 'package:bayan/app.dart';
 import 'package:bayan/data/local/exam_document_exporter.dart';
+import 'package:bayan/data/local/release_update_service.dart';
+import 'package:bayan/data/local/update_installer.dart';
+import 'package:bayan/domain/models/app_release.dart';
 import 'package:bayan/domain/models/library.dart';
 import 'package:bayan/domain/models/exam_paper.dart';
 import 'package:bayan/domain/models/question_print_settings.dart';
@@ -8,6 +11,8 @@ import 'package:bayan/presentation/screens/glossary_screen.dart';
 import 'package:bayan/presentation/screens/lesson_screen.dart';
 import 'package:bayan/presentation/screens/question_print_screen.dart';
 import 'package:bayan/presentation/screens/unit_screen.dart';
+import 'package:bayan/presentation/state/update_controller.dart';
+import 'package:bayan/presentation/widgets/update_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -458,6 +463,82 @@ void main() {
     await _settle(tester);
     expect(find.text('إعدادات الورقة'), findsNothing);
     await _settle(tester);
+  });
+
+  group('update check at start-up', () {
+    UpdateController controller(FakeReleaseSource source) =>
+        UpdateController.forBuild(
+          installed: const AppReleaseVersion(
+            major: 1,
+            minor: 0,
+            patch: 1,
+            build: 2,
+          ),
+          source: source,
+          installer: RecordingUpdateInstaller(),
+          android: true,
+        );
+
+    testWidgets('a newer release opens the dialog once and is checked once',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final source = FakeReleaseSource(
+        release: fakeReleaseJson(versionCode: '3'),
+      );
+      final updater = controller(source);
+      addTearDown(updater.dispose);
+      final state = createTestAppState(updater: updater);
+
+      await tester.pumpWidget(BayanApp(state: state));
+      await _settle(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.byKey(const ValueKey<String>(UpdateDialog.dialogKey)),
+          findsOneWidget);
+      expect(source.checks, 1);
+      expect(tester.takeException(), isNull);
+
+      // Closing it does not re-open it in the same session.
+      await tester.tap(find.text('لاحقاً'));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey<String>(UpdateDialog.dialogKey)),
+          findsNothing);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const ValueKey<String>(UpdateDialog.dialogKey)),
+          findsNothing);
+      expect(source.checks, 1);
+    });
+
+    testWidgets('an up-to-date or offline start stays silent',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      for (final FakeReleaseSource source in <FakeReleaseSource>[
+        FakeReleaseSource(release: null),
+        FakeReleaseSource(
+          failure: const UpdateException('لا يوجد اتصال بالإنترنت.'),
+        ),
+      ]) {
+        final updater = controller(source);
+        addTearDown(updater.dispose);
+        await tester.pumpWidget(BayanApp(
+          state: createTestAppState(updater: updater),
+        ));
+        await _settle(tester);
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byKey(const ValueKey<String>(UpdateDialog.dialogKey)),
+            findsNothing);
+        expect(tester.takeException(), isNull);
+        expect(source.checks, 1);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      }
+    });
   });
 }
 

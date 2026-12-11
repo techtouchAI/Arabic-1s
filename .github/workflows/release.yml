@@ -168,25 +168,63 @@ jobs:
           git config --global --add safe.directory "$HOME/flutter"
       - name: Resolve the dependencies
         run: flutter pub get
-      - name: Configure release signing (optional)
+      # The app's permanent signing identity. Android installs an update over
+      # an existing copy only when both carry the same certificate, so this
+      # key must never change: every published APK is signed with it and the
+      # in-app updater relies on it. The values come from the repository
+      # secrets KEYSTORE_BASE64, KEYSTORE_STORE_PASSWORD,
+      # KEYSTORE_KEY_ALIAS and KEYSTORE_KEY_PASSWORD.
+      - name: Configure release signing
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_STORE_PASSWORD: ${{ secrets.KEYSTORE_STORE_PASSWORD }}
+          KEYSTORE_KEY_PASSWORD: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
+          KEYSTORE_KEY_ALIAS: ${{ secrets.KEYSTORE_KEY_ALIAS }}
         run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/release.jks
-            {
-              echo "storePassword=${ANDROID_STORE_PASSWORD}"
-              echo "keyPassword=${ANDROID_KEY_PASSWORD}"
-              echo "keyAlias=${ANDROID_KEY_ALIAS}"
-              echo "storeFile=release.jks"
-            } > android/key.properties
-            echo "::notice::release signing configured from secrets"
-          else
-            echo "::warning::no ANDROID_KEYSTORE_BASE64 secret; the APK will use the debug key"
+          set -euo pipefail
+          missing=""
+          for name in KEYSTORE_BASE64 KEYSTORE_STORE_PASSWORD \
+                      KEYSTORE_KEY_PASSWORD KEYSTORE_KEY_ALIAS; do
+            if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error title=RELEASE_SIGNING::missing repository secrets:${missing}"
+            echo "A release published without the permanent key cannot be installed"
+            echo "over an existing copy, so this run stops instead of shipping it."
+            exit 1
           fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/release.jks
+          {
+            echo "storePassword=${KEYSTORE_STORE_PASSWORD}"
+            echo "keyPassword=${KEYSTORE_KEY_PASSWORD}"
+            echo "keyAlias=${KEYSTORE_KEY_ALIAS}"
+            echo "storeFile=release.jks"
+          } > android/key.properties
+          echo "::notice::release signing configured from the permanent keystore"
+
+      # Turns the shared key into a certificate digest that can be published,
+      # so every installed copy can be checked against the copy that ships.
+      - name: Record the signing certificate
+        run: |
+          set -euo pipefail
+          keytool -list -v -keystore android/release.jks \
+            -storepass "${{ secrets.KEYSTORE_STORE_PASSWORD }}" \
+            -alias "${{ secrets.KEYSTORE_KEY_ALIAS }}" \
+            > "$RUNNER_TEMP/keystore.txt" 2>/dev/null
+          FINGERPRINT="$(grep -m1 'SHA256:' "$RUNNER_TEMP/keystore.txt" \
+            | tr -d ' ' | cut -d: -f2-)"
+          if [ -z "$FINGERPRINT" ]; then
+            echo "::error title=RELEASE_SIGNING::the keystore has no readable SHA-256 fingerprint"
+            exit 1
+          fi
+          echo "::notice title=RELEASE_CERT_SHA256::${FINGERPRINT}"
+          {
+            echo "### مفتاح التوقيع"
+            echo "- بصمة SHA-256 للشهادة: \`${FINGERPRINT}\`"
+            echo "- الاسم المستعار: \`${{ secrets.KEYSTORE_KEY_ALIAS }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "RELEASE_CERT_SHA256=${FINGERPRINT}" >> "$GITHUB_ENV"
+
       - name: Stamp the version into the build
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -236,11 +274,33 @@ jobs:
           VERSION_TAG: ${{ needs.prepare.outputs.tag }}
         # The same numbers are compiled into the binary, so the screen in
         # «الإعدادات ← تحديث التطبيق» and the APK file name can never differ.
+        # `-PrequireReleaseSigning=true` makes Gradle fail rather than fall
+        # back to the debug key when key.properties is missing.
         run: |
           flutter build apk --release \
+            -PrequireReleaseSigning=true \
             --dart-define=APP_VERSION="$VERSION" \
             --dart-define=APP_BUILD="$BUILD" \
             --dart-define=APP_VERSION_TAG="$VERSION_TAG"
+
+      # Fails the run when the produced APK is not signed by the shared
+      # certificate, so a package that cannot install over an older copy is
+      # never uploaded to a release.
+      - name: Verify the APK signature
+        run: |
+          set -euo pipefail
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          BUILD_TOOLS="$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/* \
+            | sort -V | tail -1)"
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$APK" \
+            > "$RUNNER_TEMP/apk-certs.txt"
+          ACTUAL="$(grep -m1 'certificate SHA-256 digest:' "$RUNNER_TEMP/apk-certs.txt" \
+            | awk '{print $NF}')"
+          if [ "${ACTUAL}" != "${RELEASE_CERT_SHA256}" ]; then
+            echo "::error title=RELEASE_SIGNING::the APK is signed by ${ACTUAL}, expected ${RELEASE_CERT_SHA256}"
+            exit 1
+          fi
+          echo "::notice title=APK_SIGNATURE::original certificate ${ACTUAL}"
       - name: Stage the release files
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -399,7 +459,8 @@ jobs:
 
             تطبيق تعليمي عربي يعمل دون إنترنت ١٠٠٪ على نظامي Android و Windows، مع مولّد أسئلة امتحان رسمي بصيغة Word (`.docx`) وطباعة بنك الأسئلة (PDF).
 
-            - **الإصدار:** `${{ needs.prepare.outputs.version }}` — `versionCode` **${{ needs.prepare.outputs.build }}**
+            - **الإصدار:** `${{ needs.prepare.outputs.version }}`
+            - **versionCode:** `${{ needs.prepare.outputs.build }}`
             - **الوسم:** `${{ needs.prepare.outputs.tag }}`
             - **الالتزام المبني:** `${{ needs.prepare.outputs.commit }}`
 
@@ -413,7 +474,10 @@ jobs:
             | `bayan-windows-x64.zip` | أحدث إصدار ويندوز (رابط ثابت) |
             | `SHA256SUMS.txt` | بصمات SHA-256 للتحقق |
 
-            > ثبّت النسخة الجديدة فوق القديمة لتبقى بياناتك (بيانات المدرس، الخطط، أسئلتي المحفوظة) محفوظة.
+            > يتحقق التطبيق من هذه الصفحة عند التشغيل ويعرض التحديث إن وُجد.
+            > ثبّت النسخة الجديدة فوق القديمة لتبقى بياناتك (بيانات المدرس،
+            > الخطط، أسئلتي المحفوظة) محفوظة؛ فالحزمتان موقّعتان بالمفتاح
+            > الرسمي الثابت نفسه في كل إصدار.
           files: |
             dist/bayan-android-*.apk
             dist/bayan-android.apk
