@@ -17,7 +17,6 @@ import '../../core/app_info.dart';
 import '../../core/theme/dimens.dart';
 import '../../core/utils/arabic_text.dart';
 import '../../core/utils/downloads_folder.dart';
-import '../../data/local/update_installer.dart';
 import '../../domain/models/app_release.dart';
 import '../state/app_state.dart';
 import '../state/update_controller.dart';
@@ -148,7 +147,13 @@ class UpdateDialog extends StatelessWidget {
       actions: <Widget>[
         AnimatedBuilder(
           animation: state.updater,
-          builder: (BuildContext context, _) => _dialogActions(context),
+          // One row, so each action stays a direct child of AlertDialog.
+          builder: (BuildContext context, _) => Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            alignment: WrapAlignment.end,
+            children: _dialogActions(context),
+          ),
         ),
       ],
     );
@@ -294,7 +299,7 @@ class UpdateDialogBody extends StatelessWidget {
                 ),
                 child: SingleChildScrollView(
                   child: Text(
-                    release!.notes.trim(),
+                    release.notes.trim(),
                     style: theme.textTheme.bodySmall,
                   ),
                 ),
