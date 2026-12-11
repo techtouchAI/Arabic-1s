@@ -49,7 +49,7 @@ class BayanApp extends StatelessWidget {
                 ? const OnboardingScreen()
                 : _DeveloperInfoGate(
                     state: state,
-                    child: UpdateStartupGate(child: LandingShell()),
+                    child: const UpdateStartupGate(child: LandingShell()),
                   ),
           );
         },
