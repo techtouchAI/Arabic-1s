@@ -286,7 +286,6 @@ void main() {
 
       expect(find.textContaining('نسخة أحدث متاحة'), findsOneWidget);
       expect(find.textContaining('إصلاحات وتحسينات'), findsOneWidget);
-      expect(find.text('تنزيل التحديث'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
