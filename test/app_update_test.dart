@@ -339,9 +339,13 @@ void main() {
         installer: installer,
       );
       addTearDown(controller.dispose);
-      await controller.check();
-      await controller.download();
-      await controller.install();
+      // The fake download writes a real temp file; awaiting that I/O inside
+      // the widget test's fake-async zone would never complete.
+      await tester.runAsync(() async {
+        await controller.check();
+        await controller.download();
+        await controller.install();
+      });
       await pumpDialog(tester, controller);
 
       expect(
