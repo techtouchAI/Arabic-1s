@@ -14,6 +14,54 @@ void main() {
   final String manifest =
       File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
 
+  group('no distribution links in the interface', () {
+    /// Every Dart file that can reach the user's screen.
+    final List<File> uiFiles = Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((File file) => file.path.endsWith('.dart'))
+        .toList(growable: false);
+
+    test('no UI file opens the project source or its downloads page', () {
+      // The only outside links the app may offer are the developer's own
+      // Telegram contacts; anything else (repository, releases page, mirror)
+      // is a regression.
+      // Any URL literal, with a trailing quote/Dart escape trimmed below.
+      final RegExp url = RegExp(r'https?://[^\s]+');
+      for (final File file in uiFiles) {
+        if (!file.path.contains('/presentation/')) continue;
+        final String text = file.readAsStringSync();
+        expect(
+          text.toLowerCase(),
+          isNot(contains('github')),
+          reason: '${file.path} mentions the repository host',
+        );
+        for (final RegExpMatch match in url.allMatches(text)) {
+          final String link =
+              match.group(0)!.replaceAll(RegExp(r'[\W_]+$'), '');
+          expect(
+            link,
+            startsWith('https://t.me/'),
+            reason: '${file.path} opens a non-contact link: $link',
+          );
+        }
+      }
+    });
+
+    test('the settings card and dialog have no url_launcher import', () {
+      for (final String path in <String>[
+        'lib/presentation/widgets/app_update_panel.dart',
+        'lib/presentation/widgets/update_dialog.dart',
+      ]) {
+        expect(
+          File(path).readAsStringSync(),
+          isNot(contains('url_launcher')),
+          reason: '$path must not open external links',
+        );
+      }
+    });
+  });
+
   group('release signing', () {
     test('the release job reads the permanent keystore secrets', () {
       for (final String name in <String>[
@@ -58,6 +106,23 @@ void main() {
   group('Android update plumbing', () {
     test('the manifest declares the network permission the check needs', () {
       expect(manifest, contains('android.permission.INTERNET'));
+    });
+
+    test('the manifest declares REQUEST_INSTALL_PACKAGES', () {
+      // Without it the system greys out «تثبيت تطبيقات غير معروفة» for this
+      // app, so the switch cannot be turned on and the in-app install can
+      // never start on Android 8+.
+      expect(
+        manifest,
+        contains('android.permission.REQUEST_INSTALL_PACKAGES'),
+      );
+      // The permission is a normal install-time one: no runtime request code
+      // is needed, only the manifest entry.
+      final String native = File(
+        'android/app/src/main/kotlin/com/techtouchai/bayan/MainActivity.kt',
+      ).readAsStringSync();
+      expect(native, contains('canRequestPackageInstalls'));
+      expect(native, contains('ACTION_MANAGE_UNKNOWN_APP_SOURCES'));
     });
 
     test('the installer receives the APK through a FileProvider', () {

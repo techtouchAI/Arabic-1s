@@ -115,20 +115,36 @@ class MainActivity : FlutterActivity() {
             packageManager.canRequestPackageInstalls()
 
     /** Opens the system screen where the teacher grants that permission to
-     *  this app; the update dialog then retries the install. */
+     *  this app; the update dialog then retries the install.
+     *
+     *  Some ROMs/older builds do not expose the per-package page, so the
+     *  caller gets `false` and the UI can point at the app's own settings
+     *  instead of failing silently. */
     private fun openInstallPermissionSettings(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
-        return try {
-            startActivity(
-                Intent(
-                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:$packageName"),
-                ),
-            )
-            true
-        } catch (e: ActivityNotFoundException) {
-            false
+        val intents = listOf(
+            Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:$packageName"),
+            ),
+            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES),
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$packageName"),
+            ),
+        )
+        for (intent in intents) {
+            if (intent.resolveActivity(packageManager) == null) continue
+            try {
+                startActivity(intent)
+                return true
+            } catch (e: ActivityNotFoundException) {
+                // Try the next, less specific screen.
+            } catch (e: SecurityException) {
+                // Some OEM settings pages refuse a package URI.
+            }
         }
+        return false
     }
 
     /** Hands a downloaded APK to the system installer through a content URI
@@ -139,6 +155,9 @@ class MainActivity : FlutterActivity() {
      *  user data is touched. */
     private fun installPackage(apk: File): Boolean {
         if (!apk.isFile) return false
+        // Android 8+ refuses the installer until the teacher grants
+        // «تثبيت تطبيقات غير معروفة» to this app; reporting false lets the
+        // dialog keep the downloaded package and ask to grant it first.
         if (!canInstallPackages()) return false
         return try {
             val uri: Uri = FileProvider.getUriForFile(

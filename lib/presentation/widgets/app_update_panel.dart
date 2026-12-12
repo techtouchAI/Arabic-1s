@@ -1,17 +1,16 @@
 /// The in-app version display: answers «كيف أتحقق من التحديث؟» with the
-/// version installed on this device, the result of the live check, and a
+/// version installed on this device, the result of the live check, and one
 /// button that checks on demand and opens the update dialog.
 ///
-/// The check itself (and the optional download) lives in
-/// [UpdateController] so this card, the start-up dialog and the dialog's own
-/// buttons always show one consistent result. Nothing is downloaded without a
-/// tap, and the two release-page links still work offline.
+/// The card is self-contained on purpose: it never names the distribution
+/// source and never opens an external page. Updates are delivered by the
+/// in-app updater only ([UpdateController]), so this card, the start-up dialog
+/// and the dialog's buttons always show one consistent result.
 library;
 
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_info.dart';
 import '../../core/theme/dimens.dart';
@@ -20,21 +19,8 @@ import '../state/app_state.dart';
 import '../state/update_controller.dart';
 import 'update_dialog.dart';
 
-/// Opens [url] in the external browser (Android DownloadManager, Windows
-/// default browser). Returns `false` when the platform refuses the URL.
-Future<bool> openExternalUrl(String url) async {
-  try {
-    return await launchUrl(
-      Uri.parse(url),
-      mode: LaunchMode.externalApplication,
-    );
-  } catch (_) {
-    return false;
-  }
-}
-
-/// Card showing the installed build, the update-check result, and the two
-/// links to the release page.
+/// Card showing the installed build, the update-check result, and the single
+/// update action.
 ///
 /// [update] is normally omitted: the card then reads the shared controller
 /// from the [AppState] above it. A test (or a preview) can pass one directly.
@@ -44,12 +30,11 @@ class AppUpdatePanel extends StatelessWidget {
   /// The shared check state; resolved from [AppScope] when null.
   final UpdateController? update;
 
-
   /// Holds the version string (`1.0.0+1`, then `١.٠.٠+١`).
   static const String versionKey = 'app-update-version';
 
-  /// The primary action that opens the update dialog.
-  static const String openReleasesKey = 'app-update-open-releases';
+  /// The single action: check now and open the update dialog.
+  static const String updateActionKey = 'app-update-action';
 
   /// Key of the line that reports the check result.
   static const String statusKey = 'app-update-status';
@@ -59,15 +44,7 @@ class AppUpdatePanel extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final ColorScheme scheme = theme.colorScheme;
     final AppState? state = AppScope.maybeOf(context);
-
-    Future<void> open(String url, String failureMessage) async {
-      final bool opened = await openExternalUrl(url);
-      if (!opened && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(failureMessage)),
-        );
-      }
-    }
+    final UpdateController? controller = state?.updater ?? update;
 
     return Container(
       key: const ValueKey<String>('app-update-panel'),
@@ -112,68 +89,49 @@ class AppUpdatePanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          _statusLine(theme, scheme, state?.updater ?? update),
+          _statusLine(theme, scheme, controller),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'إذا نزّلت نسخة أحدث من صفحة التحديث وثبّتّها فوق هذه النسخة '
-            'تبقى بياناتك محفوظة: بيانات المدرس، الخطط الدراسية، أسئلتي '
-            'المحفوظة، والنسخ الاحتياطية.',
+            'عند تثبيت النسخة الأحدث فوق هذه النسخة تبقى بياناتك محفوظة: '
+            'بيانات المدرس، الخطط الدراسية، أسئلتي المحفوظة، والنسخ '
+            'الاحتياطية.',
             style: theme.textTheme.bodySmall
                 ?.copyWith(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: AppSpacing.md),
           LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
-              // A narrow phone stacks the two actions instead of squeezing
-              // their Arabic labels side by side.
+              // A narrow phone stacks the status and the action instead of
+              // squeezing the Arabic label beside it.
               final bool stack = constraints.maxWidth < 380;
-              final List<Widget> actions = <Widget>[
-                FilledButton.icon(
-                  key: const ValueKey<String>(openReleasesKey),
-                  onPressed: () {
-                    final AppState? scope = state;
-                    if (scope == null) {
-                      // No AppScope (a preview or an isolated test): the only
-                      // safe action is the public page.
-                      open(AppInfo.releasesUrl,
-                          'تعذّر فتح صفحة التحديث على هذا الجهاز.');
-                      return;
-                    }
-                    // One tap both checks (when no check ran yet) and opens
-                    // the dialog: «التحقق من التحديث من الإعدادات».
-                    if (scope.updater.status == UpdateStatus.idle) {
-                      unawaited(scope.updater.check());
-                    }
-                    showUpdateDialog(context, scope);
-                  },
-                  icon: const Icon(Icons.download_outlined, size: 18),
-                  label: const Text('فتح صفحة تحديث التطبيق'),
-                ),
-                OutlinedButton.icon(
-                  key: const ValueKey<String>('app-update-all-releases'),
-                  onPressed: () => open(
-                    AppInfo.allReleasesUrl,
-                    'تعذّر فتح صفحة الإصدارات السابقة.',
-                  ),
-                  icon: const Icon(Icons.history, size: 18),
-                  label: const Text('الإصدارات السابقة'),
-                ),
-              ];
+              final Widget action = FilledButton.icon(
+                key: const ValueKey<String>(updateActionKey),
+                // Without an AppScope there is nothing to check against and,
+                // by design, no external page to fall back to.
+                onPressed: state == null
+                    ? null
+                    : () => _openUpdate(context, state),
+                icon: const Icon(Icons.system_update_alt, size: 18),
+                label: const Text('التحقق من التحديث الآن'),
+              );
               if (stack) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    actions[0],
-                    const SizedBox(height: AppSpacing.sm),
-                    actions[1],
-                  ],
+                  children: <Widget>[action],
                 );
               }
               return Row(
                 children: <Widget>[
-                  Expanded(child: actions[0]),
+                  Expanded(
+                    child: Text(
+                      'التحديث يُنزَّل داخل التطبيق ويُثبَّت فوق النسخة '
+                      'الحالية دون فقدان البيانات.',
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                  ),
                   const SizedBox(width: AppSpacing.sm),
-                  Expanded(child: actions[1]),
+                  action,
                 ],
               );
             },
@@ -181,6 +139,17 @@ class AppUpdatePanel extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// Checks when no check ran yet, then opens the update dialog.
+  ///
+  /// Without an [AppState] (an isolated preview) the action is inert: there is
+  /// no external page to fall back to by design.
+  void _openUpdate(BuildContext context, AppState state) {
+    if (state.updater.status == UpdateStatus.idle) {
+      unawaited(state.updater.check());
+    }
+    showUpdateDialog(context, state);
   }
 
   /// The one-line result under the installed version, rebuilt on every change
@@ -192,7 +161,7 @@ class AppUpdatePanel extends StatelessWidget {
   ) {
     if (controller == null) {
       return Text(
-        'افتح الصفحة للتحقق من أحدث نسخة منشورة.',
+        'اضغط «التحقق من التحديث الآن» لمعرفة إن كانت هناك نسخة أحدث.',
         key: const ValueKey<String>(statusKey),
         style: theme.textTheme.labelLarge?.copyWith(color: scheme.primary),
       );
@@ -220,13 +189,15 @@ class AppUpdatePanel extends StatelessWidget {
       case UpdateStatus.updateAvailable:
         return 'نسخة أحدث متاحة: ${update.latest?.fullVersion ?? ''}';
       case UpdateStatus.failed:
-        return 'تعذّر التحقق التلقائي؛ يمكنك فتح صفحة الإصدار.';
+        return 'تعذّر التحقق التلقائي؛ يمكنك المحاولة مرة أخرى.';
       case UpdateStatus.downloading:
         return 'جارٍ تنزيل التحديث…';
       case UpdateStatus.readyToInstall:
         return 'التحديث جاهز للتثبيت.';
       case UpdateStatus.downloadFailed:
-        return 'تعذّر تنزيل التحديث؛ جرّب صفحة الإصدار.';
+        return 'تعذّر تنزيل التحديث؛ يمكنك المحاولة مرة أخرى.';
+      case UpdateStatus.installPermissionRequired:
+        return 'التحديث جاهز؛ اسمح بالتثبيت لبيان لإكمال التثبيت.';
     }
   }
 }

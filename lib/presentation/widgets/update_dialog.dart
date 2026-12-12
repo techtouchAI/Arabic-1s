@@ -20,7 +20,6 @@ import '../../core/utils/downloads_folder.dart';
 import '../../domain/models/app_release.dart';
 import '../state/app_state.dart';
 import '../state/update_controller.dart';
-import 'app_update_panel.dart';
 
 /// Opens the update dialog. [state] is required so the dialog keeps working
 /// when it is pushed from a screen that notifies its own listeners.
@@ -175,13 +174,15 @@ class UpdateDialog extends StatelessWidget {
           key: const ValueKey<String>('update-dialog-action'),
           onPressed: () => _primaryAction(context, updater),
           icon: Icon(
-            updater.status == UpdateStatus.readyToInstall
+            updater.status == UpdateStatus.readyToInstall ||
+                    updater.status == UpdateStatus.installPermissionRequired
                 ? Icons.install_mobile
                 : Icons.download_outlined,
             size: 18,
           ),
           label: Text(
-            updater.status == UpdateStatus.readyToInstall
+            updater.status == UpdateStatus.readyToInstall ||
+                    updater.status == UpdateStatus.installPermissionRequired
                 ? (updater.isAndroid ? 'تثبيت الآن' : 'فتح الحزمة')
                 : 'تنزيل التحديث',
           ),
@@ -194,7 +195,12 @@ class UpdateDialog extends StatelessWidget {
     UpdateController updater,
   ) async {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    if (updater.status != UpdateStatus.readyToInstall) {
+    // «تثبيت الآن» after granting the permission must reuse the package that
+    // is already on disk instead of downloading it a second time.
+    final bool packageReady = updater.status == UpdateStatus.readyToInstall ||
+        (updater.status == UpdateStatus.installPermissionRequired &&
+            updater.package != null);
+    if (!packageReady) {
       final bool ready = await updater.download();
       if (!ready || !context.mounted) return;
       if (!updater.isAndroid) {
@@ -226,13 +232,15 @@ class UpdateDialog extends StatelessWidget {
       case InstallOutcome.openedWithSystem:
         Navigator.of(context).pop();
       case InstallOutcome.failed:
+        // No external fallback: the APK stays on the device and the teacher
+        // can retry once the system allows the install.
         messenger.showSnackBar(
-          SnackBar(
-            content: const Text('تعذّر بدء التثبيت على هذا الجهاز.'),
-            action: SnackBarAction(
-              label: 'صفحة الإصدار',
-              onPressed: () => openExternalUrl(AppInfo.releasesUrl),
+          const SnackBar(
+            content: Text(
+              'تعذّر بدء التثبيت. تأكد من تفعيل «تثبيت تطبيقات غير معروفة» '
+              'لبيان ثم اضغط «تثبيت الآن» مرة أخرى.',
             ),
+            duration: Duration(seconds: 7),
           ),
         );
     }
@@ -381,7 +389,7 @@ class UpdateDialogBody extends StatelessWidget {
               Expanded(
                 child: Text(
                   'تعذّر التحقق من التحديث. التطبيق يعمل كالمعتاد دون '
-                  'إنترنت، ويمكنك فتح صفحة الإصدار للتنزيل مباشرة.',
+                  'إنترنت، ويمكنك إعادة المحاولة من زر «إعادة التحقق».',
                   style: theme.textTheme.bodyMedium,
                 ),
               ),
@@ -392,6 +400,7 @@ class UpdateDialogBody extends StatelessWidget {
       case UpdateStatus.downloading:
       case UpdateStatus.readyToInstall:
       case UpdateStatus.downloadFailed:
+      case UpdateStatus.installPermissionRequired:
         return <Widget>[
           if (release != null) _releaseRow(theme, scheme, release),
           if (update.status == UpdateStatus.downloading) ...<Widget>[
@@ -419,8 +428,68 @@ class UpdateDialogBody extends StatelessWidget {
                   ?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ],
+          if (update.status == UpdateStatus.installPermissionRequired)
+            ...<Widget>[
+            const SizedBox(height: AppSpacing.sm),
+            _permissionNotice(theme, scheme),
+          ],
         ];
     }
+  }
+
+  /// Explains the one system switch the teacher must turn on.
+  ///
+  /// Android 8+ only lets an app start the package installer after the user
+  /// grants «تثبيت تطبيقات غير معروفة» to that app; the screen the app opens
+  /// shows the switch at the top. The package stays downloaded, so the same
+  /// button installs as soon as the switch is on.
+  Widget _permissionNotice(ThemeData theme, ColorScheme scheme) {
+    return Container(
+      key: const ValueKey<String>('update-permission-notice'),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: scheme.errorContainer.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(AppRadii.md),
+        border: Border.all(color: scheme.error.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(Icons.gpp_maybe_outlined, size: 20, color: scheme.error),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  'يلزم السماح بالتثبيت من داخل التطبيق',
+                  style: theme.textTheme.titleSmall
+                      ?.copyWith(color: scheme.onErrorContainer),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'فُتحت الآن شاشة النظام الخاصة ببيان. فعّل مفتاح «السماح من هذا '
+            'المصدر» (أو «تثبيت تطبيقات غير معروفة») ثم ارجع إلى هنا واضغط '
+            '«تثبيت الآن» مرة أخرى. الحزمة محفوظة، ولن تحتاج إلى تنزيلها '
+            'مجدداً.',
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: scheme.onErrorContainer),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton.icon(
+              key: const ValueKey<String>('update-open-permission-settings'),
+              onPressed: () => update.openInstallPermissionSettings(),
+              icon: const Icon(Icons.settings_outlined, size: 18),
+              label: const Text('فتح إعداد الصلاحية'),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _releaseRow(ThemeData theme, ColorScheme scheme, AppRelease release) {

@@ -47,14 +47,16 @@ void main() {
     expect(AppInfo.tag, 'bayan-v$base');
   });
 
-  test('the release links point at the public releases page', () {
-    expect(AppInfo.releasesUrl,
-        'https://github.com/techtouchAI/Arabic-1s/releases/latest');
-    expect(AppInfo.allReleasesUrl,
-        'https://github.com/techtouchAI/Arabic-1s/releases');
+  test('AppInfo exposes no distribution link', () {
+    // The app must never hand the user a link to the project's source or its
+    // release page; updates come through the in-app updater only.
+    final String source = File('lib/core/app_info.dart').readAsStringSync();
+    expect(source.toLowerCase(), isNot(contains('http')));
+    expect(source, isNot(contains('releasesUrl')));
+    expect(source, isNot(contains('github')));
   });
 
-  testWidgets('the update panel shows the installed version and both actions',
+  testWidgets('the update panel shows the installed version and one action',
       (WidgetTester tester) async {
     final source = FakeReleaseSource(
       release: fakeReleaseJson(tag: 'bayan-v9.0.0', versionCode: '99'),
@@ -90,11 +92,13 @@ void main() {
     // interface.
     expect(find.text(toArabicDigits(AppInfo.fullVersion)), findsOneWidget);
     expect(
-      find.byKey(const ValueKey<String>(AppUpdatePanel.openReleasesKey)),
+      find.byKey(const ValueKey<String>(AppUpdatePanel.updateActionKey)),
       findsOneWidget,
     );
-    expect(find.text('فتح صفحة تحديث التطبيق'), findsOneWidget);
-    expect(find.text('الإصدارات السابقة'), findsOneWidget);
+    expect(find.text('التحقق من التحديث الآن'), findsOneWidget);
+    // No link to the release page or the source repository.
+    expect(find.textContaining('صفحة تحديث'), findsNothing);
+    expect(find.text('الإصدارات السابقة'), findsNothing);
     // The card reports the live check result.
     expect(find.text(AppUpdatePanel.updateCheckLabel(controller)), findsOneWidget);
   });
