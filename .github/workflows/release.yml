@@ -285,8 +285,9 @@ jobs:
             | sort -V | tail -1)"
           "$BUILD_TOOLS/apksigner" verify --print-certs "$APK" \
             > "$RUNNER_TEMP/apk-certs.txt"
+          # apksigner prints the digest in lower case; compare canonically.
           ACTUAL="$(grep -m1 'certificate SHA-256 digest:' "$RUNNER_TEMP/apk-certs.txt" \
-            | awk '{print $NF}')"
+            | awk '{print $NF}' | tr -d ':' | tr 'a-f' 'A-F')"
           if [ "${ACTUAL}" != "${RELEASE_CERT_SHA256}" ]; then
             echo "::error title=RELEASE_SIGNING::the APK is signed by ${ACTUAL}, expected ${RELEASE_CERT_SHA256}"
             exit 1

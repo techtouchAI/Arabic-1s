@@ -132,6 +132,10 @@ void main() {
       expect(ci, contains('apksigner'));
       expect(ci, contains('RELEASE_CERT_SHA256'));
       expect(ci, contains('CN=Android Debug'));
+      // apksigner prints lower-case digests while the pinned value is upper
+      // case, so the comparison must normalise before comparing.
+      expect(ci, contains("awk '{print \$NF}' | tr -d ':' | tr 'a-f' 'A-F'"));
+      expect(release, contains("awk '{print \$NF}' | tr -d ':' | tr 'a-f' 'A-F'"));
     });
 
     test('both workflows pin the same permanent certificate fingerprint', () {
