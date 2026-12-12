@@ -353,7 +353,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('يلزم السماح بالتثبيت'), findsOneWidget);
-      expect(find.textContaining('تثبيت تطبيقات غير معروفة'), findsOneWidget);
+      // The switch is named in the notice and in the controller's message.
+      expect(find.textContaining('تثبيت تطبيقات غير معروفة'), findsWidgets);
       // The downloaded package is reused, so the retry needs no new download.
       expect(controller.package, isNotNull);
       // The action stays installable, so the retry is one tap.
