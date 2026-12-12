@@ -136,9 +136,13 @@ void main() {
           '1D26A2BCF164786FDA53B515BEAF589F935365BA026AC0670FAEE1643D77B107';
       expect(ci, contains(fingerprint));
       expect(release, contains(fingerprint));
-      // Comparison is case-insensitive so a lowercase secret still matches.
-      expect(ci, contains("tr 'a-f' 'A-F'"));
-      expect(release, contains("tr 'a-f' 'A-F'"));
+      // Comparison is case-insensitive so a lowercase secret still matches;
+      // the normalisation lives in the shared script now.
+      final String script =
+          File('tools/configure_release_signing.sh').readAsStringSync();
+      expect(script, contains("tr 'a-f' 'A-F'"));
+      expect(ci, contains('RELEASE_CERT_SHA256:'));
+      expect(release, contains('RELEASE_CERT_SHA256:'));
     });
 
     test('Gradle only falls back to the debug key for local builds', () {
