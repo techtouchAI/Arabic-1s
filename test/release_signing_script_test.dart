@@ -11,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// needs from a JDK) and runs the real script against it, so the branches are
 /// exercised rather than described.
 void main() {
-  final String script = 'tools/configure_release_signing.sh';
+  const String script = 'tools/configure_release_signing.sh';
 
   /// A `keytool`/`java` pair, or null when this machine has no JDK.
   String? javaBin;
