@@ -111,6 +111,10 @@ void main() {
       expect(ci, contains('KEYSTORE_KEY_PASSWORD does not unlock'));
       // Pasted secrets often carry blank lines; they are trimmed, not fatal.
       expect(ci, contains('had surrounding whitespace; trimmed'));
+      // And the run says whether the secret is even the permanent keystore,
+      // which separates a wrong file from a wrong password.
+      expect(ci, contains('RELEASE_KEYSTORE_SHA256'));
+      expect(ci, contains('is not the permanent keystore'));
     });
 
     test('the CI APK is built with requireReleaseSigning and checked', () {

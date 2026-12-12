@@ -18,6 +18,11 @@ env:
   # update signed by a different key, so a debug-signed package is worthless
   # and must never be built, uploaded or published.
   RELEASE_CERT_SHA256: '1D26A2BCF164786FDA53B515BEAF589F935365BA026AC0670FAEE1643D77B107'
+  # SHA-256 of the release.jks file itself (not sensitive: it is a digest of
+  # the file in the KEYSTORE_BASE64 secret). It lets the signing step say
+  # whether the secret holds the permanent keystore at all, which separates a
+  # wrong keystore from a wrong password.
+  RELEASE_KEYSTORE_SHA256: 'e0d371daaa03c28189287e58407341a34f66e48e87ed26988f961bbb516947e6'
 
 jobs:
   content:
@@ -513,12 +518,22 @@ jobs:
           if [ "${KEYSTORE_BYTES:-0}" -lt 512 ]; then
             fail "KEYSTORE_BASE64 decoded to ${KEYSTORE_BYTES} bytes; expected a JKS of a few kilobytes"
           fi
+          KEYSTORE_DIGEST="$(sha256sum "$RUNNER_TEMP/release.jks" | cut -d' ' -f1)"
+          # Lengths only: enough to spot a truncated paste, never the value.
+          echo "secret lengths: base64=${#KEYSTORE_BASE64} bytes=${KEYSTORE_BYTES}" \
+               "storePassword=${#KEYSTORE_STORE_PASSWORD}" \
+               "keyPassword=${#KEYSTORE_KEY_PASSWORD}" \
+               "keyAlias=${#KEYSTORE_KEY_ALIAS}"
+          if [ "$KEYSTORE_DIGEST" != "$RELEASE_KEYSTORE_SHA256" ]; then
+            echo "::error title=RELEASE_SIGNING::KEYSTORE_BASE64 is not the permanent keystore (sha256 ${KEYSTORE_DIGEST}, expected ${RELEASE_KEYSTORE_SHA256})"
+            exit 1
+          fi
           # Stage 1: the store password alone. A failure here means the
           # password (or the keystore itself) is wrong, not the alias.
           if ! keytool -list -keystore "$RUNNER_TEMP/release.jks" \
               -storepass "$KEYSTORE_STORE_PASSWORD" \
               > /dev/null 2> "$RUNNER_TEMP/keystore.err"; then
-            echo "::error title=RELEASE_SIGNING::KEYSTORE_STORE_PASSWORD does not open this KEYSTORE_BASE64"
+            echo "::error title=RELEASE_SIGNING::the permanent keystore is present but KEYSTORE_STORE_PASSWORD (${#KEYSTORE_STORE_PASSWORD} characters) does not open it; re-enter that secret exactly"
             tail -3 "$RUNNER_TEMP/keystore.err" 2>/dev/null || true
             exit 1
           fi
