@@ -23,6 +23,10 @@ concurrency:
 env:
   FLUTTER_VERSION: 3.35.0
   FLUTTER_SUPPRESS_ANALYTICS: 'true'
+  # SHA-256 of the permanent signing certificate (see tools/create_release_keystore.sh).
+  # A published package must carry exactly this certificate; the workflow below
+  # fails when the secret holds any other key.
+  RELEASE_CERT_SHA256: '1D26A2BCF164786FDA53B515BEAF589F935365BA026AC0670FAEE1643D77B107'
 
 permissions:
   contents: write
@@ -205,11 +209,14 @@ jobs:
       # Turns the shared key into a certificate digest that can be published,
       # so every installed copy can be checked against the copy that ships.
       - name: Record the signing certificate
+        env:
+          KEYSTORE_STORE_PASSWORD: ${{ secrets.KEYSTORE_STORE_PASSWORD }}
+          KEYSTORE_KEY_ALIAS: ${{ secrets.KEYSTORE_KEY_ALIAS }}
         run: |
           set -euo pipefail
           keytool -list -v -keystore android/release.jks \
-            -storepass "${{ secrets.KEYSTORE_STORE_PASSWORD }}" \
-            -alias "${{ secrets.KEYSTORE_KEY_ALIAS }}" \
+            -storepass "$KEYSTORE_STORE_PASSWORD" \
+            -alias "$KEYSTORE_KEY_ALIAS" \
             > "$RUNNER_TEMP/keystore.txt" 2>/dev/null
           FINGERPRINT="$(grep -m1 'SHA256:' "$RUNNER_TEMP/keystore.txt" \
             | tr -d ' ' | cut -d: -f2-)"
@@ -217,11 +224,18 @@ jobs:
             echo "::error title=RELEASE_SIGNING::the keystore has no readable SHA-256 fingerprint"
             exit 1
           fi
-          echo "::notice title=RELEASE_CERT_SHA256::${FINGERPRINT}"
+          NORMALIZED="$(echo "$FINGERPRINT" | tr -d ':' | tr 'a-f' 'A-F')"
+          if [ "$NORMALIZED" != "$RELEASE_CERT_SHA256" ]; then
+            echo "::error title=RELEASE_SIGNING::the keystore is ${NORMALIZED}, expected ${RELEASE_CERT_SHA256}"
+            echo "Publishing with a different key would make every future update"
+            echo "un-installable over the copies already on users' phones."
+            exit 1
+          fi
+          echo "::notice title=RELEASE_CERT_SHA256::${NORMALIZED}"
           {
             echo "### مفتاح التوقيع"
             echo "- بصمة SHA-256 للشهادة: \`${FINGERPRINT}\`"
-            echo "- الاسم المستعار: \`${{ secrets.KEYSTORE_KEY_ALIAS }}\`"
+            echo "- الاسم المستعار: \`${KEYSTORE_KEY_ALIAS}\`"
           } >> "$GITHUB_STEP_SUMMARY"
           echo "RELEASE_CERT_SHA256=${FINGERPRINT}" >> "$GITHUB_ENV"
 

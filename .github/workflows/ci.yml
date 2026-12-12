@@ -13,6 +13,11 @@ concurrency:
 env:
   FLUTTER_VERSION: 3.35.0
   FLUTTER_SUPPRESS_ANALYTICS: 'true'
+  # SHA-256 of the app's permanent signing certificate. Every APK this project
+  # produces must carry exactly this certificate: Android refuses to install an
+  # update signed by a different key, so a debug-signed package is worthless
+  # and must never be built, uploaded or published.
+  RELEASE_CERT_SHA256: '1D26A2BCF164786FDA53B515BEAF589F935365BA026AC0670FAEE1643D77B107'
 
 jobs:
   content:
@@ -458,6 +463,10 @@ jobs:
       # The APK published for evaluation must be signed by the permanent key,
       # exactly like the one the release workflow ships — Android only installs
       # an update over a copy signed with the same certificate.
+      #
+      # A missing secret is a hard error, not a warning: falling back to the
+      # debug key would produce a package that cannot install over any existing
+      # copy, i.e. exactly the throwaway build this project must never make.
       - name: Configure release signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -466,9 +475,16 @@ jobs:
           KEYSTORE_KEY_ALIAS: ${{ secrets.KEYSTORE_KEY_ALIAS }}
         run: |
           set -euo pipefail
-          if [ -z "${KEYSTORE_BASE64:-}" ]; then
-            echo "::warning title=RELEASE_SIGNING::KEYSTORE_BASE64 is not available to this run; building with the debug key"
-            exit 0
+          missing=""
+          for name in KEYSTORE_BASE64 KEYSTORE_STORE_PASSWORD \
+                      KEYSTORE_KEY_PASSWORD KEYSTORE_KEY_ALIAS; do
+            if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error title=RELEASE_SIGNING::missing repository secrets:${missing}"
+            echo "An APK signed with any other key cannot be installed over an"
+            echo "existing copy, so this run stops instead of building one."
+            exit 1
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > android/release.jks
           {
@@ -477,6 +493,21 @@ jobs:
             echo "keyAlias=${KEYSTORE_KEY_ALIAS}"
             echo "storeFile=release.jks"
           } > android/key.properties
+          # Prove the secret really holds the permanent key before building.
+          FINGERPRINT="$(keytool -list -v -keystore android/release.jks \
+            -storepass "$KEYSTORE_STORE_PASSWORD" \
+            -alias "$KEYSTORE_KEY_ALIAS" 2>/dev/null \
+            | grep -m1 'SHA256:' | tr -d ' ' | cut -d: -f2-)"
+          if [ -z "$FINGERPRINT" ]; then
+            echo "::error title=RELEASE_SIGNING::the keystore has no readable SHA-256 fingerprint"
+            exit 1
+          fi
+          NORMALIZED="$(echo "$FINGERPRINT" | tr -d ':' | tr 'a-f' 'A-F')"
+          if [ "$NORMALIZED" != "$RELEASE_CERT_SHA256" ]; then
+            echo "::error title=RELEASE_SIGNING::the keystore is ${NORMALIZED}, expected ${RELEASE_CERT_SHA256}"
+            exit 1
+          fi
+          echo "::notice title=RELEASE_CERT_SHA256::${NORMALIZED}"
           echo "::notice::CI APK will be signed with the permanent keystore"
       - name: Build the release APK
         run: |
@@ -492,7 +523,12 @@ jobs:
               echo "::warning::APK build attempt 1 failed; retrying once after clearing partial Gradle state."
               rm -rf build/app .dart_tool/flutter_build
             fi
-            flutter build apk --release 2>&1 | tee "$RUNNER_TEMP/apk-build.log"
+            # `-PrequireReleaseSigning=true` makes Gradle stop instead of
+            # silently falling back to the debug key when key.properties is
+            # missing or unusable.
+            flutter build apk --release \
+              -PrequireReleaseSigning=true \
+              2>&1 | tee "$RUNNER_TEMP/apk-build.log"
             status=${PIPESTATUS[0]}
             if [ "$status" -eq 0 ]; then
               break
@@ -549,7 +585,22 @@ jobs:
           done
           grep -Fxq "lib/arm64-v8a/libapp.so" "$APK_ENTRIES"
           grep -Fxq "lib/arm64-v8a/libflutter.so" "$APK_ENTRIES"
-          echo "::notice::APK verified: package, SDK levels, and all bundled assets are present"
+          # The signature is part of the contract: the packaged APK must carry
+          # the permanent certificate and never the debug one.
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$APK" \
+            > "$RUNNER_TEMP/apk-certs.txt"
+          ACTUAL="$(grep -m1 'certificate SHA-256 digest:' "$RUNNER_TEMP/apk-certs.txt" \
+            | awk '{print $NF}')"
+          if [ "${ACTUAL}" != "${RELEASE_CERT_SHA256}" ]; then
+            echo "::error title=RELEASE_SIGNING::the APK is signed by ${ACTUAL}, expected ${RELEASE_CERT_SHA256}"
+            exit 1
+          fi
+          if grep -qi 'CN=Android Debug' "$RUNNER_TEMP/apk-certs.txt"; then
+            echo "::error title=RELEASE_SIGNING::the APK carries the Android debug certificate"
+            exit 1
+          fi
+          echo "::notice title=APK_SIGNATURE::signed by the permanent certificate ${ACTUAL}"
+          echo "::notice::APK verified: package, SDK levels, assets, and the permanent signature"
       - name: Copy the artifacts
         run: |
           mkdir -p dist

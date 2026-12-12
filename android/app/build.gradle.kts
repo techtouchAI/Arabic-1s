@@ -28,7 +28,12 @@ val keystoreStoreFile: File? = if (hasReleaseKeystore) {
 } else {
     null
 }
-val keystoreUsable = hasReleaseKeystore && keystoreStoreFile?.exists() == true
+// A key.properties copied from an example and half filled in is the failure
+// that actually happens: require every field, not just the file.
+val requiredKeystoreKeys = listOf("storePassword", "keyPassword", "keyAlias", "storeFile")
+val keystoreComplete = hasReleaseKeystore &&
+    requiredKeystoreKeys.all { !keystoreProperties.getProperty(it).isNullOrBlank() }
+val keystoreUsable = keystoreComplete && keystoreStoreFile?.exists() == true
 
 // Set by the packaging workflows (`-PrequireReleaseSigning=true`). A local
 // `flutter build apk` stays installable with the debug key for evaluation;
@@ -39,7 +44,9 @@ val requireReleaseSigning =
 if (requireReleaseSigning && !keystoreUsable) {
     throw GradleException(
         "requireReleaseSigning=true but no usable android/key.properties + keystore " +
-            "was found. Providing an unsigned/debug-signed release would break the " +
+            "was found (all four fields are required: " +
+            requiredKeystoreKeys.joinToString(", ") +
+            "). Providing an unsigned/debug-signed release would break the " +
             "update path of every installed copy, so the build stops here."
     )
 }
@@ -79,10 +86,17 @@ android {
 
     buildTypes {
         release {
-            signingConfig = if (keystoreUsable) {
-                signingConfigs.getByName("release")
+            // Without a usable keystore the only option is the debug key; the
+            // warning above and `requireReleaseSigning` keep that local-only.
+            if (keystoreUsable) {
+                signingConfig = signingConfigs.getByName("release")
             } else {
-                signingConfigs.getByName("debug")
+                logger.lifecycle(
+                    "WARNING: signing the release build with the debug key. " +
+                        "This package cannot be installed over a published copy; " +
+                        "set requireReleaseSigning=true to forbid it."
+                )
+                signingConfig = signingConfigs.getByName("debug")
             }
             isMinifyEnabled = false
             isShrinkResources = false

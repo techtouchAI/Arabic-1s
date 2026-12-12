@@ -92,14 +92,50 @@ void main() {
       expect(release, contains('RELEASE_CERT_SHA256'));
     });
 
-    test('CI signs its evaluation APK with the same key when available', () {
+    test('CI fails without the keystore instead of building a throwaway APK',
+        () {
       expect(ci, contains('secrets.KEYSTORE_BASE64'));
       expect(ci, contains('name: Configure release signing'));
+      // No debug-key fallback may survive in CI: the old warning is gone and
+      // the step now stops with an error.
+      expect(ci, isNot(contains('building with the debug key')));
+      expect(ci, contains('missing repository secrets:'));
+      expect(ci, contains('exit 1'));
+    });
+
+    test('the CI APK is built with requireReleaseSigning and checked', () {
+      expect(ci, contains('-PrequireReleaseSigning=true'));
+      // The packaged APK's certificate is compared with the permanent one.
+      expect(ci, contains('apksigner'));
+      expect(ci, contains('RELEASE_CERT_SHA256'));
+      expect(ci, contains('CN=Android Debug'));
+    });
+
+    test('both workflows pin the same permanent certificate fingerprint', () {
+      // The value is the SHA-256 of the keystore whose passphrase/alias are
+      // Arabic-1s-id88; a different key would break every installed copy.
+      const String fingerprint =
+          '1D26A2BCF164786FDA53B515BEAF589F935365BA026AC0670FAEE1643D77B107';
+      expect(ci, contains(fingerprint));
+      expect(release, contains(fingerprint));
+      // Comparison is case-insensitive so a lowercase secret still matches.
+      expect(ci, contains("tr 'a-f' 'A-F'"));
+      expect(release, contains("tr 'a-f' 'A-F'"));
     });
 
     test('Gradle only falls back to the debug key for local builds', () {
       expect(gradle, contains('keystoreUsable'));
       expect(gradle, contains('GradleException'));
+      // A half-filled key.properties is not enough: all four fields are read.
+      for (final String field in <String>[
+        'storePassword',
+        'keyPassword',
+        'keyAlias',
+        'storeFile',
+      ]) {
+        expect(gradle, contains('"$field"'));
+      }
+      expect(gradle, contains('keystoreComplete'));
     });
   });
 
