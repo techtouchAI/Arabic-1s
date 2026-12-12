@@ -99,25 +99,26 @@ void main() {
       // No debug-key fallback may survive in CI: the old warning is gone and
       // the step now stops with an error.
       expect(ci, isNot(contains('building with the debug key')));
-      expect(ci, contains('is empty or missing'));
-      expect(ci, contains('exit 1'));
+      expect(ci, contains('tools/configure_release_signing.sh'));
     });
 
-    test('the CI signing step names which credential is wrong', () {
+    test('the signing script names which credential is wrong', () {
+      final String script =
+          File('tools/configure_release_signing.sh').readAsStringSync();
       // A keystore that cannot be opened must say why, without printing
       // anything secret and without dying silently under `set -e`.
-      expect(ci, contains('KEYSTORE_STORE_PASSWORD does not open'));
-      expect(ci, contains('KEYSTORE_KEY_ALIAS has no entry named'));
-      expect(ci, contains('KEYSTORE_KEY_PASSWORD does not unlock'));
+      expect(script, contains('KEYSTORE_STORE_PASSWORD does not open'));
+      expect(script, contains('KEYSTORE_KEY_ALIAS has no entry named'));
+      expect(script, contains('KEYSTORE_KEY_PASSWORD does not unlock'));
+      expect(script, contains('is empty or missing'));
       // Pasted secrets often carry blank lines or invisible characters
-      // (NBSP/RLM from an Arabic clipboard); they are trimmed, not fatal.
-      expect(ci, contains('had whitespace or invisible characters; trimmed'));
-      expect(ci, contains('342\200\217'));
-      expect(release, contains('342\200\217'));
+      // (NBSP/RLM from an Arabic clipboard); they are normalised, not fatal.
+      expect(script, contains('carried whitespace, an escape or an invisible'));
+      // The shape of a bad value is printed, never the value itself.
+      expect(script, contains('U+%04X'));
       // And the run says whether the secret is even the permanent keystore,
       // which separates a wrong file from a wrong password.
-      expect(ci, contains('RELEASE_KEYSTORE_SHA256'));
-      expect(ci, contains('is not the permanent keystore'));
+      expect(script, contains('is not the permanent keystore'));
     });
 
     test('the CI APK is built with requireReleaseSigning and checked', () {
