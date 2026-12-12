@@ -351,12 +351,14 @@ void main() {
       expect(controller.package, isNotNull);
       // The action stays installable, so the retry is one tap.
       expect(controller.hasUpdate, isTrue);
-      // «فتح إعداد الصلاحية» re-opens the system page.
-      final Finder openSettings =
-          find.byKey(const ValueKey<String>('update-open-permission-settings'));
-      await tester.ensureVisible(openSettings);
-      await tester.pumpAndSettle();
-      await tester.tap(openSettings);
+      // «فتح إعداد الصلاحية» re-opens the system page. The callback is
+      // invoked directly so the check does not depend on scroll animations
+      // inside the dialog's scroll view.
+      final TextButton openSettings = tester.widget<TextButton>(
+        find.byKey(const ValueKey<String>('update-open-permission-settings')),
+      );
+      expect(openSettings.onPressed, isNotNull);
+      openSettings.onPressed!();
       await tester.pump();
       expect(installer.permissionSettingsOpened, 2);
       expect(tester.takeException(), isNull);

@@ -29,7 +29,8 @@ enum UpdateStatus {
   /// Checked: a newer release exists.
   updateAvailable,
 
-  /// The check failed (offline, GitHub unreachable, malformed answer).
+  /// The check failed (offline, release service unreachable, malformed
+  /// answer).
   failed,
 
   /// The package is being downloaded; see [UpdateController.progress].

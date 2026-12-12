@@ -34,7 +34,7 @@ void main() {
         expect(
           text.toLowerCase(),
           isNot(contains('github')),
-          reason: '${file.path} mentions the repository host',
+          reason: '${file.path} mentions the distribution host',
         );
         for (final RegExpMatch match in url.allMatches(text)) {
           final String link =
