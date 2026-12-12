@@ -92,14 +92,68 @@ void main() {
       expect(release, contains('RELEASE_CERT_SHA256'));
     });
 
-    test('CI signs its evaluation APK with the same key when available', () {
+    test('CI fails without the keystore instead of building a throwaway APK',
+        () {
       expect(ci, contains('secrets.KEYSTORE_BASE64'));
       expect(ci, contains('name: Configure release signing'));
+      // No debug-key fallback may survive in CI: the old warning is gone and
+      // the step now stops with an error.
+      expect(ci, isNot(contains('building with the debug key')));
+      expect(ci, contains('tools/configure_release_signing.sh'));
+    });
+
+    test('the signing script names which credential is wrong', () {
+      final String script =
+          File('tools/configure_release_signing.sh').readAsStringSync();
+      // A keystore that cannot be opened must say why, without printing
+      // anything secret and without dying silently under `set -e`.
+      expect(script, contains('KEYSTORE_STORE_PASSWORD does not open'));
+      expect(script, contains('KEYSTORE_KEY_ALIAS has no entry named'));
+      expect(script, contains('KEYSTORE_KEY_PASSWORD does not unlock'));
+      expect(script, contains('is empty or missing'));
+      // Pasted secrets often carry blank lines or invisible characters
+      // (NBSP/RLM from an Arabic clipboard); they are normalised, not fatal.
+      expect(script, contains('carried whitespace, an escape or an invisible'));
+      // The shape of a bad value is printed, never the value itself.
+      expect(script, contains('U+%04X'));
+      // And the run says whether the secret is even the permanent keystore,
+      // which separates a wrong file from a wrong password.
+      expect(script, contains('is not the permanent keystore'));
+    });
+
+    test('the CI APK is built with requireReleaseSigning and checked', () {
+      expect(ci, contains('-PrequireReleaseSigning=true'));
+      // The packaged APK's certificate is compared with the permanent one.
+      expect(ci, contains('apksigner'));
+      expect(ci, contains('RELEASE_CERT_SHA256'));
+      expect(ci, contains('CN=Android Debug'));
+    });
+
+    test('both workflows pin the same permanent certificate fingerprint', () {
+      // The value is the SHA-256 of the keystore whose passphrase/alias are
+      // Arabic-1s-id88; a different key would break every installed copy.
+      const String fingerprint =
+          '1D26A2BCF164786FDA53B515BEAF589F935365BA026AC0670FAEE1643D77B107';
+      expect(ci, contains(fingerprint));
+      expect(release, contains(fingerprint));
+      // Comparison is case-insensitive so a lowercase secret still matches.
+      expect(ci, contains("tr 'a-f' 'A-F'"));
+      expect(release, contains("tr 'a-f' 'A-F'"));
     });
 
     test('Gradle only falls back to the debug key for local builds', () {
       expect(gradle, contains('keystoreUsable'));
       expect(gradle, contains('GradleException'));
+      // A half-filled key.properties is not enough: all four fields are read.
+      for (final String field in <String>[
+        'storePassword',
+        'keyPassword',
+        'keyAlias',
+        'storeFile',
+      ]) {
+        expect(gradle, contains('"$field"'));
+      }
+      expect(gradle, contains('keystoreComplete'));
     });
   });
 

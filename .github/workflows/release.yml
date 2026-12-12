@@ -23,6 +23,10 @@ concurrency:
 env:
   FLUTTER_VERSION: 3.35.0
   FLUTTER_SUPPRESS_ANALYTICS: 'true'
+  # SHA-256 of the permanent signing certificate (see tools/create_release_keystore.sh).
+  # A published package must carry exactly this certificate; the workflow below
+  # fails when the secret holds any other key.
+  RELEASE_CERT_SHA256: '1D26A2BCF164786FDA53B515BEAF589F935365BA026AC0670FAEE1643D77B107'
 
 permissions:
   contents: write
@@ -176,54 +180,38 @@ jobs:
       # KEYSTORE_KEY_ALIAS and KEYSTORE_KEY_PASSWORD.
       - name: Configure release signing
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_STORE_PASSWORD: ${{ secrets.KEYSTORE_STORE_PASSWORD }}
-          KEYSTORE_KEY_PASSWORD: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
-          KEYSTORE_KEY_ALIAS: ${{ secrets.KEYSTORE_KEY_ALIAS }}
-        run: |
-          set -euo pipefail
-          missing=""
-          for name in KEYSTORE_BASE64 KEYSTORE_STORE_PASSWORD \
-                      KEYSTORE_KEY_PASSWORD KEYSTORE_KEY_ALIAS; do
-            if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
-          done
-          if [ -n "$missing" ]; then
-            echo "::error title=RELEASE_SIGNING::missing repository secrets:${missing}"
-            echo "A release published without the permanent key cannot be installed"
-            echo "over an existing copy, so this run stops instead of shipping it."
-            exit 1
-          fi
-          echo "$KEYSTORE_BASE64" | base64 -d > android/release.jks
-          {
-            echo "storePassword=${KEYSTORE_STORE_PASSWORD}"
-            echo "keyPassword=${KEYSTORE_KEY_PASSWORD}"
-            echo "keyAlias=${KEYSTORE_KEY_ALIAS}"
-            echo "storeFile=release.jks"
-          } > android/key.properties
-          echo "::notice::release signing configured from the permanent keystore"
+          KEYSTORE_BASE64_RAW: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_STORE_PASSWORD_RAW: ${{ secrets.KEYSTORE_STORE_PASSWORD }}
+          KEYSTORE_KEY_PASSWORD_RAW: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
+          KEYSTORE_KEY_ALIAS_RAW: ${{ secrets.KEYSTORE_KEY_ALIAS }}
+          EXPECTED_CERT_SHA256: ${{ env.RELEASE_CERT_SHA256 }}
+          EXPECTED_KEYSTORE_SHA256: ${{ env.RELEASE_KEYSTORE_SHA256 }}
+        run: bash tools/configure_release_signing.sh android
 
-      # Turns the shared key into a certificate digest that can be published,
-      # so every installed copy can be checked against the copy that ships.
+      # The script above already proved the certificate, so this step only
+      # publishes it in the run summary for future reference.
       - name: Record the signing certificate
         run: |
           set -euo pipefail
-          keytool -list -v -keystore android/release.jks \
-            -storepass "${{ secrets.KEYSTORE_STORE_PASSWORD }}" \
-            -alias "${{ secrets.KEYSTORE_KEY_ALIAS }}" \
-            > "$RUNNER_TEMP/keystore.txt" 2>/dev/null
-          FINGERPRINT="$(grep -m1 'SHA256:' "$RUNNER_TEMP/keystore.txt" \
-            | tr -d ' ' | cut -d: -f2-)"
+          FINGERPRINT="$(keytool -list -v -keystore android/release.jks \
+            -storepass "$(sed -n 's/^storePassword=//p' android/key.properties)" \
+            -alias "$(sed -n 's/^keyAlias=//p' android/key.properties)" \
+            2>/dev/null | grep -m1 'SHA256:' | tr -d ' ' | cut -d: -f2- || true)"
           if [ -z "$FINGERPRINT" ]; then
             echo "::error title=RELEASE_SIGNING::the keystore has no readable SHA-256 fingerprint"
             exit 1
           fi
-          echo "::notice title=RELEASE_CERT_SHA256::${FINGERPRINT}"
+          NORMALIZED="$(echo "$FINGERPRINT" | tr -d ':' | tr 'a-f' 'A-F')"
+          if [ "$NORMALIZED" != "$RELEASE_CERT_SHA256" ]; then
+            echo "::error title=RELEASE_SIGNING::the keystore is ${NORMALIZED}, expected ${RELEASE_CERT_SHA256}"
+            exit 1
+          fi
+          echo "::notice title=RELEASE_CERT_SHA256::${NORMALIZED}"
+          echo "RELEASE_CERT_SHA256=${NORMALIZED}" >> "$GITHUB_ENV"
           {
             echo "### مفتاح التوقيع"
-            echo "- بصمة SHA-256 للشهادة: \`${FINGERPRINT}\`"
-            echo "- الاسم المستعار: \`${{ secrets.KEYSTORE_KEY_ALIAS }}\`"
+            echo "- بصمة SHA-256 للشهادة: \`${NORMALIZED}\`"
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "RELEASE_CERT_SHA256=${FINGERPRINT}" >> "$GITHUB_ENV"
 
       - name: Stamp the version into the build
         env:
