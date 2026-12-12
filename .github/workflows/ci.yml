@@ -469,10 +469,10 @@ jobs:
       # copy, i.e. exactly the throwaway build this project must never make.
       - name: Configure release signing
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_STORE_PASSWORD: ${{ secrets.KEYSTORE_STORE_PASSWORD }}
-          KEYSTORE_KEY_PASSWORD: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
-          KEYSTORE_KEY_ALIAS: ${{ secrets.KEYSTORE_KEY_ALIAS }}
+          KEYSTORE_BASE64_RAW: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_STORE_PASSWORD_RAW: ${{ secrets.KEYSTORE_STORE_PASSWORD }}
+          KEYSTORE_KEY_PASSWORD_RAW: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
+          KEYSTORE_KEY_ALIAS_RAW: ${{ secrets.KEYSTORE_KEY_ALIAS }}
         run: |
           # Every failure below reports one exact reason as an ::error
           # annotation (never a secret value), so a red X in the UI is
@@ -482,33 +482,58 @@ jobs:
             echo "::error title=RELEASE_SIGNING::$1"
             exit 1
           }
-          missing=""
+          # Values pasted into the repository settings frequently carry the
+          # blank lines around them. Whitespace is never part of this key's
+          # credentials, so trim it and say so instead of failing cryptically.
+          trim() {
+            printf '%s' "$1" | tr -d '\r\n' \
+              | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
+          }
+          KEYSTORE_BASE64="$(trim "${KEYSTORE_BASE64_RAW:-}" | tr -d '\t ')"
+          KEYSTORE_STORE_PASSWORD="$(trim "${KEYSTORE_STORE_PASSWORD_RAW:-}")"
+          KEYSTORE_KEY_PASSWORD="$(trim "${KEYSTORE_KEY_PASSWORD_RAW:-}")"
+          KEYSTORE_KEY_ALIAS="$(trim "${KEYSTORE_KEY_ALIAS_RAW:-}")"
           for name in KEYSTORE_BASE64 KEYSTORE_STORE_PASSWORD \
                       KEYSTORE_KEY_PASSWORD KEYSTORE_KEY_ALIAS; do
-            if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
+            if [ -z "${!name:-}" ]; then
+              fail "repository secret ${name} is empty or missing"
+            fi
           done
-          if [ -n "$missing" ]; then
-            fail "missing repository secrets:${missing}"
-          fi
-          # Pasted secrets often carry line breaks or padding spaces; base64
-          # ignores neither in every tool, so normalise before decoding.
-          NORMALIZED_B64="$(printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n\t ')"
-          if ! printf '%s' "$NORMALIZED_B64" | base64 -d > "$RUNNER_TEMP/release.jks" 2>/dev/null; then
+          for raw_name in KEYSTORE_BASE64_RAW KEYSTORE_STORE_PASSWORD_RAW \
+                          KEYSTORE_KEY_PASSWORD_RAW KEYSTORE_KEY_ALIAS_RAW; do
+            clean_name="${raw_name%_RAW}"
+            if [ "${!raw_name}" != "${!clean_name}" ]; then
+              echo "::warning title=RELEASE_SIGNING::${clean_name} had surrounding whitespace; trimmed for this run"
+            fi
+          done
+          if ! printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks" 2>/dev/null; then
             fail "KEYSTORE_BASE64 is not valid base64"
           fi
-          mkdir -p android
-          cp "$RUNNER_TEMP/release.jks" android/release.jks
-          KEYSTORE_BYTES="$(wc -c < android/release.jks | tr -d ' ')"
+          KEYSTORE_BYTES="$(wc -c < "$RUNNER_TEMP/release.jks" | tr -d ' ')"
           if [ "${KEYSTORE_BYTES:-0}" -lt 512 ]; then
             fail "KEYSTORE_BASE64 decoded to ${KEYSTORE_BYTES} bytes; expected a JKS of a few kilobytes"
           fi
-          if ! keytool -list -v -keystore android/release.jks \
+          # Stage 1: the store password alone. A failure here means the
+          # password (or the keystore itself) is wrong, not the alias.
+          if ! keytool -list -keystore "$RUNNER_TEMP/release.jks" \
+              -storepass "$KEYSTORE_STORE_PASSWORD" \
+              > /dev/null 2> "$RUNNER_TEMP/keystore.err"; then
+            echo "::error title=RELEASE_SIGNING::KEYSTORE_STORE_PASSWORD does not open this KEYSTORE_BASE64"
+            tail -3 "$RUNNER_TEMP/keystore.err" 2>/dev/null || true
+            exit 1
+          fi
+          # Stage 2: the alias. Alias names are not secret, so the available
+          # ones are listed to make a typo obvious.
+          if ! keytool -list -v -keystore "$RUNNER_TEMP/release.jks" \
               -storepass "$KEYSTORE_STORE_PASSWORD" \
               -alias "$KEYSTORE_KEY_ALIAS" \
               > "$RUNNER_TEMP/keystore.txt" 2> "$RUNNER_TEMP/keystore.err"; then
-            echo "::error title=RELEASE_SIGNING::keytool could not open the keystore with KEYSTORE_KEY_ALIAS and KEYSTORE_STORE_PASSWORD"
-            # The tail is keytool's own diagnostic; it never echoes the password.
-            tail -3 "$RUNNER_TEMP/keystore.err" 2>/dev/null || true
+            echo "::error title=RELEASE_SIGNING::KEYSTORE_KEY_ALIAS has no entry named '${KEYSTORE_KEY_ALIAS}' in this keystore"
+            echo "Aliases present in the keystore:"
+            keytool -list -keystore "$RUNNER_TEMP/release.jks" \
+              -storepass "$KEYSTORE_STORE_PASSWORD" 2>/dev/null \
+              | sed -n 's/^\(.*\),.*PrivateKeyEntry.*/  - \1/p' || true
+            tail -2 "$RUNNER_TEMP/keystore.err" 2>/dev/null || true
             exit 1
           fi
           FINGERPRINT="$(grep -m1 'SHA256:' "$RUNNER_TEMP/keystore.txt" \
@@ -520,6 +545,23 @@ jobs:
           if [ "$ACTUAL_CERT" != "$RELEASE_CERT_SHA256" ]; then
             fail "the keystore certificate is ${ACTUAL_CERT}, expected ${RELEASE_CERT_SHA256}"
           fi
+          # Stage 3: the key password, proven by an export attempt to /dev/null.
+          if ! keytool -importkeystore -noprompt \
+              -srckeystore "$RUNNER_TEMP/release.jks" \
+              -srcstorepass "$KEYSTORE_STORE_PASSWORD" \
+              -srcalias "$KEYSTORE_KEY_ALIAS" \
+              -srckeypass "$KEYSTORE_KEY_PASSWORD" \
+              -destkeystore "$RUNNER_TEMP/probe.p12" \
+              -deststoretype PKCS12 -deststorepass probe-only \
+              -destkeypass probe-only > /dev/null 2> "$RUNNER_TEMP/key.err"; then
+            echo "::error title=RELEASE_SIGNING::KEYSTORE_KEY_PASSWORD does not unlock the key inside KEYSTORE_KEY_ALIAS"
+            tail -3 "$RUNNER_TEMP/key.err" 2>/dev/null || true
+            exit 1
+          fi
+          rm -f "$RUNNER_TEMP/probe.p12" "$RUNNER_TEMP/keystore.err" \
+            "$RUNNER_TEMP/key.err"
+          mkdir -p android
+          cp "$RUNNER_TEMP/release.jks" android/release.jks
           {
             echo "storePassword=${KEYSTORE_STORE_PASSWORD}"
             echo "keyPassword=${KEYSTORE_KEY_PASSWORD}"

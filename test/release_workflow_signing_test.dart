@@ -99,8 +99,18 @@ void main() {
       // No debug-key fallback may survive in CI: the old warning is gone and
       // the step now stops with an error.
       expect(ci, isNot(contains('building with the debug key')));
-      expect(ci, contains('missing repository secrets:'));
+      expect(ci, contains('is empty or missing'));
       expect(ci, contains('exit 1'));
+    });
+
+    test('the CI signing step names which credential is wrong', () {
+      // A keystore that cannot be opened must say why, without printing
+      // anything secret and without dying silently under `set -e`.
+      expect(ci, contains('KEYSTORE_STORE_PASSWORD does not open'));
+      expect(ci, contains('KEYSTORE_KEY_ALIAS has no entry named'));
+      expect(ci, contains('KEYSTORE_KEY_PASSWORD does not unlock'));
+      // Pasted secrets often carry blank lines; they are trimmed, not fatal.
+      expect(ci, contains('had surrounding whitespace; trimmed'));
     });
 
     test('the CI APK is built with requireReleaseSigning and checked', () {
