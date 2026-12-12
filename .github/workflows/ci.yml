@@ -483,6 +483,11 @@ jobs:
           EXPECTED_KEYSTORE_SHA256: ${{ env.RELEASE_KEYSTORE_SHA256 }}
         run: bash tools/configure_release_signing.sh android
       - name: Build the release APK
+        env:
+          # Belt and braces: Gradle reads this even if a flag is ever dropped
+          # from the command line below, so a debug-signed package is
+          # impossible on a runner.
+          ORG_GRADLE_PROJECT_requireReleaseSigning: 'true'
         run: |
           set +e
           # Two bounded attempts: hosted runners occasionally crash the

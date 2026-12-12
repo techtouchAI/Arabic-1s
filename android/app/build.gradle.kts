@@ -35,11 +35,18 @@ val keystoreComplete = hasReleaseKeystore &&
     requiredKeystoreKeys.all { !keystoreProperties.getProperty(it).isNullOrBlank() }
 val keystoreUsable = keystoreComplete && keystoreStoreFile?.exists() == true
 
-// Set by the packaging workflows (`-PrequireReleaseSigning=true`). A local
-// `flutter build apk` stays installable with the debug key for evaluation;
-// a published package must never be built that way.
-val requireReleaseSigning =
-    (project.findProperty("requireReleaseSigning") as String?)?.toBoolean() ?: false
+// Set by the packaging workflows. Both forms are honoured so the guard cannot
+// be skipped by how a build is launched: `-PrequireReleaseSigning=true` and the
+// environment variable `ORG_GRADLE_PROJECT_requireReleaseSigning=true`.
+// A local `flutter build apk` stays installable with the debug key for
+// evaluation; a published package must never be built that way.
+val requireReleaseSigningValue =
+    (project.findProperty("requireReleaseSigning") as String?)
+        ?: System.getenv("ORG_GRADLE_PROJECT_requireReleaseSigning")
+val requireReleaseSigning = requireReleaseSigningValue
+    ?.trim()
+    ?.lowercase()
+    ?.let { it == "true" || it == "1" || it == "yes" } ?: false
 
 if (requireReleaseSigning && !keystoreUsable) {
     throw GradleException(

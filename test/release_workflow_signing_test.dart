@@ -123,6 +123,11 @@ void main() {
 
     test('the CI APK is built with requireReleaseSigning and checked', () {
       expect(ci, contains('-PrequireReleaseSigning=true'));
+      // The switch also travels as an environment variable, so dropping the
+      // flag from a command line can never yield a debug-signed package.
+      expect(ci, contains('ORG_GRADLE_PROJECT_requireReleaseSigning'));
+      expect(release, contains('ORG_GRADLE_PROJECT_requireReleaseSigning'));
+      expect(gradle, contains('System.getenv("ORG_GRADLE_PROJECT_requireReleaseSigning")'));
       // The packaged APK's certificate is compared with the permanent one.
       expect(ci, contains('apksigner'));
       expect(ci, contains('RELEASE_CERT_SHA256'));
