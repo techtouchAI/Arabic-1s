@@ -474,41 +474,60 @@ jobs:
           KEYSTORE_KEY_PASSWORD: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
           KEYSTORE_KEY_ALIAS: ${{ secrets.KEYSTORE_KEY_ALIAS }}
         run: |
-          set -euo pipefail
+          # Every failure below reports one exact reason as an ::error
+          # annotation (never a secret value), so a red X in the UI is
+          # actionable without reading the raw log.
+          set -uo pipefail
+          fail() {
+            echo "::error title=RELEASE_SIGNING::$1"
+            exit 1
+          }
           missing=""
           for name in KEYSTORE_BASE64 KEYSTORE_STORE_PASSWORD \
                       KEYSTORE_KEY_PASSWORD KEYSTORE_KEY_ALIAS; do
             if [ -z "${!name:-}" ]; then missing="$missing $name"; fi
           done
           if [ -n "$missing" ]; then
-            echo "::error title=RELEASE_SIGNING::missing repository secrets:${missing}"
-            echo "An APK signed with any other key cannot be installed over an"
-            echo "existing copy, so this run stops instead of building one."
+            fail "missing repository secrets:${missing}"
+          fi
+          # Pasted secrets often carry line breaks or padding spaces; base64
+          # ignores neither in every tool, so normalise before decoding.
+          NORMALIZED_B64="$(printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n\t ')"
+          if ! printf '%s' "$NORMALIZED_B64" | base64 -d > "$RUNNER_TEMP/release.jks" 2>/dev/null; then
+            fail "KEYSTORE_BASE64 is not valid base64"
+          fi
+          mkdir -p android
+          cp "$RUNNER_TEMP/release.jks" android/release.jks
+          KEYSTORE_BYTES="$(wc -c < android/release.jks | tr -d ' ')"
+          if [ "${KEYSTORE_BYTES:-0}" -lt 512 ]; then
+            fail "KEYSTORE_BASE64 decoded to ${KEYSTORE_BYTES} bytes; expected a JKS of a few kilobytes"
+          fi
+          if ! keytool -list -v -keystore android/release.jks \
+              -storepass "$KEYSTORE_STORE_PASSWORD" \
+              -alias "$KEYSTORE_KEY_ALIAS" \
+              > "$RUNNER_TEMP/keystore.txt" 2> "$RUNNER_TEMP/keystore.err"; then
+            echo "::error title=RELEASE_SIGNING::keytool could not open the keystore with KEYSTORE_KEY_ALIAS and KEYSTORE_STORE_PASSWORD"
+            # The tail is keytool's own diagnostic; it never echoes the password.
+            tail -3 "$RUNNER_TEMP/keystore.err" 2>/dev/null || true
             exit 1
           fi
-          echo "$KEYSTORE_BASE64" | base64 -d > android/release.jks
+          FINGERPRINT="$(grep -m1 'SHA256:' "$RUNNER_TEMP/keystore.txt" \
+            | tr -d ' ' | cut -d: -f2- || true)"
+          if [ -z "$FINGERPRINT" ]; then
+            fail "the keystore has no readable SHA-256 fingerprint"
+          fi
+          ACTUAL_CERT="$(printf '%s' "$FINGERPRINT" | tr -d ':' | tr 'a-f' 'A-F')"
+          if [ "$ACTUAL_CERT" != "$RELEASE_CERT_SHA256" ]; then
+            fail "the keystore certificate is ${ACTUAL_CERT}, expected ${RELEASE_CERT_SHA256}"
+          fi
           {
             echo "storePassword=${KEYSTORE_STORE_PASSWORD}"
             echo "keyPassword=${KEYSTORE_KEY_PASSWORD}"
             echo "keyAlias=${KEYSTORE_KEY_ALIAS}"
             echo "storeFile=release.jks"
           } > android/key.properties
-          # Prove the secret really holds the permanent key before building.
-          FINGERPRINT="$(keytool -list -v -keystore android/release.jks \
-            -storepass "$KEYSTORE_STORE_PASSWORD" \
-            -alias "$KEYSTORE_KEY_ALIAS" 2>/dev/null \
-            | grep -m1 'SHA256:' | tr -d ' ' | cut -d: -f2-)"
-          if [ -z "$FINGERPRINT" ]; then
-            echo "::error title=RELEASE_SIGNING::the keystore has no readable SHA-256 fingerprint"
-            exit 1
-          fi
-          NORMALIZED="$(echo "$FINGERPRINT" | tr -d ':' | tr 'a-f' 'A-F')"
-          if [ "$NORMALIZED" != "$RELEASE_CERT_SHA256" ]; then
-            echo "::error title=RELEASE_SIGNING::the keystore is ${NORMALIZED}, expected ${RELEASE_CERT_SHA256}"
-            exit 1
-          fi
-          echo "::notice title=RELEASE_CERT_SHA256::${NORMALIZED}"
-          echo "::notice::CI APK will be signed with the permanent keystore"
+          echo "::notice title=RELEASE_CERT_SHA256::${ACTUAL_CERT}"
+          echo "::notice::APK will be signed with the permanent keystore"
       - name: Build the release APK
         run: |
           set +e
