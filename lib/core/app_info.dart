@@ -14,8 +14,11 @@
 /// the first stamped build; `tools/bump_version.py` keeps them equal to
 /// `pubspec.yaml`, and `test/app_version_test.dart` fails if they drift.
 ///
-/// The app never reaches over the network: [releasesUrl] and
-/// [allReleasesUrl] are handed to the platform browser on a tap.
+/// The app is self-contained: nothing here names the distribution source and
+/// no download page is exposed to the user. Updates arrive through the in-app
+/// updater, which talks to the release service privately (see
+/// `data/local/release_update_service.dart`). A regression test fails if a
+/// repository URL ever reaches the interface again.
 library;
 
 abstract final class AppInfo {
@@ -32,14 +35,6 @@ abstract final class AppInfo {
   /// Release tag of this build, e.g. `bayan-v1.0.0`.
   static const String tag =
       String.fromEnvironment('APP_VERSION_TAG', defaultValue: 'bayan-v1.0.0');
-
-  /// The page that always lists the newest release and its downloads.
-  static const String releasesUrl =
-      'https://github.com/techtouchAI/Arabic-1s/releases/latest';
-
-  /// Every published release, for someone who needs an older build.
-  static const String allReleasesUrl =
-      'https://github.com/techtouchAI/Arabic-1s/releases';
 
   /// `1.0.0+1` — the same notation `flutter build` prints for the build.
   static String get fullVersion => '$version+$buildNumber';

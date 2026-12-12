@@ -2,9 +2,11 @@
 /// packages to the file manager / default application.
 ///
 /// Android only shows the system installer dialog when the app holds the
-/// «تثبيت تطبيقات غير معروفة» permission for this app; when it is missing the
-/// system settings screen for this app is opened so the teacher can grant it,
-/// and the same button then retries the install.
+/// «تثبيت تطبيقات غير معروفة» permission for this app — and that switch is
+/// greyed out unless the manifest declares `REQUEST_INSTALL_PACKAGES`. When the
+/// permission is missing the system settings screen for this app is opened so
+/// the teacher can grant it, and the same button then retries the install
+/// without downloading again.
 library;
 
 import 'dart:io';
@@ -22,7 +24,8 @@ abstract class UpdateInstaller {
   Future<bool> canInstallPackages();
 
   /// Opens the system screen that grants this app the install permission.
-  Future<void> openInstallPermissionSettings();
+  /// Resolves false when no such screen exists on this build.
+  Future<bool> openInstallPermissionSettings();
 
   /// Starts the system installer for [package]; resolves false when the
   /// system refused (e.g. the permission was revoked after the check).
@@ -57,15 +60,19 @@ class PlatformUpdateInstaller implements UpdateInstaller {
   }
 
   @override
-  Future<void> openInstallPermissionSettings() async {
-    if (!supportsInAppInstall) return;
+  Future<bool> openInstallPermissionSettings() async {
+    if (!supportsInAppInstall) return false;
     try {
-      await channel.invokeMethod<void>('openInstallPermissionSettings');
+      final bool? opened = await channel.invokeMethod<bool>(
+        'openInstallPermissionSettings',
+      );
+      return opened ?? false;
     } on PlatformException catch (error) {
       debugPrint('[update] openInstallPermissionSettings failed: '
           '${error.message}');
+      return false;
     } on MissingPluginException {
-      // Nothing to open; the caller's message still points at the settings.
+      return false;
     }
   }
 
@@ -116,6 +123,10 @@ class RecordingUpdateInstaller implements UpdateInstaller {
   /// granting the permission in the system settings.
   bool permissionGranted;
 
+  /// Whether the platform could open a settings page; set it to false to
+  /// simulate a device without the per-app page.
+  bool permissionSettingsAvailable = true;
+
   final List<File> installed = <File>[];
   final List<File> opened = <File>[];
   int permissionSettingsOpened = 0;
@@ -124,8 +135,9 @@ class RecordingUpdateInstaller implements UpdateInstaller {
   Future<bool> canInstallPackages() async => permissionGranted;
 
   @override
-  Future<void> openInstallPermissionSettings() async {
+  Future<bool> openInstallPermissionSettings() async {
     permissionSettingsOpened++;
+    return permissionSettingsAvailable;
   }
 
   @override

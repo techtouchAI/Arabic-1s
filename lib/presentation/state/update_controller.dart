@@ -29,7 +29,8 @@ enum UpdateStatus {
   /// Checked: a newer release exists.
   updateAvailable,
 
-  /// The check failed (offline, GitHub unreachable, malformed answer).
+  /// The check failed (offline, release service unreachable, malformed
+  /// answer).
   failed,
 
   /// The package is being downloaded; see [UpdateController.progress].
@@ -41,6 +42,10 @@ enum UpdateStatus {
   /// The download or the install hand-off failed; see
   /// [UpdateController.message].
   downloadFailed,
+
+  /// Android has not yet granted this app «تثبيت تطبيقات غير معروفة»; the
+  /// package is on disk and the install retries once it is granted.
+  installPermissionRequired,
 }
 
 /// Result of asking the system to install the downloaded package.
@@ -55,7 +60,8 @@ enum InstallOutcome {
   /// settings screen for this app was opened instead.
   permissionRequired,
 
-  /// The platform refused; fall back to the release page.
+  /// The platform refused to start the installer; the package stays on disk
+  /// so the same button can retry.
   failed,
 }
 
@@ -145,7 +151,29 @@ class UpdateController extends ChangeNotifier {
   bool get hasUpdate => _status == UpdateStatus.updateAvailable ||
       _status == UpdateStatus.downloading ||
       _status == UpdateStatus.readyToInstall ||
-      _status == UpdateStatus.downloadFailed;
+      _status == UpdateStatus.downloadFailed ||
+      _status == UpdateStatus.installPermissionRequired;
+
+  /// True while the app is waiting for the teacher to allow installs.
+  bool get awaitingInstallPermission =>
+      _status == UpdateStatus.installPermissionRequired;
+
+  /// Opens the Android page that grants this app «تثبيت تطبيقات غير معروفة».
+  ///
+  /// Exposed for the dialog's «فتح إعداد الصلاحية» so a teacher who dismissed
+  /// the system screen can reach it again without restarting.
+  Future<bool> openInstallPermissionSettings() async {
+    if (!isAndroid) return false;
+    final bool opened = await _installer.openInstallPermissionSettings();
+    if (!opened && !_disposed) {
+      _setStatus(
+        UpdateStatus.installPermissionRequired,
+        message: 'لم يُعثر على شاشة الصلاحية على هذا الجهاز. افتحها من '
+            'إعدادات الجهاز ← التطبيقات ← بيان ← تثبيت تطبيقات غير معروفة.',
+      );
+    }
+    return opened;
+  }
 
   /// Runs one check; concurrent callers share the in-flight request, so the
   /// start-up dialog and the settings card never race for the network.
@@ -208,7 +236,7 @@ class UpdateController extends ChangeNotifier {
       _setStatus(
         UpdateStatus.downloadFailed,
         message: 'هذه النسخة لا تتضمن حزمة لهذا الجهاز. '
-            'افتح صفحة الإصدار للتنزيل مباشرة.',
+            'أعد المحاولة لاحقاً أو تواصل مع المطوّر من «معلومات المطوّر».',
       );
       return false;
     }
@@ -266,12 +294,24 @@ class UpdateController extends ChangeNotifier {
       return opened ? InstallOutcome.openedWithSystem : InstallOutcome.failed;
     }
     if (!await _installer.canInstallPackages()) {
+      // Keep the downloaded package and tell the UI exactly what to do: the
+      // teacher flips «السماح من هذا المصدر» / «تثبيت تطبيقات غير معروفة»
+      // in the system screen, comes back, and the same button installs.
+      _setStatus(
+        UpdateStatus.installPermissionRequired,
+        message: 'لم يُمنح بيان صلاحية «تثبيت تطبيقات غير معروفة» بعد.',
+      );
       await _installer.openInstallPermissionSettings();
-      _setStatus(UpdateStatus.readyToInstall);
       return InstallOutcome.permissionRequired;
     }
     final bool started = await _installer.installPackage(file);
-    _setStatus(UpdateStatus.readyToInstall);
+    _setStatus(
+      UpdateStatus.readyToInstall,
+      message: started
+          ? null
+          : 'لم يفتح النظام نافذة التثبيت. تأكد من السماح بالصلاحية ثم أعد '
+              'المحاولة.',
+    );
     return started ? InstallOutcome.installerOpened : InstallOutcome.failed;
   }
 

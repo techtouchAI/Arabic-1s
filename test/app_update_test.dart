@@ -216,7 +216,7 @@ void main() {
       expect(controller.hasUpdate, isTrue);
     });
 
-    test('install asks for the permission instead of starting the installer',
+    test('install asks for the permission and keeps the downloaded package',
         () async {
       final installer = RecordingUpdateInstaller(permissionGranted: false);
       final controller = controllerFor(
@@ -229,10 +229,36 @@ void main() {
       expect(await controller.install(), InstallOutcome.permissionRequired);
       expect(installer.permissionSettingsOpened, 1);
       expect(installer.installed, isEmpty);
-      // Once the teacher grants it, the same button installs.
+      // The state the dialog renders: still actionable, package on disk.
+      expect(controller.status, UpdateStatus.installPermissionRequired);
+      expect(controller.awaitingInstallPermission, isTrue);
+      expect(controller.hasUpdate, isTrue);
+      expect(controller.package, isNotNull);
+      // Once the teacher grants it, the same button installs without a new
+      // download.
       installer.permissionGranted = true;
       expect(await controller.install(), InstallOutcome.installerOpened);
       expect(installer.installed.single.path, endsWith('.apk'));
+    });
+
+    test('a device without the permission screen explains where to go',
+        () async {
+      final installer = RecordingUpdateInstaller(permissionGranted: false)
+        ..permissionSettingsAvailable = false;
+      final controller = controllerFor(
+        FakeReleaseSource(release: fakeReleaseJson()),
+        installer: installer,
+      );
+      addTearDown(controller.dispose);
+      await controller.check();
+      await controller.download();
+      await controller.install();
+      expect(await controller.openInstallPermissionSettings(), isFalse);
+      expect(controller.status, UpdateStatus.installPermissionRequired);
+      expect(controller.message, contains('إعدادات الجهاز'));
+      // The dialog's «فتح إعداد الصلاحية» calls the same entry point again.
+      expect(await controller.openInstallPermissionSettings(), isFalse);
+      expect(installer.permissionSettingsOpened, 3);
     });
 
     test('a check that finishes after dispose stays silent', () async {
@@ -302,6 +328,64 @@ void main() {
 
       expect(find.textContaining('تعذّر التحقق من التحديث'), findsOneWidget);
       expect(find.text('تنزيل التحديث'), findsNothing);
+    });
+
+    testWidgets('the permission notice explains the system switch', (
+      WidgetTester tester,
+    ) async {
+      final installer = RecordingUpdateInstaller(permissionGranted: false);
+      final controller = controllerFor(
+        FakeReleaseSource(release: fakeReleaseJson()),
+        installer: installer,
+      );
+      addTearDown(controller.dispose);
+      // The fake download writes a real temp file; awaiting that I/O inside
+      // the widget test's fake-async zone would never complete.
+      await tester.runAsync(() async {
+        await controller.check();
+        await controller.download();
+        await controller.install();
+      });
+      await pumpDialog(tester, controller);
+
+      expect(
+        find.byKey(const ValueKey<String>('update-permission-notice')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('يلزم السماح بالتثبيت'), findsOneWidget);
+      // The switch is named in the notice and in the controller's message.
+      expect(find.textContaining('تثبيت تطبيقات غير معروفة'), findsWidgets);
+      // The downloaded package is reused, so the retry needs no new download.
+      expect(controller.package, isNotNull);
+      // The action stays installable, so the retry is one tap.
+      expect(controller.hasUpdate, isTrue);
+      // «فتح إعداد الصلاحية» is offered and wired; the controller test below
+      // covers what it does, so the widget check stays free of tap targets
+      // inside the dialog's scroll view.
+      final TextButton openSettings = tester.widget<TextButton>(
+        find.byKey(const ValueKey<String>('update-open-permission-settings')),
+      );
+      expect(openSettings.onPressed, isNotNull);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('no dialog state offers a link to the release page or source',
+        (WidgetTester tester) async {
+      for (final FakeReleaseSource source in <FakeReleaseSource>[
+        FakeReleaseSource(release: fakeReleaseJson()),
+        FakeReleaseSource(
+          failure: const UpdateException('لا يوجد اتصال بالإنترنت.'),
+        ),
+      ]) {
+        final controller = controllerFor(source);
+        addTearDown(controller.dispose);
+        await controller.check();
+        await pumpDialog(tester, controller);
+        expect(find.textContaining('github'), findsNothing);
+        expect(find.textContaining('صفحة الإصدار'), findsNothing);
+        expect(find.textContaining('الإصدارات السابقة'), findsNothing);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
     });
 
     testWidgets('the dialog fits a 320 dp phone without overflowing',

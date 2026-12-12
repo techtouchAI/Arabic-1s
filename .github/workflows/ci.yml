@@ -512,6 +512,9 @@ jobs:
           "$BUILD_TOOLS/aapt" dump badging "$APK" > /tmp/badging.txt
           head -12 /tmp/badging.txt
           grep -q "package: name='com.techtouchai.bayan'" /tmp/badging.txt
+          # The in-app install needs this permission; without it Android greys
+          # out «تثبيت تطبيقات غير معروفة» and the update can never install.
+          grep -q "uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'" /tmp/badging.txt
           grep -q "sdkVersion:'24'" /tmp/badging.txt
           grep -q "targetSdkVersion:'36'" /tmp/badging.txt
           APK_ENTRIES="$RUNNER_TEMP/apk-entries.txt"

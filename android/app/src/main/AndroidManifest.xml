@@ -3,6 +3,10 @@
          the package only when the teacher taps the update button. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- Required since Android 7.1 to start the package installer at all, and
+         since Android 8 the per-app «تثبيت تطبيقات غير معروفة» switch is
+         greyed out (non-interactive) for an app that does not declare it. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
 
     <application
         android:label="بيان — اللغة العربية"

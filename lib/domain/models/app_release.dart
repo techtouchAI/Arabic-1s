@@ -101,7 +101,9 @@ class AppRelease {
   /// Release notes (markdown), shown as plain text in the dialog.
   final String notes;
 
-  /// `https://github.com/.../releases/tag/<tag>`.
+  /// The release page the API reports. It is parsed and kept for diagnostics
+  /// only: no screen ever shows or opens it, so the app never redirects the
+  /// user to the project's source or downloads page.
   final String pageUrl;
 
   /// Direct APK asset link, when the release carries one.
@@ -117,7 +119,8 @@ class AppRelease {
   String get fullVersion => version.fullVersion;
 
   /// The download link for [android] builds, or null when the release has no
-  /// APK. Callers fall back to [pageUrl] so the user can still reach it.
+  /// APK. When null the app tells the user to retry later instead of sending
+  /// them to an external page.
   String? downloadUrl({required bool android}) =>
       android ? androidUrl : windowsUrl;
 
