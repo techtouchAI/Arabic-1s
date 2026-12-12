@@ -109,8 +109,11 @@ void main() {
       expect(ci, contains('KEYSTORE_STORE_PASSWORD does not open'));
       expect(ci, contains('KEYSTORE_KEY_ALIAS has no entry named'));
       expect(ci, contains('KEYSTORE_KEY_PASSWORD does not unlock'));
-      // Pasted secrets often carry blank lines; they are trimmed, not fatal.
-      expect(ci, contains('had surrounding whitespace; trimmed'));
+      // Pasted secrets often carry blank lines or invisible characters
+      // (NBSP/RLM from an Arabic clipboard); they are trimmed, not fatal.
+      expect(ci, contains('had whitespace or invisible characters; trimmed'));
+      expect(ci, contains('342\200\217'));
+      expect(release, contains('342\200\217'));
       // And the run says whether the secret is even the permanent keystore,
       // which separates a wrong file from a wrong password.
       expect(ci, contains('RELEASE_KEYSTORE_SHA256'));

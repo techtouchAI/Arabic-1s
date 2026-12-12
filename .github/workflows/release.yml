@@ -197,7 +197,19 @@ jobs:
             echo "over an existing copy, so this run stops instead of shipping it."
             exit 1
           fi
-          echo "$KEYSTORE_BASE64" | base64 -d > android/release.jks
+          # The same normalisation as ci.yml: pasted secrets may carry line
+          # breaks or invisible characters, which are never part of the value.
+          trim() {
+            printf '%s' "$1" \
+              | tr -d '\r\n' \
+              | tr -d '\302\240\342\200\213\342\200\214\342\200\215\342\200\216\342\200\217\357\273\277\342\201\240' \
+              | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//'
+          }
+          KEYSTORE_BASE64="$(trim "$KEYSTORE_BASE64" | tr -d '\t ')"
+          KEYSTORE_STORE_PASSWORD="$(trim "$KEYSTORE_STORE_PASSWORD")"
+          KEYSTORE_KEY_PASSWORD="$(trim "$KEYSTORE_KEY_PASSWORD")"
+          KEYSTORE_KEY_ALIAS="$(trim "$KEYSTORE_KEY_ALIAS")"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/release.jks
           {
             echo "storePassword=${KEYSTORE_STORE_PASSWORD}"
             echo "keyPassword=${KEYSTORE_KEY_PASSWORD}"
