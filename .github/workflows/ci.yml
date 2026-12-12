@@ -495,6 +495,10 @@ jobs:
           # SDK component install) on a tree that builds green elsewhere.
           # A deterministic code error fails both attempts and still
           # reports through ci_report.
+          #
+          # The signing script always writes release.jks + key.properties
+          # before this step runs, so a failure here is a real build error and
+          # is reported with its tail instead of only an exit code.
           status=1
           for attempt in 1 2; do
             if [ "$attempt" -gt 1 ]; then
@@ -514,6 +518,8 @@ jobs:
           done
           if [ "$status" -ne 0 ]; then
             python3 tools/ci_report.py log "$RUNNER_TEMP/apk-build.log"
+            echo "::error title=APK_BUILD::flutter build apk failed after $attempt attempt(s); see the tail below"
+            tail -40 "$RUNNER_TEMP/apk-build.log" 2>/dev/null || true
           fi
           exit $status
       - name: Verify the packaged APK
