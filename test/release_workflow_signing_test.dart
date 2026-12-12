@@ -163,6 +163,11 @@ void main() {
         expect(gradle, contains('"$field"'));
       }
       expect(gradle, contains('keystoreComplete'));
+      // Gradle must find key.properties wherever the signing script wrote it,
+      // and resolve storeFile to the file that actually exists.
+      expect(gradle, contains('keystoreCandidateFiles'));
+      expect(gradle, contains('rootProject.projectDir, "app/key.properties"'));
+      expect(gradle, contains('File(rootProject.projectDir, declared)'));
     });
   });
 

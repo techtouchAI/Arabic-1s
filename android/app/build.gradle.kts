@@ -17,14 +17,35 @@ plugins {
 // property below makes such a build fail instead of silently using the debug
 // key.
 val keystoreProperties = Properties()
-val keystorePropertiesFile = rootProject.file("key.properties")
-val hasReleaseKeystore = keystorePropertiesFile.exists()
+
+// Gradle resolves a project-relative file against the project that declares it,
+// and Flutter's wrapper may build the `app` project directly. Look in every
+// documented location, in a fixed order, so the packaging scripts cannot write
+// the file somewhere this build never reads.
+val keystoreCandidateFiles = listOf(
+    rootProject.file("key.properties"),
+    project.file("key.properties"),
+    File(rootProject.projectDir, "app/key.properties"),
+)
+val keystorePropertiesFile = keystoreCandidateFiles.firstOrNull { it.exists() }
+val hasReleaseKeystore = keystorePropertiesFile != null
 if (hasReleaseKeystore) {
-    FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+    FileInputStream(keystorePropertiesFile!!).use { keystoreProperties.load(it) }
+    logger.info("release signing: using ${keystorePropertiesFile.absolutePath}")
 }
 
+// `storeFile` may be absolute, relative to the app project (Gradle's default
+// reading of `file(...)`) or relative to the properties file that declares it.
+// Resolving all three keeps a generated key.properties working regardless of
+// which directory the packaging script wrote it from.
 val keystoreStoreFile: File? = if (hasReleaseKeystore) {
-    file(keystoreProperties.getProperty("storeFile") ?: "")
+    val declared = keystoreProperties.getProperty("storeFile") ?: ""
+    listOf(
+        file(declared),
+        File(rootProject.projectDir, declared),
+        File(keystorePropertiesFile!!.parentFile, declared),
+        File(rootProject.projectDir, "app/$declared"),
+    ).firstOrNull { declared.isNotBlank() && it.exists() }
 } else {
     null
 }
@@ -49,12 +70,18 @@ val requireReleaseSigning = requireReleaseSigningValue
     ?.let { it == "true" || it == "1" || it == "yes" } ?: false
 
 if (requireReleaseSigning && !keystoreUsable) {
+    val lookedFor = keystoreCandidateFiles.joinToString("; ") {
+        "${it.absolutePath} (${if (it.exists()) "found" else "missing"})"
+    }
+    val missingKeys = requiredKeystoreKeys.filter {
+        keystoreProperties.getProperty(it).isNullOrBlank()
+    }
     throw GradleException(
-        "requireReleaseSigning=true but no usable android/key.properties + keystore " +
-            "was found (all four fields are required: " +
-            requiredKeystoreKeys.joinToString(", ") +
-            "). Providing an unsigned/debug-signed release would break the " +
-            "update path of every installed copy, so the build stops here."
+        "requireReleaseSigning=true but the release keystore is not usable. " +
+            "Looked for: ${lookedFor}. Missing fields: " +
+            "${missingKeys.ifEmpty { listOf("none") }.joinToString(", ")}. " +
+            "Providing an unsigned/debug-signed release would break the update " +
+            "path of every installed copy, so the build stops here."
     )
 }
 

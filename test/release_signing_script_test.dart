@@ -30,7 +30,9 @@ void main() {
   });
 
   /// Runs the signing script in a fresh directory with [env] supplied.
-  ({int code, String out, bool configured}) run(Map<String, String> env) {
+  ({int code, String out, bool configured, String outDir}) run(
+    Map<String, String> env,
+  ) {
     final Directory dir = Directory.systemTemp.createTempSync('bayan_sign');
     addTearDown(() => dir.deleteSync(recursive: true));
     final ProcessResult result = Process.runSync(
@@ -40,7 +42,8 @@ void main() {
       environment: <String, String>{
         ...Platform.environment,
         if (javaBin != null) 'JAVA_HOME': javaBin!,
-        if (javaBin != null) 'PATH': '${javaBin!}:${Platform.environment['PATH']}',
+        if (javaBin != null)
+          'PATH': '${javaBin!}:${Platform.environment['PATH']}',
         ...env,
       },
     );
@@ -49,6 +52,7 @@ void main() {
       code: result.exitCode,
       out: out,
       configured: File('${dir.path}/out/key.properties').existsSync(),
+      outDir: '${dir.path}/out',
     );
   }
 
@@ -111,6 +115,23 @@ void main() {
       expect(result.out, contains(certSha256));
       // The certificate fingerprint, never the passwords, may be printed.
       expect(result.out, isNot(contains('storePassword=Arabic')));
+    });
+
+    test('writes an absolute storeFile that points at the real keystore', () {
+      final result = run(secrets());
+      expect(result.code, 0, reason: result.out);
+      final String properties =
+          File('${result.outDir}/key.properties').readAsStringSync();
+      final String storeFile = RegExp(r'^storeFile=(.*)$', multiLine: true)
+          .firstMatch(properties)!
+          .group(1)!
+          .trim();
+      // Gradle resolves a bare `release.jks` against the app project, which is
+      // not where the file is written, so the path must be absolute.
+      expect(File(storeFile).isAbsolute, isTrue);
+      expect(File(storeFile).existsSync(), isTrue);
+      expect(File(storeFile).lengthSync(), greaterThan(512));
+      expect(properties, contains('keyAlias=Arabic-1s-id88'));
     });
 
     test('a missing secret stops instead of building an unsigned package', () {
@@ -255,7 +276,8 @@ String _sha256Hex(List<int> bytes) {
           message[chunk + i * 4 + 3];
     }
     for (int i = 16; i < 64; i++) {
-      final int s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
+      final int s0 =
+          rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >> 3);
       final int s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >> 10);
       w[i] = (w[i - 16] + s0 + w[i - 7] + s1) & 0xffffffff;
     }

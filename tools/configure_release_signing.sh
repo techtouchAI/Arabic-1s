@@ -236,13 +236,17 @@ fi
 
 mkdir -p "$OUT_DIR"
 cp "$WORK_DIR/release.jks" "$OUT_DIR/release.jks"
+# Absolute path: Gradle resolves a bare name against the app project, which is
+# not where the file is written. Gradle also accepts the relative forms, but an
+# absolute path removes the ambiguity for good.
+OUT_DIR_ABS="$(cd "$OUT_DIR" && pwd)"
 # `key.properties` holds exactly the credentials proven above, so Gradle signs
 # with the values that were verified rather than the raw secrets.
 {
   echo "storePassword=${KEYSTORE_STORE_PASSWORD}"
   echo "keyPassword=${KEYSTORE_KEY_PASSWORD}"
   echo "keyAlias=${KEYSTORE_KEY_ALIAS}"
-  echo "storeFile=release.jks"
+  echo "storeFile=${OUT_DIR_ABS}/release.jks"
 } > "$OUT_DIR/key.properties"
 
 echo "::notice title=RELEASE_CERT_SHA256::${ACTUAL_CERT}"
