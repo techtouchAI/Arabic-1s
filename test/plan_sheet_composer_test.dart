@@ -187,7 +187,7 @@ void main() {
       expect(pages, hasLength(1));
       final goalRegion = region(pages, 'specificGoal');
       final warmupRegion = region(pages, 'warmup');
-      final settings = const StudyPlanSettings();
+      const settings = StudyPlanSettings();
       final lineHeight = settings.bodyFontSize * 1.2 + settings.lineSpacing;
       expect(goalRegion.rect.height,
           lessThanOrEqualTo(2 * lineHeight + 2 * PlanSheetComposer.boxPadding + 0.1));
