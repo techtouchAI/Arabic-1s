@@ -745,7 +745,11 @@ class _Composer {
     var sourceTop = 0.0;
     var renderedLines = 0;
     while (line < metrics.length) {
-      final available = _bottom - _cursor - 2 * pad;
+      final pageLimitReached = maxPages != null && _pages.length >= maxPages - 1;
+      final reservedClosingHeight = pageLimitReached && closesSheet
+          ? gap + followingHeight
+          : 0.0;
+      final available = _bottom - _cursor - 2 * pad - reservedClosingHeight;
       var end = available <= 0
           ? line
           : paragraphPageBreak(
