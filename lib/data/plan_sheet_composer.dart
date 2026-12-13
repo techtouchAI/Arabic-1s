@@ -725,7 +725,8 @@ class _Composer {
   /// [followingHeight] of closing fields, so the break also keeps the final
   /// page from holding just a sliver of content.
   void _flowParagraph(_Shaped shaped, {double gap = 3,
-      double followingHeight = 0, bool closesSheet = false, bool boxed = false}) {
+      double followingHeight = 0, bool closesSheet = false, bool boxed = false,
+      int? maxPages}) {
     final paragraph = shaped.paragraph;
     final metrics = paragraph.computeLineMetrics();
     if (metrics.isEmpty) return;
@@ -756,6 +757,7 @@ class _Composer {
             );
       if (end == line) {
         if (_cursor > _contentTop + 0.01) {
+          if (maxPages != null && _pages.length >= maxPages - 1) return;
           _newPage();
           continue;
         }
@@ -777,7 +779,10 @@ class _Composer {
       _cursor += height + 2 * pad;
       line = end;
       sourceTop = sourceBottom;
-      if (line < metrics.length) _newPage();
+      if (line < metrics.length) {
+        if (maxPages != null && _pages.length >= maxPages - 1) return;
+        _newPage();
+      }
     }
     _cursor += gap;
   }
@@ -793,6 +798,7 @@ class _Composer {
     bool closesSheet = false,
     bool boxed = false,
     String? target,
+    int? maxPages,
   }) =>
       _within(target, () => _flowParagraph(
             _paragraph(<_Span>[_Span(value, bold: isBold, color: color)],
@@ -805,6 +811,7 @@ class _Composer {
             followingHeight: followingHeight,
             closesSheet: closesSheet,
             boxed: boxed,
+            maxPages: maxPages,
           ));
 
   // Match the sheet's 2:3 label/value columns. Each column advances on whole
@@ -1010,9 +1017,11 @@ class _Composer {
               followingHeight += _fieldHeight(item.label!, item.text) + settings.rowSpacing;
             }
           }
-          _text(block.text, gap: 6, followingHeight: followingHeight,
-              closesSheet: closesSheet,
-              boxed: true, target: block.id);
+          if (_pages.length < 2) {
+            _text(block.text, gap: 6, followingHeight: followingHeight,
+                closesSheet: closesSheet,
+                boxed: true, target: block.id, maxPages: 2);
+          }
       }
     }
     _drawInserts();
