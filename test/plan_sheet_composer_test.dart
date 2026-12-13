@@ -180,6 +180,40 @@ void main() {
       expect(gapLoose, closeTo(12, 0.01));
     });
 
+    test('specific goal and warmup respect rendered line limits without mutating source', () {
+      final longText = List<String>.filled(80, 'نص طويل لاختبار التفاف السطور.').join(' ');
+      final entry = _entry.copyWith(specificGoal: longText, warmup: longText);
+      final pages = topic(const StudyPlanSettings(), entry);
+      expect(pages, hasLength(1));
+      final goalRegion = region(pages, 'specificGoal');
+      final warmupRegion = region(pages, 'warmup');
+      const settings = StudyPlanSettings();
+      final lineHeight = settings.bodyFontSize * 1.2 + settings.lineSpacing;
+      expect(goalRegion.rect.height,
+          lessThanOrEqualTo(2 * lineHeight + 2 * PlanSheetComposer.boxPadding + 0.1));
+      expect(warmupRegion.rect.height,
+          lessThanOrEqualTo(3 * lineHeight + 2 * PlanSheetComposer.boxPadding + 0.1));
+      expect(entry.specificGoal, longText);
+      expect(entry.warmup, longText);
+    });
+
+    test('page-two content leaves room for closing fields without a sparse third page', () {
+      final long = List<String>.filled(100, 'سطر طويل من نص الدرس الكامل.').join('\n');
+      final entry = _entry.copyWith(
+        content: long,
+        aids: 'الكتاب والسبورة.',
+        homework: 'مراجعة الدرس.',
+        notes: 'ملاحظة ختامية.',
+      );
+      final pages = topic(const StudyPlanSettings(), entry);
+      expect(pages, hasLength(2));
+      for (final target in ['content', 'aids', 'homework', 'notes']) {
+        expect(pages.any((page) => page.regions.any((item) => item.target == target)), isTrue,
+            reason: '$target must remain visible');
+      }
+      expect(pages.skip(2).isEmpty, isTrue);
+    });
+
     test('long content continues on further A4 pages with continuing numbers', () {
       final long = List<String>.filled(140, 'سطر طويل من نص الدرس الكامل.').join('\n');
       final pages = PlanSheetComposer.dailyTopic(

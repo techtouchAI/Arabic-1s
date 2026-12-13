@@ -723,10 +723,11 @@ class _Composer {
   /// Each page is filled with every line that fits ([paragraphPageBreak]).
   /// When [closesSheet] is set, the paragraph is followed only by
   /// [followingHeight] of closing fields, so the break also keeps the final
-  /// page from holding just a sliver of content.
+  /// page from holding just a sliver of content. [maxLines] limits the actual
+  /// shaped lines, while [maxPages] caps this block within the sheet.
   void _flowParagraph(_Shaped shaped, {double gap = 3,
       double followingHeight = 0, bool closesSheet = false, bool boxed = false,
-      int? maxPages}) {
+      int? maxPages, int? maxLines}) {
     final paragraph = shaped.paragraph;
     final metrics = paragraph.computeLineMetrics();
     if (metrics.isEmpty) return;
@@ -742,9 +743,14 @@ class _Composer {
     final capacity = _bottom - _contentTop;
     var line = 0;
     var sourceTop = 0.0;
+    var renderedLines = 0;
     while (line < metrics.length) {
-      final available = _bottom - _cursor - 2 * pad;
-      final end = available <= 0
+      final pageLimitReached = maxPages != null && _pages.length >= maxPages - 1;
+      final reservedClosingHeight = pageLimitReached && closesSheet
+          ? gap + followingHeight
+          : 0.0;
+      final available = _bottom - _cursor - 2 * pad - reservedClosingHeight;
+      var end = available <= 0
           ? line
           : paragraphPageBreak(
               lineBottoms: bottoms,
@@ -755,6 +761,9 @@ class _Composer {
               followingHeight: closesSheet ? gap + followingHeight : 0,
               minimumTail: closesSheet ? capacity * _minimumTailFraction : 0,
             );
+      if (maxLines != null) {
+        end = math.min(end, line + maxLines - renderedLines).toInt();
+      }
       if (end == line) {
         if (_cursor > _contentTop + 0.01) {
           if (maxPages != null && _pages.length >= maxPages - 1) return;
@@ -777,8 +786,10 @@ class _Composer {
       }
       _addRegion(margin, _cursor, _width, height + 2 * pad);
       _cursor += height + 2 * pad;
+      renderedLines += end - line;
       line = end;
       sourceTop = sourceBottom;
+      if (maxLines != null && renderedLines >= maxLines) return;
       if (line < metrics.length) {
         if (maxPages != null && _pages.length >= maxPages - 1) return;
         _newPage();
@@ -853,11 +864,12 @@ class _Composer {
   /// Draws a block field as a flowing boxed paragraph: the colored title
   /// and the value share one wrapping line flow at the sheet's full width,
   /// exactly as the on-screen page shows them.
-  void _flowingField(String label, String value, {String? target}) =>
+  void _flowingField(String label, String value, {String? target, int? maxLines}) =>
       _within(target, () => _flowParagraph(
             _flowingFieldParagraph(label, value),
             gap: settings.rowSpacing,
             boxed: true,
+            maxLines: maxLines,
           ));
 
   void _field(String label, String value, {String? target}) => _within(target, () {
@@ -987,7 +999,12 @@ class _Composer {
           // full-width paragraph under their title — the on-screen sheet's
           // layout — instead of the metadata two-column field, so the
           // content never sits far from its label.
-          _flowingField(block.label!, block.text, target: block.id);
+          _flowingField(block.label!, block.text, target: block.id,
+              maxLines: switch (block.id) {
+                'specificGoal' => 2,
+                'warmup' => 3,
+                _ => null,
+              });
         case DailyPlanBlockKind.displayHeading:
           // Keep the heading with the first two lines of the text it opens
           // (the heading's own box adds the container padding below it).

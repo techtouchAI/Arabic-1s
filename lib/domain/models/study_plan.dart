@@ -1108,7 +1108,7 @@ String guideSpecificGoal(GuideTeachingPlan? plan, TeacherGuideLesson lesson) {
       buffer.write('\n${toArabicDigits(i + 1)}- ${lesson.objectives[i]}');
     }
   }
-  return _limitPlanLines(buffer.toString(), 2);
+  return buffer.toString();
 }
 
 /// التمهيد of a session: the lesson's own warm-up from the guide, followed on
@@ -1130,13 +1130,7 @@ String guideSessionWarmup(Unit unit, GuideSession session) {
       ..write('\nمن الكتاب المدرسي (افتتاح الوحدة):\n')
       ..write(textbook.join('\n\n'));
   }
-  return _limitPlanLines(buffer.toString(), 3);
-}
-
-String _limitPlanLines(String text, int maxLines) {
-  final lines = text.split('\n');
-  if (lines.length <= maxLines) return text;
-  return lines.take(maxLines).join('\n');
+  return buffer.toString();
 }
 
 /// العرض of a session: the steps of the guide's teaching plan taught in this
