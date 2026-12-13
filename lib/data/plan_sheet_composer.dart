@@ -723,7 +723,8 @@ class _Composer {
   /// Each page is filled with every line that fits ([paragraphPageBreak]).
   /// When [closesSheet] is set, the paragraph is followed only by
   /// [followingHeight] of closing fields, so the break also keeps the final
-  /// page from holding just a sliver of content.
+  /// page from holding just a sliver of content. [maxLines] limits the actual
+  /// shaped lines, while [maxPages] caps this block within the sheet.
   void _flowParagraph(_Shaped shaped, {double gap = 3,
       double followingHeight = 0, bool closesSheet = false, bool boxed = false,
       int? maxPages, int? maxLines}) {

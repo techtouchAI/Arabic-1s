@@ -180,6 +180,23 @@ void main() {
       expect(gapLoose, closeTo(12, 0.01));
     });
 
+    test('specific goal and warmup respect rendered line limits without mutating source', () {
+      final longText = List<String>.filled(80, 'نص طويل لاختبار التفاف السطور.').join(' ');
+      final entry = _entry.copyWith(specificGoal: longText, warmup: longText);
+      final pages = topic(const StudyPlanSettings(), entry);
+      expect(pages, hasLength(1));
+      final goalRegion = region(pages, 'specificGoal');
+      final warmupRegion = region(pages, 'warmup');
+      final settings = const StudyPlanSettings();
+      final lineHeight = settings.bodyFontSize * 1.2 + settings.lineSpacing;
+      expect(goalRegion.rect.height,
+          lessThanOrEqualTo(2 * lineHeight + 2 * PlanSheetComposer.boxPadding + 0.1));
+      expect(warmupRegion.rect.height,
+          lessThanOrEqualTo(3 * lineHeight + 2 * PlanSheetComposer.boxPadding + 0.1));
+      expect(entry.specificGoal, longText);
+      expect(entry.warmup, longText);
+    });
+
     test('long content continues on further A4 pages with continuing numbers', () {
       final long = List<String>.filled(140, 'سطر طويل من نص الدرس الكامل.').join('\n');
       final pages = PlanSheetComposer.dailyTopic(
