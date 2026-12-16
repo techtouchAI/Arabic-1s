@@ -1,8 +1,10 @@
 /// Immutable curriculum models parsed from `assets/content/*.json`.
 library;
 
+import 'daily_plan_exercise_solutions.dart';
 import 'teacher_guide_plan.dart';
 
+export 'daily_plan_exercise_solutions.dart';
 export 'teacher_guide_plan.dart';
 
 /// Active semester/book part selected by the teacher or student.
@@ -36,6 +38,7 @@ class StudyLibrary {
     required this.glossary,
     this.exerciseSolutions = const <TextbookExerciseSolution>[],
     this.guidePlan = TeacherGuidePlan.empty,
+    this.dailyPlanExerciseSolutions = DailyPlanExerciseSolutions.empty,
   });
 
   final String title;
@@ -48,6 +51,10 @@ class StudyLibrary {
 
   /// Lesson distribution and objectives from the official teacher's guide.
   final TeacherGuidePlan guidePlan;
+
+  /// Official exercise answers (and documented no-answer notes) inserted into
+  /// the daily-plan sheets, keyed by the textbook fragment they belong to.
+  final DailyPlanExerciseSolutions dailyPlanExerciseSolutions;
 
   TextbookExerciseSolution? textbookSolution(String unitId, String topicId, int index, String prompt,
       {String field = 'bullets'}) {

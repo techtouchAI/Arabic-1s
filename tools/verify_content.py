@@ -304,6 +304,55 @@ def main() -> int:
                     for it in br["items"]:
                         expect(it.count("_") % 2 == 0, f"[{tid}] unbalanced '_' in item")
 
+    # The daily plan must print an official answer (or a documented note) for
+    # every exercise it contains; see docs/daily-plan-exercise-audit.md.
+    plan_solutions = load_json("daily_plan_exercise_solutions.json")
+    expect(plan_solutions.get("schemaVersion") == 1,
+           "daily_plan_exercise_solutions.json: unexpected schemaVersion")
+    plan_entries = plan_solutions.get("entries", [])
+    plan_totals = plan_solutions.get("totals", {})
+    expect(plan_totals.get("insertions") == len(plan_entries),
+           "daily plan solution insertions do not match totals")
+    expect(plan_totals.get("guideAnswers") == sum(
+        e.get("coverage") == "guide_answer" for e in plan_entries),
+        "daily plan guide answer count does not match totals")
+    expect(plan_totals.get("openExercises") == sum(
+        e.get("coverage") == "no_guide_answer" for e in plan_entries),
+        "daily plan open exercise count does not match totals")
+    expect(plan_totals.get("mergedAnswerGroups") == sum(
+        e.get("coverage") == "merged_guide_answer" for e in plan_entries),
+        "daily plan merged answer count does not match totals")
+    unit_topics = {(u["id"], t["id"], field, i): text
+                   for u in units for t in u["topics"]
+                   for field in ("bullets", "listItems")
+                   for i, text in enumerate(t.get(field, []))}
+    seen_plan_keys = set()
+    for entry in plan_entries:
+        key = (entry.get("unitId"), entry.get("topicId"),
+               entry.get("field", "bullets"), entry.get("bulletIndex"))
+        expect(key not in seen_plan_keys, f"duplicate daily plan insertion {key}")
+        seen_plan_keys.add(key)
+        expect(key in unit_topics, f"daily plan insertion has no textbook fragment: {key}")
+        if key in unit_topics:
+            expect(unit_topics[key] == entry.get("prompt"),
+                   f"daily plan insertion prompt changed: {key}")
+        expect(entry.get("status") in ("answered", "reference", "insufficient"),
+               f"invalid daily plan solution status: {key}")
+        expect(entry.get("coverage") in
+               ("guide_answer", "merged_guide_answer", "no_guide_answer"),
+               f"invalid daily plan solution coverage: {key}")
+        display = entry.get("displayText", "")
+        expect(bool(display.strip()), f"empty daily plan solution text: {key}")
+        check_clean_arabic(display, f"daily-plan-solution/{key}")
+        expect("دليل المدرس" in display, f"daily plan solution lacks its source: {key}")
+        if entry.get("coverage") == "guide_answer":
+            expect(bool(entry.get("answer", "").strip()), f"empty guide answer: {key}")
+            expect(entry["answer"] in display, f"guide answer not printed verbatim: {key}")
+        else:
+            expect(not entry.get("answer"), f"non-guide answer must stay empty: {key}")
+            expect(bool(entry.get("auditNote", "").strip()),
+                   f"undocumented daily plan solution note: {key}")
+
     if errors:
         print(f"content verification FAILED ({len(errors)} problems / {checks} checks)")
         for err in errors[:40]:

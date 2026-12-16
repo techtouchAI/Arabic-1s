@@ -44,11 +44,13 @@ class StudyPlanService {
   /// Builds the default annual plan from the curriculum library. The method
   /// is deterministic: it does not depend on unseeded randomness so CI can
   /// compare two generations.
-  StudyPlans buildDefaultAnnual() => StudyPlans(
-        annualRows: buildDefaultAnnualPlan(_library),
-        dailyEntries: buildDefaultDailyPlan(
-          _library,
-          defaultPart,
+  StudyPlans buildDefaultAnnual() => _stampGenerated(
+        StudyPlans(
+          annualRows: buildDefaultAnnualPlan(_library),
+          dailyEntries: buildDefaultDailyPlan(
+            _library,
+            defaultPart,
+          ),
         ),
       );
 
@@ -59,10 +61,22 @@ class StudyPlanService {
     CurriculumPart part, {
     StudyPlanSettings settings = const StudyPlanSettings(),
   }) =>
-      StudyPlans(
-        annualRows: buildDefaultAnnualPlan(_library),
-        dailyEntries: buildDefaultDailyPlan(_library, part, method: settings.grammarMethod),
-        settings: settings,
+      _stampGenerated(
+        StudyPlans(
+          annualRows: buildDefaultAnnualPlan(_library),
+          dailyEntries:
+              buildDefaultDailyPlan(_library, part, method: settings.grammarMethod),
+          settings: settings,
+        ),
+      );
+
+  /// Records that every sheet of a freshly generated plan set already holds
+  /// the current generated text (exercise solutions included).
+  StudyPlans _stampGenerated(StudyPlans plans) => plans.copyWith(
+        dailySheetVersions: <String, int>{
+          for (final entry in plans.dailyEntries)
+            entry.id: StudyPlans.dailySheetVersionWithSolutions,
+        },
       );
 
   /// Regenerates the current plan set, resetting daily entries to the
@@ -81,13 +95,139 @@ class StudyPlanService {
   /// and the settings are kept) and records the current daily layout.
   Future<StudyPlans> regenerateDaily({CurriculumPart? part}) async {
     final plans = _plans ?? buildDefaultAnnual();
+    final generated = buildDefaultDailyPlan(
+      _library,
+      part ?? defaultPart,
+      method: plans.settings.grammarMethod,
+    );
     _plans = plans.copyWith(
-      dailyEntries: buildDefaultDailyPlan(
-        _library,
-        part ?? defaultPart,
-        method: plans.settings.grammarMethod,
-      ),
+      dailyEntries: generated,
       dailyLayout: StudyPlans.currentDailyLayout,
+      dailySheetVersions: <String, int>{
+        ...plans.dailySheetVersions,
+        for (final entry in generated)
+          entry.id: StudyPlans.dailySheetVersionWithSolutions,
+      },
+    );
+    await persist(_plans!);
+    return _plans!;
+  }
+
+  /// Installs the official exercise solutions on the daily sheets saved
+  /// before they existed (see [StudyPlans.dailySheetVersions]); the screen
+  /// calls it after the teacher confirms the offer.
+  ///
+  /// Guide-session sheets whose stored text is exactly the generated text —
+  /// with or without solutions — are rebuilt with the solutions; sheets the
+  /// teacher edited keep their text and are marked as kept. When nothing
+  /// needs to change the plan is left untouched. The annual plan, the sheet
+  /// settings and every teacher edit outside the rebuilt sheets are kept.
+  Future<StudyPlans> installDailyPlanExerciseSolutions() async {
+    final plans = _plans ?? buildDefaultAnnual();
+    if (plans.dailyLayoutOutdated) {
+      // A plan saved before the guide-session layout still has to be
+      // regenerated first; its sheets cannot be matched reliably.
+      return plans;
+    }
+    if (!plans.dailyEntries.any((entry) =>
+        isGuideSessionEntryId(entry.id) &&
+        plans.dailySheetVersions[entry.id] !=
+            StudyPlans.dailySheetVersionWithSolutions &&
+        plans.dailySheetVersions[entry.id] != StudyPlans.dailySheetVersionEdited)) {
+      return plans;
+    }
+
+    // A saved plan may hold the sheets of either part and of any grammar
+    // teaching method, so both are generated and matched before anything is
+    // rebuilt. Generation is pure and cheap; the plan is compared, never
+    // reinterpreted.
+    final current = <String, Map<String, DailyPlanEntry>>{};
+    final previous = <String, Map<String, DailyPlanEntry>>{};
+    for (final part in CurriculumPart.values) {
+      for (final method in GrammarTeachingMethod.values) {
+        final withSolutions = <String, DailyPlanEntry>{
+          for (final entry in buildDefaultDailyPlan(_library, part,
+              method: method))
+            entry.id: entry,
+        };
+        final withoutSolutions = <String, DailyPlanEntry>{
+          for (final entry in buildDefaultDailyPlan(_library, part,
+              method: method, includeExerciseSolutions: false))
+            entry.id: entry,
+        };
+        current['${part.name}/${method.name}'] = withSolutions;
+        previous['${part.name}/${method.name}'] = withoutSolutions;
+      }
+    }
+
+    var changed = false;
+    final entries = <DailyPlanEntry>[];
+    final versions = Map<String, int>.from(plans.dailySheetVersions);
+    for (final entry in plans.dailyEntries) {
+      // Both sections decide: a sheet whose answers live in the «التمهيد»
+      // (the unit opener exercises) has an unchanged «العرض», so comparing
+      // only the content would treat it as already solved and keep the
+      // pre-solution warm-up.
+      DailyPlanEntry? matchedCurrent;
+      for (final map in current.values) {
+        final candidate = map[entry.id];
+        if (candidate != null &&
+            candidate.content == entry.content &&
+            candidate.warmup == entry.warmup) {
+          matchedCurrent = candidate;
+          break;
+        }
+      }
+      if (matchedCurrent != null) {
+        // Already the generated text with solutions: keep the sheet (its
+        // custom labels, day and date stay) and record the version.
+        if (versions[entry.id] != StudyPlans.dailySheetVersionWithSolutions) {
+          versions[entry.id] = StudyPlans.dailySheetVersionWithSolutions;
+          changed = true;
+        }
+        entries.add(entry);
+        continue;
+      }
+
+      DailyPlanEntry? freshReplacement;
+      for (final key in current.keys) {
+        final old = previous[key]?[entry.id];
+        if (old != null &&
+            old.content == entry.content &&
+            old.warmup == entry.warmup) {
+          freshReplacement = current[key]![entry.id];
+          break;
+        }
+      }
+      if (freshReplacement != null) {
+        // Untouched pre-solution sheet: rebuild it with the solutions and
+        // keep the teacher's day, date and completion marks.
+        entries.add(freshReplacement.copyWith(
+          dayLabel: entry.dayLabel,
+          dateText: entry.dateText,
+          done: entry.done,
+        ));
+        versions[entry.id] = StudyPlans.dailySheetVersionWithSolutions;
+        changed = true;
+        continue;
+      }
+
+      // Not generated text: the teacher edited it, so it is kept as is and
+      // simply recorded as such; only a regeneration can add the answers.
+      entries.add(entry);
+      if (isGuideSessionEntryId(entry.id) &&
+          versions[entry.id] != StudyPlans.dailySheetVersionEdited) {
+        versions[entry.id] = StudyPlans.dailySheetVersionEdited;
+        changed = true;
+      }
+    }
+
+    if (!changed) {
+      return plans;
+    }
+    _plans = plans.copyWith(
+      dailyEntries: List<DailyPlanEntry>.unmodifiable(entries),
+      dailySheetVersions: versions,
     );
     await persist(_plans!);
     return _plans!;
@@ -132,20 +272,30 @@ class StudyPlanService {
     final plans = _plans ?? buildDefaultAnnual();
     final settings = plans.settings.copyWith(grammarMethod: method);
     var entries = plans.dailyEntries;
+    final replaced = <String, DailyPlanEntry>{};
     if (!plans.dailyLayoutOutdated) {
-      final generated = <String, DailyPlanEntry>{
+      replaced.addAll(<String, DailyPlanEntry>{
         for (final entry in buildDefaultDailyPlan(_library, part ?? defaultPart, method: method))
           if (isGuideGrammarEntryId(entry.id)) entry.id: entry,
-      };
+      });
       entries = <DailyPlanEntry>[
         for (final entry in plans.dailyEntries)
-          if (generated[entry.id] case final DailyPlanEntry fresh)
+          if (replaced[entry.id] case final DailyPlanEntry fresh)
             fresh.copyWith(dayLabel: entry.dayLabel, dateText: entry.dateText, done: entry.done)
           else
             entry,
       ];
     }
-    _plans = plans.copyWith(settings: settings, dailyEntries: List<DailyPlanEntry>.unmodifiable(entries));
+    // Rebuilt grammar sheets hold the generated text with solutions again.
+    final versions = Map<String, int>.from(plans.dailySheetVersions);
+    for (final id in replaced.keys) {
+      versions[id] = StudyPlans.dailySheetVersionWithSolutions;
+    }
+    _plans = plans.copyWith(
+      settings: settings,
+      dailyEntries: List<DailyPlanEntry>.unmodifiable(entries),
+      dailySheetVersions: versions,
+    );
     await persist(_plans!);
     return _plans!;
   }
@@ -246,10 +396,25 @@ class StudyPlanService {
 
   void updateDailyEntry(DailyPlanEntry entry, {bool persistChange = true}) {
     final plans = _plans ?? buildDefaultAnnual();
+    var textChanged = false;
+    for (final existing in plans.dailyEntries) {
+      if (existing.id == entry.id) {
+        textChanged = existing.content != entry.content;
+        break;
+      }
+    }
+    final versions = Map<String, int>.from(plans.dailySheetVersions);
+    if (textChanged &&
+        versions[entry.id] == StudyPlans.dailySheetVersionWithSolutions) {
+      // The sheet no longer holds the generated text with solutions: record
+      // it as the teacher's own text so no automatic pass touches it again.
+      versions[entry.id] = StudyPlans.dailySheetVersionEdited;
+    }
     _plans = plans.copyWith(
       dailyEntries: plans.dailyEntries
           .map((e) => e.id == entry.id ? entry : e)
           .toList(growable: false),
+      dailySheetVersions: versions,
     );
     if (persistChange) unawaited(persist(_plans!));
   }

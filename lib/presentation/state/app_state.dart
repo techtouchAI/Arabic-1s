@@ -324,6 +324,14 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Installs the official exercise solutions on the daily sheets saved
+  /// before they existed, after the teacher confirms the offer. Edited
+  /// sheets keep their text.
+  Future<void> installDailyPlanSolutions() async {
+    await studyPlans.installDailyPlanExerciseSolutions();
+    notifyListeners();
+  }
+
   /// Rebuilds the annual plan from the guide's semester table, keeping the
   /// daily sheets and the settings.
   Future<void> regenerateAnnualPlan() async {

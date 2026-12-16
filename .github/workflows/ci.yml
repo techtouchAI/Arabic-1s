@@ -40,6 +40,7 @@ jobs:
           python3 tools/build_content.py
           python3 tools/teacher_guide_solutions.py
           python3 tools/teacher_guide_plan.py
+          python3 tools/daily_plan_exercise_solutions.py
           git diff --exit-code assets/
       - name: Word source fidelity regression tests
         run: python3 -m unittest discover -s tools -p 'test_*.py' -v

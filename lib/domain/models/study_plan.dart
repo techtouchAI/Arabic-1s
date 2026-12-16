@@ -740,11 +740,14 @@ class StudyPlans {
     this.settings = const StudyPlanSettings(),
     this.dailyLayout = currentDailyLayout,
     this.annualLayout = currentAnnualLayout,
+    this.dailySheetVersions = const <String, int>{},
   });
 
   /// Layout of generated daily sheets:
   /// 1 — one sheet per textbook topic (before the guide was adopted);
   /// 2 — one sheet per guide session (حصة), following the guide's teaching plans.
+  /// The official exercise solutions are a content change, not a structural
+  /// one: they are tracked per sheet in [dailySheetVersions] instead.
   static const int currentDailyLayout = 2;
 
   /// Layout of generated annual rows:
@@ -754,6 +757,19 @@ class StudyPlans {
   /// 2 — the guide's semester table: the units of both parts with their
   ///     lessons, topics and lesson counts, and a blank week column.
   static const int currentAnnualLayout = 2;
+
+  /// Content version of a daily sheet's stored text: 3 is the third
+  /// generation — the per-session sheet with the official exercise answers
+  /// printed on it (generation 1 was per-topic, 2 per-session without the
+  /// answers). Sheets the teacher edited are compared against both the
+  /// current and the pre-solution generation before the solutions are
+  /// installed, so a deliberate edit is never overwritten silently.
+  static const int dailySheetVersionWithSolutions = 3;
+
+  /// Version mark of a sheet whose stored text was written by the teacher:
+  /// it is never rebuilt by an automatic migration and never blocks the
+  /// install offer.
+  static const int dailySheetVersionEdited = -1;
 
   factory StudyPlans.fromJson(Map<String, dynamic> json) => StudyPlans(
         annualRows: ((json['annualRows'] as List<dynamic>?) ?? const <dynamic>[])
@@ -769,6 +785,13 @@ class StudyPlans {
         // Documents saved before the layout was recorded used layout 1.
         dailyLayout: (json['dailyLayout'] as int?) ?? 1,
         annualLayout: (json['annualLayout'] as int?) ?? 1,
+        dailySheetVersions: <String, int>{
+          for (final entry
+              in ((json['dailySheetVersions'] as Map<String, dynamic>?) ??
+                      const <String, dynamic>{})
+                  .entries)
+            if (entry.value is int) entry.key: entry.value as int,
+        },
       );
 
   final List<AnnualPlanRow> annualRows;
@@ -798,6 +821,43 @@ class StudyPlans {
   /// silently.
   bool get annualLayoutOutdated => annualLayout < currentAnnualLayout;
 
+  /// Content generation that produced the stored text of each guide-session
+  /// sheet: [dailySheetVersionWithSolutions] with the official exercise
+  /// answers, [dailySheetVersionEdited] for the teacher's own text, and a
+  /// missing id for a plan saved before the solutions existed.
+  final Map<String, int> dailySheetVersions;
+
+  /// True when the daily sheets are saved with the exercise solutions: the
+  /// layout is current and no guide-session sheet still holds pre-solution
+  /// text (sheets the teacher edited are kept as they are and never block
+  /// this flag).
+  bool get hasDailyExerciseSolutions =>
+      !dailyLayoutOutdated && dailySheetsWithoutSolutions.isEmpty;
+
+  /// True when the screen should offer to install the exercise solutions:
+  /// the guide-session layout is current (the regenerate offer comes first
+  /// for older plans) and at least one guide sheet was saved before them.
+  bool get dailyExerciseSolutionsOfferAvailable =>
+      !dailyLayoutOutdated && !hasDailyExerciseSolutions;
+
+  /// Guide-session sheets whose stored text still predates the solutions and
+  /// can therefore be rebuilt automatically. Sheets marked
+  /// [dailySheetVersionEdited] hold the teacher's own text and are excluded;
+  /// they get their solutions when the teacher regenerates the plan.
+  List<DailyPlanEntry> get dailySheetsWithoutSolutions {
+    final outdated = <DailyPlanEntry>[];
+    for (final entry in dailyEntries) {
+      if (!isGuideSessionEntryId(entry.id)) continue;
+      final version = dailySheetVersions[entry.id];
+      if (version == dailySheetVersionWithSolutions ||
+          version == dailySheetVersionEdited) {
+        continue;
+      }
+      outdated.add(entry);
+    }
+    return outdated;
+  }
+
   int get annualRowCount => annualRows.length;
   int get dailyEntryCount => dailyEntries.length;
 
@@ -810,6 +870,7 @@ class StudyPlans {
     StudyPlanSettings? settings,
     int? dailyLayout,
     int? annualLayout,
+    Map<String, int>? dailySheetVersions,
   }) =>
       StudyPlans(
         annualRows: annualRows ?? this.annualRows,
@@ -817,6 +878,7 @@ class StudyPlans {
         settings: settings ?? this.settings,
         dailyLayout: dailyLayout ?? this.dailyLayout,
         annualLayout: annualLayout ?? this.annualLayout,
+        dailySheetVersions: dailySheetVersions ?? this.dailySheetVersions,
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -827,6 +889,7 @@ class StudyPlans {
         'settings': settings.toJson(),
         'dailyLayout': dailyLayout,
         'annualLayout': annualLayout,
+        'dailySheetVersions': Map<String, int>.from(dailySheetVersions),
       };
 
   /// Fills a fully empty plan with the generated defaults (first open), then
@@ -837,10 +900,18 @@ class StudyPlans {
     CurriculumPart defaultPart = CurriculumPart.part1,
   }) {
     if (annualRows.isEmpty && dailyEntries.isEmpty) {
+      // First open: the generated sheets already carry the exercise
+      // solutions, so they are stamped as current right away.
+      final entries =
+          buildDefaultDailyPlan(library, defaultPart, method: settings.grammarMethod);
       return StudyPlans(
         annualRows: buildDefaultAnnualPlan(library),
-        dailyEntries: buildDefaultDailyPlan(library, defaultPart, method: settings.grammarMethod),
+        dailyEntries: entries,
         settings: settings,
+        dailySheetVersions: <String, int>{
+          for (final entry in entries)
+            entry.id: StudyPlans.dailySheetVersionWithSolutions,
+        },
       );
     }
     final usedIds = <String>{};
@@ -992,9 +1063,16 @@ List<DailyPlanEntry> buildDefaultDailyPlan(
   StudyLibrary library,
   CurriculumPart part, {
   GrammarTeachingMethod method = GrammarTeachingMethod.inductive,
+  bool includeExerciseSolutions = true,
 }) {
   final entries = <DailyPlanEntry>[];
   final guide = library.guidePlan;
+  // The pre-solution rendering is still reproducible: the migration of a
+  // saved plan compares its sheets against this exact text before touching
+  // anything the teacher may have edited.
+  final solutions = includeExerciseSolutions
+      ? library.dailyPlanExerciseSolutions
+      : DailyPlanExerciseSolutions.empty;
   for (final unit in library.unitsForPart(part)) {
     for (final lesson in guide.unitPlan(unit.id)?.lessons ?? const <TeacherGuideLesson>[]) {
       final sessions = lesson.sessionsFor(method);
@@ -1009,6 +1087,7 @@ List<DailyPlanEntry> buildDefaultDailyPlan(
             sessionCount: sessions.length,
             method: method,
             dayIndex: entries.length + 1,
+            solutions: solutions,
           ),
         );
       }
@@ -1026,6 +1105,12 @@ String guideSessionEntryId(String unitId, String lessonKind, int sessionIndex) =
 bool isGuideGrammarEntryId(String id) =>
     RegExp(r'^daily-.+-grammar-\d+$').hasMatch(id);
 
+/// True for a sheet generated for one guide session of a curriculum unit
+/// («daily-p1-u1-reading-1»): custom sheets the teacher added and the units
+/// outside the guide's table are not guide-session sheets.
+bool isGuideSessionEntryId(String id) =>
+    RegExp(r'^daily-p[12]-u\d+-').hasMatch(id);
+
 /// One daily sheet for a session of a guide lesson.
 DailyPlanEntry guideSessionEntry({
   required TeacherGuidePlan guide,
@@ -1036,6 +1121,7 @@ DailyPlanEntry guideSessionEntry({
   required int sessionCount,
   required GrammarTeachingMethod method,
   required int dayIndex,
+  DailyPlanExerciseSolutions solutions = DailyPlanExerciseSolutions.empty,
 }) {
   final plan = guide.teachingPlans[session.plan];
   final secondary = session.secondaryPlan == null ? null : guide.teachingPlans[session.secondaryPlan];
@@ -1057,7 +1143,7 @@ DailyPlanEntry guideSessionEntry({
       if (secondary != null && secondary.generalGoals != plan?.generalGoals) secondary.generalGoals,
     ], '\n'),
     specificGoal: guideSpecificGoal(plan, lesson),
-    warmup: guideSessionWarmup(unit, session),
+    warmup: guideSessionWarmup(unit, session, solutions: solutions),
     aids: session.aids,
     content: composeGuideSessionContent(
       guide: guide,
@@ -1065,6 +1151,7 @@ DailyPlanEntry guideSessionEntry({
       lesson: lesson,
       session: session,
       method: method,
+      solutions: solutions,
     ),
     homework: session.homework,
     notes: session.notes.join('\n'),
@@ -1114,7 +1201,8 @@ String guideSpecificGoal(GuideTeachingPlan? plan, TeacherGuideLesson lesson) {
 /// التمهيد of a session: the lesson's own warm-up from the guide, followed on
 /// the unit's first reading session by the unit's «التمهيد» guidance and the
 /// textbook's unit opener, so that «العرض» starts at step ٢ on every sheet.
-String guideSessionWarmup(Unit unit, GuideSession session) {
+String guideSessionWarmup(Unit unit, GuideSession session,
+    {DailyPlanExerciseSolutions solutions = DailyPlanExerciseSolutions.empty}) {
   final buffer = StringBuffer(session.warmup);
   if (session.unitWarmup.isNotEmpty) {
     buffer.write('\nتمهيد الوحدة (دليل المدرس):');
@@ -1123,7 +1211,8 @@ String guideSessionWarmup(Unit unit, GuideSession session) {
     }
   }
   final textbook = <String>[
-    for (final ref in session.warmupContent) composeTopicFragment(unit, ref),
+    for (final ref in session.warmupContent)
+      composeTopicFragment(unit, ref, solutions: solutions),
   ].where((part) => part.isNotEmpty).toList(growable: false);
   if (textbook.isNotEmpty) {
     buffer
@@ -1143,6 +1232,7 @@ String composeGuideSessionContent({
   required TeacherGuideLesson lesson,
   required GuideSession session,
   required GrammarTeachingMethod method,
+  DailyPlanExerciseSolutions solutions = DailyPlanExerciseSolutions.empty,
 }) {
   final buffer = StringBuffer();
   void heading(String planId) {
@@ -1176,7 +1266,8 @@ String composeGuideSessionContent({
       }
     }
     final textbook = <String>[
-      for (final ref in step.content) composeTopicFragment(unit, ref),
+      for (final ref in step.content)
+        composeTopicFragment(unit, ref, solutions: solutions),
     ].where((part) => part.isNotEmpty).toList(growable: false);
     if (textbook.isNotEmpty) {
       buffer.write('\nمن الكتاب المدرسي:\n');
@@ -1188,7 +1279,14 @@ String composeGuideSessionContent({
 
 /// The text of one textbook fragment placed in a guide step: the bullet range,
 /// then the topic's side list and تقويم اللسان pairs when the step owns them.
-String composeTopicFragment(Unit unit, GuideContentRef ref) {
+///
+/// [solutions] inserts the official teacher's-guide answer (or its documented
+/// reference / no-answer note) directly after the textbook fragment it
+/// belongs to, so every exercise printed on the sheet is solved on that same
+/// sheet. Passing [DailyPlanExerciseSolutions.empty] reproduces the exact
+/// pre-solution text; the saved-plan migration relies on that stability.
+String composeTopicFragment(Unit unit, GuideContentRef ref,
+    {DailyPlanExerciseSolutions solutions = DailyPlanExerciseSolutions.empty}) {
   Topic? topic;
   for (final candidate in unit.topics) {
     if (candidate.id == ref.topicId) {
@@ -1199,19 +1297,32 @@ String composeTopicFragment(Unit unit, GuideContentRef ref) {
   if (topic == null) {
     return '';
   }
+
+  void append(String text, String field, int index, List<String> parts) {
+    if (text.trim().isEmpty) return;
+    parts.add(text);
+    final answer = solutions.displayTextFor(unit.id, topic!.id, field, index);
+    if (answer != null) {
+      parts.add(answer);
+    }
+  }
+
   final bullets = topic.bullets;
   final start = ref.bulletStart.clamp(0, bullets.length);
   final end = ref.bulletEnd.clamp(start, bullets.length);
-  final parts = <String>[
-    for (final bullet in bullets.sublist(start, end))
-      if (bullet.trim().isNotEmpty) bullet,
-  ];
+  final parts = <String>[];
+  for (var i = start; i < end; i++) {
+    append(bullets[i], 'bullets', i, parts);
+  }
   if (ref.listItems) {
     final listTitle = topic.listTitle;
     if (listTitle != null && listTitle.trim().isNotEmpty) {
       parts.add(listTitle);
     }
-    parts.addAll(topic.listItems.where((item) => item.trim().isNotEmpty));
+    final items = topic.listItems;
+    for (var i = 0; i < items.length; i++) {
+      append(items[i], 'listItems', i, parts);
+    }
   }
   if (ref.taqwim) {
     for (final pair in topic.taqwim) {

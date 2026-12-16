@@ -44,6 +44,7 @@ LoadedAppContent loadTestContentSync() {
   final examBankJson = readJson('exam_bank.json');
   final solutionsJson = readJson('textbook_exercise_solutions.json');
   final guidePlanJson = readJson('teacher_guide_plan.json');
+  final dailySolutionsJson = readJson('daily_plan_exercise_solutions.json');
 
   final library = StudyLibrary(
     title: curriculumJson['title'] as String,
@@ -67,6 +68,8 @@ LoadedAppContent loadTestContentSync() {
         .map((e) => TextbookExerciseSolution.fromJson(e as Map<String, dynamic>))
         .toList(growable: false),
     guidePlan: TeacherGuidePlan.fromJson(guidePlanJson),
+    dailyPlanExerciseSolutions:
+        DailyPlanExerciseSolutions.fromJson(dailySolutionsJson),
   );
 
   final examBank = ExamBank.fromJson(examBankJson);
