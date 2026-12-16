@@ -164,10 +164,16 @@ class StudyPlanService {
     final entries = <DailyPlanEntry>[];
     final versions = Map<String, int>.from(plans.dailySheetVersions);
     for (final entry in plans.dailyEntries) {
+      // Both sections decide: a sheet whose answers live in the «التمهيد»
+      // (the unit opener exercises) has an unchanged «العرض», so comparing
+      // only the content would treat it as already solved and keep the
+      // pre-solution warm-up.
       DailyPlanEntry? matchedCurrent;
       for (final map in current.values) {
         final candidate = map[entry.id];
-        if (candidate != null && candidate.content == entry.content) {
+        if (candidate != null &&
+            candidate.content == entry.content &&
+            candidate.warmup == entry.warmup) {
           matchedCurrent = candidate;
           break;
         }
@@ -186,7 +192,9 @@ class StudyPlanService {
       DailyPlanEntry? freshReplacement;
       for (final key in current.keys) {
         final old = previous[key]?[entry.id];
-        if (old != null && old.content == entry.content) {
+        if (old != null &&
+            old.content == entry.content &&
+            old.warmup == entry.warmup) {
           freshReplacement = current[key]![entry.id];
           break;
         }
