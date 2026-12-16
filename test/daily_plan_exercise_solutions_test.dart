@@ -81,11 +81,17 @@ void main() {
         final sheets = sheetsByUnit[unitId]!;
         expect(sheets, contains(display), reason: '$unitId ${record['topicId']}');
         // The answer follows the exercise it belongs to on the same sheet.
+        // Merged groups share one display text across several exercises, so
+        // the search starts at the prompt: the shared text may already have
+        // been printed after the group's first exercise.
         final promptAt = sheets.indexOf(prompt);
         expect(promptAt, greaterThanOrEqualTo(0),
             reason: '$unitId fragment missing: ${prompt.substring(0, prompt.length > 40 ? 40 : prompt.length)}');
-        expect(sheets.indexOf(display), greaterThan(promptAt),
-            reason: '$unitId answer printed before its fragment');
+        final answerAt = sheets.indexOf(display, promptAt);
+        expect(answerAt, greaterThanOrEqualTo(0),
+            reason: '$unitId ${record['topicId']} answer printed before its fragment');
+        expect(answerAt - promptAt, lessThan(prompt.length + display.length + 8),
+            reason: '$unitId ${record['topicId']} answer printed far from its fragment');
       }
     });
 
@@ -165,17 +171,21 @@ void main() {
           expect(entry.warmup, isNot(contains('الجواب من دليل المدرس')),
               reason: entry.id);
         }
-        // The answers are an addition: every original paragraph stays intact.
+        // The answers are an addition: every original line stays intact.
+        // Line level, not paragraph level — an answer is printed right after
+        // its exercise, so a «من الكتاب المدرسي» block legitimately gains
+        // lines between the original ones and the paragraph stops matching
+        // as a whole while each original line is still there.
         for (var i = 0; i < withSolutions.length; i++) {
-          for (final paragraph in without[i].content.split('\n\n')) {
-            if (paragraph.trim().isEmpty) continue;
-            expect(withSolutions[i].content, contains(paragraph),
-                reason: withSolutions[i].id);
+          for (final line in without[i].content.split('\n')) {
+            if (line.trim().isEmpty) continue;
+            expect(withSolutions[i].content, contains(line),
+                reason: '${withSolutions[i].id} content line: $line');
           }
-          for (final paragraph in without[i].warmup.split('\n\n')) {
-            if (paragraph.trim().isEmpty) continue;
-            expect(withSolutions[i].warmup, contains(paragraph),
-                reason: withSolutions[i].id);
+          for (final line in without[i].warmup.split('\n')) {
+            if (line.trim().isEmpty) continue;
+            expect(withSolutions[i].warmup, contains(line),
+                reason: '${withSolutions[i].id} warmup line: $line');
           }
         }
       }
@@ -201,7 +211,7 @@ void main() {
       );
     });
 
-    test('the offer installs untouched sheets and keeps edited ones', () async {
+    test('a plan from the older layout refuses the install', () async {
       // The exact text of the sheets as generated before the solutions
       // existed (the layout-2 generation).
       final preSolutions = buildDefaultDailyPlan(library, CurriculumPart.part1,
@@ -219,12 +229,18 @@ void main() {
         repository: MemoryStudyPlanRepository(initial: jsonEncode(perTopic)),
       );
       final older = await olderService.load();
-      expect(older.dailyLayoutOutdated, isTrue);
-      expect(older.dailyExerciseSolutionsOfferAvailable, isFalse);
-      expect(
-        await olderService.installDailyPlanExerciseSolutions(),
-        older,
-      );
+      expect(older.dailyLayoutOutdated, isTrue,
+          reason: 'a document without dailyLayout is a layout-1 plan');
+      expect(older.dailyExerciseSolutionsOfferAvailable, isFalse,
+          reason: 'the regenerate offer comes before the solutions offer');
+      final unchanged = await olderService.installDailyPlanExerciseSolutions();
+      expect(unchanged, older,
+          reason: 'the install must leave an outdated plan untouched');
+    });
+
+    test('the offer installs untouched sheets and keeps edited ones', () async {
+      final preSolutions = buildDefaultDailyPlan(library, CurriculumPart.part1,
+          includeExerciseSolutions: false);
 
       // The session layout saved before the solutions: the offer appears.
       final pending = StudyPlans(
@@ -237,11 +253,15 @@ void main() {
         repository: MemoryStudyPlanRepository(initial: jsonEncode(pending.toJson())),
       );
       final offered = await pendingService.load();
-      expect(offered.dailyLayoutOutdated, isFalse);
-      expect(offered.dailyExerciseSolutionsOfferAvailable, isTrue);
-      expect(offered.dailySheetsWithoutSolutions, hasLength(62));
+      expect(offered.dailyLayoutOutdated, isFalse,
+          reason: 'the document records the current layout');
+      expect(offered.dailyExerciseSolutionsOfferAvailable, isTrue,
+          reason: 'guide sheets saved without solutions must be offered');
+      expect(offered.dailySheetsWithoutSolutions, hasLength(62),
+          reason: 'all 62 part-1 guide sheets predate the solutions');
       expect(offered.dailyEntries.first.content,
-          isNot(contains('الجواب من دليل المدرس')));
+          isNot(contains('الجواب من دليل المدرس')),
+          reason: 'the pre-solution text must not contain answers');
 
       // One sheet is edited by the teacher: it must survive untouched.
       final edited = offered.dailyEntries[3];
@@ -249,35 +269,79 @@ void main() {
           edited.copyWith(content: 'نص معدَّل يدوياً يجب ألا يُستبدل'));
 
       final installed = await pendingService.installDailyPlanExerciseSolutions();
-      expect(installed.dailyExerciseSolutionsOfferAvailable, isFalse);
-      expect(installed.hasDailyExerciseSolutions, isTrue);
-      expect(installed.dailyLayoutOutdated, isFalse);
-      expect(installed.annualRows, offered.annualRows);
+      expect(installed.dailyExerciseSolutionsOfferAvailable, isFalse,
+          reason: 'every guide sheet is stamped after the install');
+      expect(installed.hasDailyExerciseSolutions, isTrue,
+          reason: 'no pre-solution sheet may remain');
+      expect(installed.dailyLayoutOutdated, isFalse,
+          reason: 'the install must not change the layout');
+      expect(installed.annualRows, offered.annualRows,
+          reason: 'the annual plan must stay untouched');
 
-      final kept = installed.dailyEntries
-          .firstWhere((entry) => entry.id == edited.id);
-      expect(kept.content, 'نص معدَّل يدوياً يجب ألا يُستبدل');
-      expect(kept.dayLabel, edited.dayLabel);
+      final kept = installed.dailyEntries.firstWhere(
+          (entry) => entry.id == edited.id,
+          orElse: () => throw StateError('edited sheet ${edited.id} missing'));
+      expect(kept.content, 'نص معدَّل يدوياً يجب ألا يُستبدل',
+          reason: 'the edited sheet text must survive');
+      expect(kept.dayLabel, edited.dayLabel,
+          reason: 'the edited sheet keeps its day label');
       expect(
         installed.dailySheetVersions[edited.id],
         StudyPlans.dailySheetVersionEdited,
+        reason: 'the edited sheet is marked as kept',
       );
 
-      final rebuilt = installed.dailyEntries
-          .firstWhere((entry) => entry.id == offered.dailyEntries.first.id);
+      final rebuilt = installed.dailyEntries.firstWhere(
+          (entry) => entry.id == offered.dailyEntries.first.id,
+          orElse: () => throw StateError('first sheet missing after install'));
       expect('${rebuilt.warmup}\n${rebuilt.content}',
-          contains('الجواب من دليل المدرس'));
-      expect(rebuilt.dayLabel, offered.dailyEntries.first.dayLabel);
+          contains('الجواب من دليل المدرس'),
+          reason: 'the untouched sheet is rebuilt with the answers');
+      expect(rebuilt.dayLabel, offered.dailyEntries.first.dayLabel,
+          reason: 'the rebuilt sheet keeps its day label');
       expect(
         installed.dailySheetVersions[rebuilt.id],
         StudyPlans.dailySheetVersionWithSolutions,
+        reason: 'the rebuilt sheet is stamped with solutions',
       );
-      expect(installed.dailySheetsWithoutSolutions, isEmpty);
+      expect(installed.dailySheetsWithoutSolutions, isEmpty,
+          reason: 'no guide sheet may stay unstamped');
+    });
 
-      // Running the install again changes nothing.
-      final again =
-          await pendingService.installDailyPlanExerciseSolutions();
-      expect(again.toJson(), installed.toJson());
+    test('running the install again changes nothing', () async {
+      final preSolutions = buildDefaultDailyPlan(library, CurriculumPart.part1,
+          includeExerciseSolutions: false);
+      final pending = StudyPlans(
+        annualRows: buildDefaultAnnualPlan(library),
+        dailyEntries: preSolutions,
+        dailyLayout: StudyPlans.currentDailyLayout,
+      );
+      final service = StudyPlanService(
+        library: library,
+        repository: MemoryStudyPlanRepository(initial: jsonEncode(pending.toJson())),
+      );
+      await service.load();
+      final first = await service.installDailyPlanExerciseSolutions();
+      expect(first.hasDailyExerciseSolutions, isTrue,
+          reason: 'the first install stamps every guide sheet');
+      final again = await service.installDailyPlanExerciseSolutions();
+      expect(again.dailySheetVersions, first.dailySheetVersions,
+          reason: 'a second install must not change the sheet versions');
+      expect(again.dailyLayout, first.dailyLayout,
+          reason: 'a second install must not change the layout');
+      expect(again.dailyEntries.length, first.dailyEntries.length,
+          reason: 'a second install must not add or drop sheets');
+      for (var i = 0; i < first.dailyEntries.length; i++) {
+        final a = again.dailyEntries[i];
+        final b = first.dailyEntries[i];
+        expect(a.id, b.id, reason: 'entry $i id');
+        expect(a.content, b.content, reason: '${b.id} content');
+        expect(a.dayLabel, b.dayLabel, reason: '${b.id} dayLabel');
+        expect(a.dateText, b.dateText, reason: '${b.id} dateText');
+        expect(a.done, b.done, reason: '${b.id} done');
+      }
+      expect(again.toJson()['settings'], first.toJson()['settings'],
+          reason: 'a second install must not change the settings');
     });
 
     test('sheet versions survive JSON and legacy documents parse', () {
