@@ -281,9 +281,9 @@ void main() {
     });
 
     test('sheet versions survive JSON and legacy documents parse', () {
-      final plans = StudyPlans(
-        annualRows: const <AnnualPlanRow>[],
-        dailyEntries: const <DailyPlanEntry>[],
+      const plans = StudyPlans(
+        annualRows: <AnnualPlanRow>[],
+        dailyEntries: <DailyPlanEntry>[],
         dailySheetVersions: <String, int>{
           'daily-p1-u1-reading-1': StudyPlans.dailySheetVersionWithSolutions,
           'daily-p1-u1-grammar-1': StudyPlans.dailySheetVersionEdited,
