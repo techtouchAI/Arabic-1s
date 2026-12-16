@@ -279,6 +279,37 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
     }
   }
 
+  /// Offers to install the official exercise solutions on the saved daily
+  /// sheets after confirmation.
+  Future<void> _installDailySolutions() async {
+    final state = AppScope.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('تثبيت حلول التمرينات في الخطة'),
+        content: const Text(
+          'سيُثبَت جواب كل تمرين من حلول دليل المدرس الرسمي بعد التمرين نفسه في '
+          'أوراق الخطة اليومية، ويظهر كذلك في المعاينة وملفات PDF وWord. الأوراق '
+          'التي عدّلتَها يدوياً تبقى بتعديلاتك دون تغيير. الخطة السنوية والإعدادات '
+          'لا تتغير. هل تريد المتابعة؟',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('تثبيت الحلول'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await state.installDailyPlanSolutions();
+    }
+  }
+
   /// Removes the daily sheets outside the guide's table after confirmation.
   Future<void> _removeSheetsOutsideGuide() async {
     final state = AppScope.of(context);
@@ -547,6 +578,23 @@ class _StudyPlanScreenState extends State<StudyPlanScreen> {
                   TextButton(
                     onPressed: _regenerateDaily,
                     child: const Text('إعادة الإنشاء وفق الدليل'),
+                  ),
+                ],
+              ),
+            if (_mode == StudyPlanMode.daily &&
+                _plans.dailyExerciseSolutionsOfferAvailable)
+              MaterialBanner(
+                key: const ValueKey<String>('daily-solutions-offer'),
+                leading: const Icon(Icons.fact_check_outlined),
+                content: const Text(
+                  'في الخطة اليومية المحفوظة تمارين بلا حلول مثبتة. ثبّت حلول دليل '
+                  'المدرس الرسمي ليظهر جواب كل تمرين بعد التمرين نفسه في الورقة، '
+                  'وفي المعاينة وملفات PDF وWord. الأوراق المعدَّلة يدوياً تحفظ تعديلاتها.',
+                ),
+                actions: <Widget>[
+                  TextButton(
+                    onPressed: _installDailySolutions,
+                    child: const Text('تثبيت الحلول في الأوراق'),
                   ),
                 ],
               ),
